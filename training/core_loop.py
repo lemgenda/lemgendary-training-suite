@@ -78,7 +78,7 @@ from training.run_settings.capture import (
 from training.run_settings.ledger import SettingsLedger
 from training.run_settings.policy import FrozenSettingsChanged, RunSettingsTracker
 from training.run_settings.refusal import ResumeRefusalRecord
-from training.target_audit import format_post_training_audit
+from training.target_audit import format_post_training_audit, resolve_all_time_best_metrics
 from training.training import (
     DataComponents,
     GovernanceComponents,
@@ -89,6 +89,7 @@ from training.training import (
     RunState,
     TrainingContext,
     TrainingPaths,
+    TrainingSummary,
     build_optimizer,
     build_scheduler,
     create_grad_scaler,
@@ -596,6 +597,28 @@ def build_training_context(args: argparse.Namespace) -> TrainingContext:
     )
 
 
+def _conduct_post_training_audit(
+    ctx: TrainingContext,
+    summary: TrainingSummary,
+) -> None:
+    """Run universal post-training target audit and output diagnostic guidance."""
+    sota_targets = ctx.run.model_info.get("sota_targets", {})
+    all_time_metrics = resolve_all_time_best_metrics(
+        model_name=ctx.model_name,
+        achieved_metrics=summary.best_metrics,
+        sota_targets=sota_targets,
+        project_root=ctx.run.paths.project_root,
+    )
+    audit_report = format_post_training_audit(
+        model_name=ctx.model_name,
+        final_epoch=summary.final_epoch,
+        status=summary.status,
+        achieved_metrics=all_time_metrics,
+        sota_targets=sota_targets,
+    )
+    print(audit_report, flush=True)
+
+
 def main(raw_args: list[str] | None = None) -> None:
     """Primary execution entry point for LemGendary Model Training Suite."""
     parser = build_cli_parser()
@@ -622,15 +645,7 @@ def main(raw_args: list[str] | None = None) -> None:
         )
 
         # Universal Post-Training Target Audit & Diagnostic Guidance (Pathology 16)
-        sota_targets = ctx.run.model_info.get("sota_targets", {})
-        audit_report = format_post_training_audit(
-            model_name=ctx.model_name,
-            final_epoch=summary.final_epoch,
-            status=summary.status,
-            achieved_metrics=summary.best_metrics,
-            sota_targets=sota_targets,
-        )
-        print(audit_report, flush=True)
+        _conduct_post_training_audit(ctx, summary)
 
         if summary.status == DEADLINE_STATUS:
             # Progress is saved and synced; the next session resumes it. No release export.

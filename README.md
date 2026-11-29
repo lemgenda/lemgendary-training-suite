@@ -26,6 +26,21 @@
 - **Roadmap**:
   [training_suite_refactoring_roadmap.md](../lemgendary-docs/roadmaps/training_suite_refactoring_roadmap.md)
 
+### v16.9.257 - Intra-Epoch Checkpoint Line-Break Governance & All-Time Best Audit
+
+- **Lifecycle Manager Progress Line-Break Governance
+  (`training/checkpoint/lifecycle_manager.py`)**:
+  - Fixed carriage-return collision where `[PROGRESS]`, `[SOTA]`, and `[VAULT]`
+    intra-epoch checkpoint status lines printed directly on the same line as the
+    active `[BATCH ...]` progress bar. Prepending `\n` guarantees every
+    checkpoint status notification begins on a clean terminal line.
+- **Post-Training Target Audit (`training/checkpoint/target_audit.py`,
+  `core_loop.py`)**:
+  - Replaced `N/A` with all-time empirical best metrics resolved across
+    `vault_best.pth`, `best.pth`, and `metrics.json` when session deadline or
+    normal completion halts the run.
+  - Correctly evaluates status against registered `sota_targets` for all models.
+
 ### v16.9.256 - GUI Model Stats Effective Batch & Refused Settings
 
 - **GUI Model Catalog (`training/server/routes/gui_schemas.py`,

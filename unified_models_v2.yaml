@@ -2350,8 +2350,8 @@ retinaface:
   kaggle_metadata:
     slug: retinaface
     title: LemGendary RetinaFace Detection
-    subtitle: Single-stage multi-scale feature pyramid network performing dense facial bounding and landmark
-      alignment
+    subtitle: Single-stage multi-scale feature pyramid network performing dense facial bounding and
+      landmark alignment
     is_private: false
     license: CC BY-NC 4.0
     tags:
@@ -2368,10 +2368,11 @@ retinaface:
     year: 2020
     venue: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)
     link: https://arxiv.org/abs/1905.00641
-    bibtex: "@inproceedings{deng2020retinaface,\n  title={Retinaface: Single-shot multi-level face localisation\
-      \ in the wild},\n  author={Deng, Jiankang and Guo, Jia and Ververas, Evangelos and Kotsia, Irene\
-      \ and Zafeiriou, Stefanos},\n  booktitle={CVPR},\n  pages={5203--5212},\n  year={2020}\n}"
-  batch_size: auto
+    bibtex: "@inproceedings{deng2020retinaface,\n  title={Retinaface: Single-shot multi-level face\
+      \ localisation in the wild},\n  author={Deng, Jiankang and Guo, Jia and Ververas, Evangelos\
+      \ and Kotsia, Irene and Zafeiriou, Stefanos},\n  booktitle={CVPR},\n  pages={5203--5212},\n\
+      \  year={2020}\n}"
+  batch_size: 32
   optimizer:
     type: adamw
     lr: 0.0005

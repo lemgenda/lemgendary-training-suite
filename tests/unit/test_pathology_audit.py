@@ -18,7 +18,38 @@ from training.checkpoint.resume import _progress, parse_resume_state
 from training.governance import SmartTrainingGovernor
 from training.governance.epoch_audit import EpochSignals
 from training.losses import _classification_loss
-from training.target_audit import audit_final_targets, format_post_training_audit
+from training.target_audit import (
+    audit_final_targets,
+    format_post_training_audit,
+    resolve_all_time_best_metrics,
+)
+
+
+def test_resolve_all_time_best_metrics_fallback(tmp_path):
+    """Verify resolve_all_time_best_metrics extracts historical best from metrics.csv."""
+    hub_dir = tmp_path / "LemGendaryModels" / "sample_model"
+    hub_dir.mkdir(parents=True)
+    csv_file = hub_dir / "metrics.csv"
+    csv_file.write_text(
+        "Epoch,Train_Loss,Val_Loss,MAE,Quality_Score\n"
+        "1,0.10,0.08,0.045,100.0\n"
+        "2,0.09,0.07,0.035,120.0\n",
+        encoding="utf-8",
+    )
+    targets = {"mae": 0.05}
+    resolved = resolve_all_time_best_metrics(
+        "sample_model", achieved_metrics={}, sota_targets=targets, project_root=tmp_path
+    )
+    assert resolved.get("mae") == pytest.approx(0.035)
+
+    report = format_post_training_audit(
+        model_name="sample_model",
+        final_epoch=3,
+        status="session_deadline",
+        achieved_metrics=resolved,
+        sota_targets=targets,
+    )
+    assert "mae              0.0350       0.0500       [PASS]" in report
 
 
 def test_post_training_target_audit_formatting():

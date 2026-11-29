@@ -459,7 +459,7 @@ class CheckpointLifecycleManager:
                 progress_fraction * 100.0,
             )
             print(
-                f"[PROGRESS] Intra-epoch checkpoint captured: Epoch {epoch} ({phase} "
+                f"\n[PROGRESS] Intra-epoch checkpoint captured: Epoch {epoch} ({phase} "
                 f"{progress_fraction * 100.0:.1f}%) "
                 f"to {self.paths.progress_path.name}",
                 flush=True,
@@ -526,7 +526,7 @@ class CheckpointLifecycleManager:
             quality_score,
         )
         print(
-            f"[SOTA] New best checkpoint achieved at Epoch {epoch} (Quality Score: "
+            f"\n[SOTA] New best checkpoint achieved at Epoch {epoch} (Quality Score: "
             f"{quality_score:.4f}). "
             f"Persisted to {self.paths.best_path.name}",
             flush=True,
@@ -589,7 +589,7 @@ class CheckpointLifecycleManager:
                 epoch,
             )
             print(
-                f"[VAULT] Milestone achieved: {target_key} = {val:.4f} at Epoch {epoch}. "
+                f"\n[VAULT] Milestone achieved: {target_key} = {val:.4f} at Epoch {epoch}. "
                 f"Saved to {vault_filename}",
                 flush=True,
             )
