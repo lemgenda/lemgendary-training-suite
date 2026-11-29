@@ -36,6 +36,13 @@
   - Added `target_effective_batch` and `last_refused_settings` fields parsed
     from `settings_changes.jsonl` so resumed-run batch constraints and refused
     epoch switches surface on GUI model cards.
+- **Explicit Batch Override Effective-Batch Sync
+  (`training/run_settings/capture.py`)**:
+  - When `--batch-size N` (CLI or GUI card dropdown) is explicitly provided
+    without a pinned `accumulation_steps`, `epoch_settings()` now updates
+    `target_effective_batch = N` so `apply_batch()` accepts the switch at the
+    next epoch boundary while the Sawtooth VRAM Governor auto-accumulates on
+    OOM.
 
 ### v16.9.255 - Ecosystem Snapshot & Documentation Alignment
 

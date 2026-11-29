@@ -109,12 +109,25 @@ def epoch_settings(inputs: SettingsInputs) -> dict[str, Any]:
     hardware = _hardware(config)
     loader = {name: getattr(args, name, None) for name in LOADER_ARGS}
     loader.update({f"{HARDWARE_SECTION}.{name}": hardware.get(name) for name in LOADER_ARGS})
+    req_batch = requested_batch_size(args, info)
+    cfg_acc = configured_accumulation(info)
+    cli_batch = getattr(args, "batch_size", None)
+    base_eff = configured_target_effective_batch(info, dict(config))
+    if (
+        isinstance(cli_batch, int)
+        and not isinstance(cli_batch, bool)
+        and cli_batch > 0
+        and not cfg_acc
+    ):
+        target_eff = cli_batch
+    else:
+        target_eff = base_eff
     return {
         LOCALITY: LocalityConfig.from_config(config).as_dict(),
         BATCH: {
-            "batch_size": requested_batch_size(args, info),
-            "target_effective_batch": configured_target_effective_batch(info, dict(config)),
-            "accumulation_steps": configured_accumulation(info),
+            "batch_size": req_batch,
+            "target_effective_batch": target_eff,
+            "accumulation_steps": cfg_acc,
         },
         LR_SCHEDULE: {
             "scheduler": dict(config.get("scheduler") or {}),
