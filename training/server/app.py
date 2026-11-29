@@ -33,6 +33,9 @@ from training.server.routes import (
     gui as gui_route,
 )
 from training.server.routes import (
+    gui_registry as gui_registry_route,
+)
+from training.server.routes import (
     health as health_route,
 )
 from training.server.routes import (
@@ -96,7 +99,7 @@ def create_app(project_root: Path | None = None, enforce_auth: bool = False) -> 
     job_manager = JobManager(state=server_state)
 
     @asynccontextmanager
-    async def lifespan(_application: FastAPI) -> AsyncGenerator[None, None]:
+    async def lifespan(_application: FastAPI) -> AsyncGenerator[None]:
         # Startup sequence
         logger.info(
             "Initializing LemGendary Training Suite Sidecar Daemon on port %d...",
@@ -172,6 +175,7 @@ def create_app(project_root: Path | None = None, enforce_auth: bool = False) -> 
     application.include_router(datasets_route.router, prefix="/api", dependencies=dependencies)
     application.include_router(env_route.router, prefix="/api", dependencies=dependencies)
     application.include_router(gui_route.router, prefix="/api", dependencies=dependencies)
+    application.include_router(gui_registry_route.router, prefix="/api", dependencies=dependencies)
     application.include_router(ws_route.router, prefix="/api")
 
     return application

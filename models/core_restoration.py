@@ -691,8 +691,11 @@ class UPNv2Model(nn.Module):
             )
             in_features = 64
         else:
+            use_weights = (
+                bool(kwargs.get("pretrained", True)) and torch.empty(0).device.type != "meta"
+            )
             self.backbone = models.mobilenet_v3_small(
-                weights=models.MobileNet_V3_Small_Weights.IMAGENET1K_V1
+                weights=models.MobileNet_V3_Small_Weights.IMAGENET1K_V1 if use_weights else None
             ).features
             in_features = 576
 

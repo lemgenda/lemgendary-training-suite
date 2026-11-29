@@ -216,3 +216,9 @@ def get_model(model_key, config=None):
     raise ValueError(
         f" [FACTORY ERROR] Model architecture '{model_class_name}' not found or implemented."
     )
+
+
+def list_model_classes() -> dict[str, type]:
+    """Populate and return a shallow copy of the registered architecture class mapping."""
+    _populate_registry()
+    return dict(_MODEL_REGISTRY)

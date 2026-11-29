@@ -92,25 +92,26 @@ class NIMAModel(LogitCapMixin, nn.Module):
         self.backbone_name = backbone
 
         self.pooling_type = pooling
+        use_weights = bool(kwargs.get("pretrained", True)) and torch.empty(0).device.type != "meta"
 
         if backbone == "efficientnet_v2_s":
             self.features = models.efficientnet_v2_s(
-                weights=models.EfficientNet_V2_S_Weights.IMAGENET1K_V1
+                weights=models.EfficientNet_V2_S_Weights.IMAGENET1K_V1 if use_weights else None
             ).features
             base_in_features = 1280
         elif backbone == "swin_v2_t":
             self.features = models.swin_v2_t(
-                weights=models.Swin_V2_T_Weights.IMAGENET1K_V1
+                weights=models.Swin_V2_T_Weights.IMAGENET1K_V1 if use_weights else None
             ).features
             base_in_features = 768
         elif backbone == "mobilenet_v2":
             self.features = models.mobilenet_v2(
-                weights=models.MobileNet_V2_Weights.IMAGENET1K_V1
+                weights=models.MobileNet_V2_Weights.IMAGENET1K_V1 if use_weights else None
             ).features
             base_in_features = 1280
         else:
             self.features = models.mobilenet_v3_small(
-                weights=models.MobileNet_V3_Small_Weights.IMAGENET1K_V1
+                weights=models.MobileNet_V3_Small_Weights.IMAGENET1K_V1 if use_weights else None
             ).features
             base_in_features = 576
 
@@ -171,8 +172,9 @@ class AuthenticityScorer(LogitCapMixin, nn.Module):
     def __init__(self, num_classes=2, pooling="avg", **kwargs):
         super().__init__()
         self.pooling_type = pooling
+        use_weights = bool(kwargs.get("pretrained", True)) and torch.empty(0).device.type != "meta"
         self.backbone = models.efficientnet_v2_s(
-            weights=models.EfficientNet_V2_S_Weights.IMAGENET1K_V1
+            weights=models.EfficientNet_V2_S_Weights.IMAGENET1K_V1 if use_weights else None
         )
         head = self.backbone.classifier[1]
         if not isinstance(head, nn.Linear):

@@ -1733,6 +1733,512 @@
           }
         }
       }
+    },
+    "/api/gui/registry/schema": {
+      "get": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Get Training Registry Schema",
+        "description": "Return model JSON Schema, suite config schema, factory architectures, and templates.",
+        "operationId": "get_training_registry_schema_api_gui_registry_schema_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Training Registry Schema Api Gui Registry Schema Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gui/registry/models": {
+      "get": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "List Registry Models",
+        "description": "Return ``_registry_metadata``, raw model definitions, and checkpoint presence.",
+        "operationId": "list_registry_models_api_gui_registry_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Registry Models Api Gui Registry Models Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Create Model Entry",
+        "description": "Create a new model entry in ``unified_models_v2.yaml`` with ``.bak`` backup.",
+        "operationId": "create_model_entry_api_gui_registry_models_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelMutationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Model Entry Api Gui Registry Models Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gui/registry/models/validate": {
+      "post": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Validate Model Entry",
+        "description": "Validate a model entry against 7-point compatibility and meta-device dry-run.",
+        "operationId": "validate_model_entry_api_gui_registry_models_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelMutationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Validate Model Entry Api Gui Registry Models Validate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gui/registry/models/{model_key}": {
+      "put": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Update Model Entry",
+        "description": "Update an existing model entry in ``unified_models_v2.yaml`` preserving comments.",
+        "operationId": "update_model_entry_api_gui_registry_models__model_key__put",
+        "parameters": [
+          {
+            "name": "model_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Model Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Model Entry Api Gui Registry Models  Model Key  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Delete Model Entry",
+        "description": "Delete a model entry from ``unified_models_v2.yaml`` (registry-only).",
+        "operationId": "delete_model_entry_api_gui_registry_models__model_key__delete",
+        "parameters": [
+          {
+            "name": "model_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Model Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Model Entry Api Gui Registry Models  Model Key  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gui/registry/suite-config": {
+      "get": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Get Suite Config Structured",
+        "description": "Return validated ``config.yaml`` payload.",
+        "operationId": "get_suite_config_structured_api_gui_registry_suite_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Suite Config Structured Api Gui Registry Suite Config Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Save Suite Config Payload",
+        "description": "Validate and patch ``config.yaml`` in-place preserving all comments.",
+        "operationId": "save_suite_config_payload_api_gui_registry_suite_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuiteConfigMutationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Save Suite Config Payload Api Gui Registry Suite Config Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gui/registry/suite-config/validate": {
+      "post": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Validate Suite Config Payload",
+        "description": "Validate ``config.yaml`` changes and preview comment-preserved diff.",
+        "operationId": "validate_suite_config_payload_api_gui_registry_suite_config_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuiteConfigMutationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Validate Suite Config Payload Api Gui Registry Suite Config Validate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gui/registry/presets": {
+      "get": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Get Training Presets Registry",
+        "description": "Return validated ``lemgendary-training-suite/presets.yaml``.",
+        "operationId": "get_training_presets_registry_api_gui_registry_presets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Training Presets Registry Api Gui Registry Presets Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Create Training Preset",
+        "description": "Create a new training preset in ``presets.yaml``.",
+        "operationId": "create_training_preset_api_gui_registry_presets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingPresetMutationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Training Preset Api Gui Registry Presets Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gui/registry/presets/{preset_name}": {
+      "put": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Update Training Preset",
+        "description": "Update an existing training preset in ``presets.yaml``.",
+        "operationId": "update_training_preset_api_gui_registry_presets__preset_name__put",
+        "parameters": [
+          {
+            "name": "preset_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingPresetMutationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Training Preset Api Gui Registry Presets  Preset Name  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "gui-registry"
+        ],
+        "summary": "Delete Training Preset",
+        "description": "Delete a training preset from ``presets.yaml``.",
+        "operationId": "delete_training_preset_api_gui_registry_presets__preset_name__delete",
+        "parameters": [
+          {
+            "name": "preset_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Training Preset Api Gui Registry Presets  Preset Name  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2329,6 +2835,48 @@
         "type": "object",
         "title": "LLMTrainRequest",
         "description": "Payload for dispatching QLoRA instruction fine-tuning for assistant LLM."
+      },
+      "ModelMutationRequest": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Key"
+          },
+          "entry": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Entry"
+          },
+          "is_new": {
+            "type": "boolean",
+            "title": "Is New",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "entry"
+        ],
+        "title": "ModelMutationRequest",
+        "description": "Payload for validating or creating a model entry."
+      },
+      "ModelUpdateRequest": {
+        "properties": {
+          "entry": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Entry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry"
+        ],
+        "title": "ModelUpdateRequest",
+        "description": "Payload for updating an existing model entry."
       },
       "ModelWithStats": {
         "properties": {
@@ -3040,6 +3588,21 @@
         "title": "SoupRequest",
         "description": "Optional soup parameters. An empty body blends every vault checkpoint uniformly."
       },
+      "SuiteConfigMutationRequest": {
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "required": [
+          "config"
+        ],
+        "title": "SuiteConfigMutationRequest",
+        "description": "Payload for validating or saving ``config.yaml``."
+      },
       "TrainRequest": {
         "properties": {
           "model": {
@@ -3132,6 +3695,28 @@
         ],
         "title": "TrainRequest",
         "description": "Payload for submitting training job."
+      },
+      "TrainingPresetMutationRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "entry": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Entry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "entry"
+        ],
+        "title": "TrainingPresetMutationRequest",
+        "description": "Payload for creating or updating a training preset."
       },
       "UnitTestAllRequest": {
         "properties": {

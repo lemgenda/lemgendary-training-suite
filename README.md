@@ -305,6 +305,16 @@
 
 ### v16.9.241 - ParseNet Missing-Mask WebDataset Resilience & Zero-Loss Guard
 
+- **Registry & Config Studio Backend (`training/config/suite_config_schema.py`,
+  `training/config/presets_schema.py`, `training/config/yaml_patcher.py`,
+  `training/services/registry_validator.py`,
+  `training/server/routes/gui_registry.py`)**: Added `/api/gui/registry/*`
+  CRUD endpoints for `unified_models_v2.yaml`, `config.yaml`, and
+  `presets.yaml`, comment-preserving YAML patching with `.bak` backups,
+  dataclass `kwargs` introspection, 7-point dataset-model compatibility checks,
+  zero-VRAM `torch.device("meta")` dry-run parameter counting (skipping
+  pretrained weight loads on meta tensors), and
+  `tests/unit/test_gui_registry.py`.
 - **Graceful WebDataset Segmentation Recovery**: Replaced hard `RuntimeError`
   on segmentation samples lacking a companion `.mask.webp` member with a
   resilient fallback in `data/container_targets.py`. Missing masks now yield a

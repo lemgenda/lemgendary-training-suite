@@ -16,14 +16,15 @@ class RetinaFaceMobileNet(nn.Module):
 
     def __init__(self, backbone="mobilenet_v3_small", **kwargs):
         super().__init__()
+        use_weights = bool(kwargs.get("pretrained", True)) and torch.empty(0).device.type != "meta"
         if backbone == "mobilenet_v2":
             self.backbone = models.mobilenet_v2(
-                weights=models.MobileNet_V2_Weights.IMAGENET1K_V1
+                weights=models.MobileNet_V2_Weights.IMAGENET1K_V1 if use_weights else None
             ).features
             in_channels = 1280
         else:
             self.backbone = models.mobilenet_v3_small(
-                weights=models.MobileNet_V3_Small_Weights.IMAGENET1K_V1
+                weights=models.MobileNet_V3_Small_Weights.IMAGENET1K_V1 if use_weights else None
             ).features
             in_channels = 576
 
