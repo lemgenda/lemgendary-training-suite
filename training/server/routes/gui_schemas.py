@@ -126,4 +126,6 @@ class ModelWithStats(BaseModel):
     learning_rate: float | None = None
     batch_size: int | None = None
     default_epochs: int | None = None
+    target_effective_batch: int | None = None
+    last_refused_settings: str | None = None
     description: str = ""

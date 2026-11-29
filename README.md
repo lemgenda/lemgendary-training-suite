@@ -26,6 +26,17 @@
 - **Roadmap**:
   [training_suite_refactoring_roadmap.md](../lemgendary-docs/roadmaps/training_suite_refactoring_roadmap.md)
 
+### v16.9.256 - GUI Model Stats Effective Batch & Refused Settings
+
+- **GUI Model Catalog (`training/server/routes/gui_schemas.py`,
+  `gui_model_stats.py`)**:
+  - Return `batch_size: None` when a model entry configures `batch_size: auto`
+    so the GUI defaults to `Auto (registry)` instead of overriding with a fixed
+    batch size.
+  - Added `target_effective_batch` and `last_refused_settings` fields parsed
+    from `settings_changes.jsonl` so resumed-run batch constraints and refused
+    epoch switches surface on GUI model cards.
+
 ### v16.9.255 - Ecosystem Snapshot & Documentation Alignment
 
 - **Server State Isolation (`training/server/state.py`, `tests/conftest.py`)**:

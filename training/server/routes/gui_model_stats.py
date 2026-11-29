@@ -7,6 +7,7 @@ registry entry, the checkpoints and the ``metrics.csv`` of a model.
 from __future__ import annotations
 
 import csv
+import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -609,8 +610,8 @@ def _checkpoint_fields(model_ckpts: list[dict[str, Any]], has_checkpoint: bool) 
 def _training_defaults(model_key: str, info: dict[str, Any], is_forex: bool) -> dict[str, Any]:
     is_yolo = model_key == "yolov8n"
     default_lr = 0.01 if is_yolo else (0.0001 if is_forex else 0.0002)
-    default_bs = 16 if is_yolo else (128 if is_forex else 8)
     default_ep = 300 if is_yolo else (50 if is_forex else 30)
+    raw_bs = info.get("batch_size")
     return {
         "learning_rate": (
             float(info["learning_rate"])
@@ -618,11 +619,54 @@ def _training_defaults(model_key: str, info: dict[str, Any], is_forex: bool) -> 
             else default_lr
         ),
         "batch_size": (
-            int(info["batch_size"])
-            if isinstance(info.get("batch_size"), (int, float))
-            else default_bs
+            int(raw_bs)
+            if isinstance(raw_bs, (int, float)) and not isinstance(raw_bs, bool)
+            else None
         ),
         "default_epochs": int(info.get("epochs") or default_ep),
+    }
+
+
+def _settings_ledger_fields(hub_dir: Path) -> dict[str, Any]:
+    """Extract target effective batch and latest refused settings from settings_changes.jsonl."""
+    ledger_path = hub_dir / "settings_changes.jsonl"
+    if not ledger_path.is_file():
+        return {"target_effective_batch": None, "last_refused_settings": None}
+    try:
+        raw_text = ledger_path.read_text(encoding="utf-8")
+        lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
+        if not lines:
+            return {"target_effective_batch": None, "last_refused_settings": None}
+        latest = json.loads(lines[-1])
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.debug("Could not read settings ledger %s: %s", ledger_path, exc)
+        return {"target_effective_batch": None, "last_refused_settings": None}
+
+    target_eff: int | None = None
+    refused = latest.get("refused") if isinstance(latest, dict) else None
+    applied = latest.get("applied") if isinstance(latest, dict) else None
+    if isinstance(refused, dict) and isinstance(refused.get("batch"), dict):
+        old_b = refused["batch"].get("old")
+        if isinstance(old_b, dict) and isinstance(old_b.get("target_effective_batch"), int):
+            target_eff = old_b["target_effective_batch"]
+    elif isinstance(applied, dict) and isinstance(applied.get("batch"), dict):
+        new_b = applied["batch"].get("new")
+        if isinstance(new_b, dict) and isinstance(new_b.get("target_effective_batch"), int):
+            target_eff = new_b["target_effective_batch"]
+
+    last_refused: str | None = None
+    if isinstance(refused, dict) and refused:
+        epoch_num = latest.get("epoch")
+        keys_str = ", ".join(sorted(str(k) for k in refused))
+        suffix = f" (effective batch {target_eff})" if target_eff else ""
+        last_refused = (
+            f"Epoch {epoch_num}: refused {keys_str} change; "
+            f"recorded values kept{suffix}."
+        )
+
+    return {
+        "target_effective_batch": target_eff,
+        "last_refused_settings": last_refused,
     }
 
 
@@ -684,6 +728,7 @@ def model_with_stats(
             **_ladder_fields(kind, ladder, stats, progress),
             **sota,
             **_training_defaults(model_key, info, kind.is_forex),
+            **_settings_ledger_fields(hub_dir),
             "epochs_completed": completed_epochs,
             "is_fully_trained": verdict.is_fully_trained,
             "training_status": verdict.training_status,
