@@ -67,6 +67,19 @@ class TestUtilsLogging(unittest.TestCase):
         tty.flush()
         self.assertEqual(buf.getvalue(), "hello")
 
+    def test_force_tty_carriage_return_isolation(self) -> None:
+        """Verify ForceTTY breaks to a new line when a regular line follows an active CR."""
+        buf = io.StringIO()
+        tty = ForceTTY(buf)
+        tty.write("\r  [BATCH 1/100]")
+        tty.write("Upload successful: model.pth\n")
+        tty.write("\r  [BATCH 2/100]")
+        tty.flush()
+        self.assertEqual(
+            buf.getvalue(),
+            "\r  [BATCH 1/100]\nUpload successful: model.pth\n\r  [BATCH 2/100]",
+        )
+
     def test_setup_logging(self) -> None:
         """Verify setup_logging returns the named logger."""
         logger = setup_logging(verbose=True, logger_name="test_logger")

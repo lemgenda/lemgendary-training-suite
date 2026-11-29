@@ -28,6 +28,12 @@
 
 ### v16.9.257 - Intra-Epoch Checkpoint Line-Break Governance & All-Time Best Audit
 
+- **Terminal Stream & ForceTTY Carriage-Return Line Isolation
+  (`training/utils/logging.py`, `training/cloud/kaggle_model_sync.py`)**:
+  - Implemented thread-safe carriage-return isolation in `ForceTTY` so
+    background upload progress prints and Kaggle Models Hub logs (`kagglehub`)
+    never splice onto the active `[BATCH ...]` progress bar.
+  - Bound `kagglehub` logger stream to `ForceTTY` upon module import.
 - **Lifecycle Manager Progress Line-Break Governance
   (`training/checkpoint/lifecycle_manager.py`)**:
   - Fixed carriage-return collision where `[PROGRESS]`, `[SOTA]`, and `[VAULT]`

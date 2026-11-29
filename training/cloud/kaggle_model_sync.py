@@ -47,6 +47,7 @@ from training.ecosystem import kaggle_owner
 from training.export.validation import IsolationReport, StrictIsolationValidator
 from training.registry import get_model_registry
 from training.utils.lazy_imports import load_variation_staging
+from training.utils.logging import install_force_tty
 from training.utils.paths import get_models_hub_root
 
 logger = logging.getLogger("lemtrain.cloud.kaggle_model_sync")
@@ -419,6 +420,8 @@ class KaggleModelSyncManager:
         """Upload the payload as a new version of ``handle``; returns (error, retries)."""
         try:
             kagglehub = importlib.import_module("kagglehub")
+            # Ensure kagglehub logger stream routes through ForceTTY for clean newline separation
+            install_force_tty()
         except ImportError:
             return "kagglehub SDK is not installed in runtime environment.", 0
 
