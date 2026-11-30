@@ -16,13 +16,30 @@
 
 ## Current Status
 
-- **Version**: `v16.9.258-STABLE`
+- **Version**: `v16.9.259-STABLE`
 - **Phase**: Senior Developer Audit Hardening & Zero-Diagnostic Verification
   Complete
 - **Next**: Production Modernization & S.O.L.I.D. Architecture Complete —
   Ecosystem Ready
 - **Verified Models**: 24+ production architectures, multi-platform execution
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
+
+### v16.9.259 - Kaggle Hub Pull 403 Fast-Fail & Credential Pinning
+
+- **Non-Retryable 403 Fast-Fail (`training/cloud/kaggle_model_sync.py`)**:
+  - `_download_with_retries` now intercepts HTTP 403 responses from GCS
+    presigned-URL delivery and re-raises them as `PermissionError` before the
+    backoff loop can waste three retry attempts on a permanent access failure.
+  - `pull_variation_detailed` catches `PermissionError` separately and surfaces
+    a clear diagnostic: "checkpoint may be a pre-training stub — wait for
+    kernel to finish and push a new Hub version".
+- **kagglehub Credential Pinning (`training/cloud/kaggle_model_sync.py`)**:
+  - `_download_with_retries` calls `kagglehub.config.set_kaggle_credentials()`
+    immediately before each download so the kagglehub global credential cache
+    is always populated with the resolved username+key pair, regardless of
+    when the sidecar process was started relative to the env-var write.
+  - Resolves silent 403 failures caused by the sidecar starting before
+    `KAGGLE_API_TOKEN` / `KAGGLE_KEY` were set in the process environment.
 - **Roadmap**:
   [training_suite_refactoring_roadmap.md](../lemgendary-docs/roadmaps/training_suite_refactoring_roadmap.md)
 

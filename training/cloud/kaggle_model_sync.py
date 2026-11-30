@@ -20,7 +20,10 @@ from typing import Any
 import yaml
 from tqdm import tqdm
 
-from training.cloud.credentials import resolve_kaggle_credentials
+from training.cloud.credentials import (
+    export_kaggle_credentials,
+    resolve_kaggle_credentials,
+)
 from training.cloud.errors import KAGGLE_API_ERRORS, kagglehub_errors
 from training.cloud.hub_versions import VersionLookup
 from training.cloud.kaggle_api_sync import KaggleApiSyncService
@@ -644,18 +647,68 @@ class KaggleModelSyncManager:
         try:
             kagglehub = importlib.import_module("kagglehub")
         except ImportError as exc:
-            raise RuntimeError("kagglehub SDK is not installed in runtime environment.") from exc
+            raise RuntimeError(
+                "kagglehub SDK is not installed in runtime environment."
+            ) from exc
+        # Pin kagglehub global credentials before the download so that it uses
+        # the username+key pair for GCS-presigned-URL generation on private
+        # models. env-var export alone is insufficient because kagglehub caches
+        # credentials globally: set_kaggle_credentials() overrides that cache
+        # and also handles KGAT_ access tokens forwarded as the API key.
+        _k_user, _k_key = resolve_kaggle_credentials()
+        export_kaggle_credentials(_k_user, _k_key)
+        if _k_user and _k_key:
+            kagglehub_cfg = importlib.import_module("kagglehub.config")
+            try:
+                kagglehub_cfg.set_kaggle_credentials(_k_user, _k_key)
+                logger.debug(
+                    "kagglehub credentials pinned: user=%s key_ok=%s",
+                    _k_user,
+                    bool(_k_key),
+                )
+            except ValueError as _cred_err:
+                logger.warning(
+                    "Could not pin kagglehub credentials: %s", _cred_err
+                )
         retries_count = 0
 
         def _on_retry(attempt: int, exc: Exception, _sleep: float) -> None:
             nonlocal retries_count
             retries_count = attempt
-            logger.warning("Download retry %d for %s after error: %s", attempt, handle, exc)
+            logger.warning(
+                "Download retry %d for %s after error: %s", attempt, handle, exc
+            )
+
+        def _do_download() -> str:
+            # Intercept HTTP 403 from GCS presigned-URL delivery and convert it
+            # to PermissionError (not in retryable_exceptions) so the backoff
+            # loop does not waste three attempts on a permanent access failure.
+            # A 403 on a public model's checkpoint almost always means the Hub
+            # version contains a stub file uploaded before training completed;
+            # the caller should wait for the kernel to finish and push again.
+            try:
+                return kagglehub.model_download(
+                    handle=handle,
+                    output_dir=str(tmp_path / "download"),
+                )
+            except Exception as exc:
+                msg = str(exc)
+                if "403" in msg and "Forbidden" in msg:
+                    raise PermissionError(
+                        f"Kaggle Hub returned 403 for {handle}. "
+                        "The checkpoint file on this Hub version may be a "
+                        "pre-training stub. Wait for the Kaggle kernel to "
+                        "finish training, then push a new Hub version and "
+                        "retry the pull."
+                    ) from exc
+                raise
 
         downloaded = retry_with_backoff(
-            lambda: kagglehub.model_download(handle=handle, output_dir=str(tmp_path / "download")),
+            _do_download,
             retryable_exceptions=kagglehub_errors(),
-            policy=BackoffPolicy(retries=3, initial_delay=1.0, backoff_factor=2.0, max_delay=15.0),
+            policy=BackoffPolicy(
+                retries=3, initial_delay=1.0, backoff_factor=2.0, max_delay=15.0
+            ),
             on_retry=_on_retry,
         )
         return downloaded, retries_count
@@ -688,6 +741,21 @@ class KaggleModelSyncManager:
             retries_count = 0
             try:
                 downloaded, retries_count = self._download_with_retries(handle, Path(tmp))
+            except PermissionError as exc:
+                # HTTP 403 from GCS: stub checkpoint or consent required.
+                # Surface a clear diagnostic without retrying.
+                logger.error(
+                    "Pull blocked (403) for %s: %s", handle, exc
+                )
+                return VariationPullResult(
+                    variation=variation,
+                    handle=handle,
+                    success=False,
+                    destination=dest_dir,
+                    error=str(exc),
+                    version=version,
+                    retries=retries_count,
+                )
             except (*kagglehub_errors(), RuntimeError) as exc:
                 logger.error("Failed pulling %s: %s", handle, exc)
                 return VariationPullResult(
