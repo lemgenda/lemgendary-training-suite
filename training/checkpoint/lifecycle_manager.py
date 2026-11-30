@@ -232,7 +232,7 @@ class CheckpointLifecycleManager:
         model_name: str,
         project_root: Path | None = None,
         sota_targets: dict[str, float] | None = None,
-        min_progress_interval_sec: float = 900.0,  # 15 minutes
+        min_progress_interval_sec: float = 1800.0,  # 30 minutes
         score_scheme: ScoreScheme | None = None,
     ) -> None:
         self.model_name = model_name

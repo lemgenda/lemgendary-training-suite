@@ -16,13 +16,28 @@
 
 ## Current Status
 
-- **Version**: `v16.9.259-STABLE`
+- **Version**: `v16.9.260-STABLE`
 - **Phase**: Senior Developer Audit Hardening & Zero-Diagnostic Verification
   Complete
 - **Next**: Production Modernization & S.O.L.I.D. Architecture Complete —
   Ecosystem Ready
 - **Verified Models**: 24+ production architectures, multi-platform execution
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
+
+### v16.9.260 - Intra-Epoch Checkpoint Cadence & Gradient Accumulation Tuning
+
+- **Extended Checkpoint Cadence (`training/checkpoint/lifecycle_manager.py`,
+  `training/core_loop.py`)**:
+  - Relaxed default intra-epoch progress interval (`min_progress_interval_sec`)
+    from 15 minutes (900s) to 30 minutes (1800s), eliminating excessive disk
+    serialization pauses and file system hammering during long training runs.
+  - Bound `min_progress_interval_sec` resolution in `core_loop.py` to allow
+    model-specific and workspace-config override.
+- **MIRNet Gradient Accumulation & Effective Batch Governance
+  (`unified_models_v2.yaml`)**:
+  - Configured `accumulation_steps: 8` and `target_effective_batch: 32` for
+    `mirnet_exposure` and `mirnet_lowlight` manifolds, reducing multi-GPU DDP
+    all-reduce gradient sync overhead when per-device batch is VRAM-clamped.
 
 ### v16.9.259 - Kaggle Hub Pull 403 Fast-Fail & Credential Pinning
 

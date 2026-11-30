@@ -381,10 +381,15 @@ def resolve_run(args: argparse.Namespace) -> tuple[RunSpec, RunSetup]:
         clean_previous_run(paths, model_key)
 
     # Checkpoint lifecycle manager (strict 4-tier governance under LemGendaryModels).
+    progress_interval = float(
+        model_info.get("min_progress_interval_sec")
+        or (config.get("checkpoints") or {}).get("min_progress_interval_sec", 1800.0)
+    )
     lifecycle_manager = CheckpointLifecycleManager(
         model_name=model_key,
         project_root=project_root,
         sota_targets=model_info.get("sota_targets", {}),
+        min_progress_interval_sec=progress_interval,
         # The governor's task type, so best.pth and the governor share one score scheme.
         score_scheme=ScoreScheme(resolve_task_type(model_info), risk_per_trade(model_info)),
     )
