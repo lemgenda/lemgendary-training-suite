@@ -35,7 +35,7 @@
 - **[FEAT] Training / Telemetry: per-task CSV layout refactor**
   - Introduced dedicated `CsvLayout` classes for each task family,
     removed dummy columns, and rewrote all model-specific `metrics.csv`
-    generators.
+    generators
   - Unified output format: only the metrics actually tracked by a model are
     written (e.g., `retinaface/metrics.csv`).
   - Updated 23 existing `metrics.csv` files across the `LemGendaryModels`
