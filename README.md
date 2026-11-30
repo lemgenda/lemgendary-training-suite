@@ -76,6 +76,12 @@
     with zero warnings, and automated column-count validation across all 23
     model repositories.
 
+### v16.9.261 - Package Version Synchronization
+
+- **Dependency Manifest Synchronization (`requirements.txt`)**:
+  - Updated pinned package versions in `requirements.txt` to match the
+    canonical environment resolver output.
+
 ### v16.9.260 - Intra-Epoch Checkpoint Cadence & Gradient Accumulation Tuning
 
 - **Extended Checkpoint Cadence (`training/checkpoint/lifecycle_manager.py`,
