@@ -52,7 +52,7 @@ def _parse_text_logs(text: str) -> str:
     """Text of a string log response: a JSON stream array, one stream object or plain text."""
     try:
         entries = json.loads(text)
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return text
     if isinstance(entries, list):
         return _join_stream_items(entries, keep_plain=False)
@@ -85,7 +85,7 @@ def _fetch_live_stream_lines(api: Any, handle: str) -> list[str]:
                             data = payload.get("data", "")
                             if data:
                                 lines.extend(data.splitlines())
-                        except ValueError, TypeError:
+                        except (ValueError, TypeError):
                             continue
             except (requests.RequestException, OSError, ValueError) as stream_err:
                 logger.debug("SSE stream iteration ended for %s: %s", handle, stream_err)

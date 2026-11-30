@@ -16,13 +16,65 @@
 
 ## Current Status
 
-- **Version**: `v16.9.260-STABLE`
+- **Version**: `v16.9.261-STABLE`
 - **Phase**: Senior Developer Audit Hardening & Zero-Diagnostic Verification
   Complete
-- **Next**: Production Modernization & S.O.L.I.D. Architecture Complete —
+- **Next**: Production Modernization & S.O.L.I.D. Architecture Complete --
   Ecosystem Ready
 - **Verified Models**: 24+ production architectures, multi-platform execution
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
+
+### [v16.9.261] - 2026-11-30
+
+#### Features & Architecture (Continued)
+
+### [v16.9.260] - 2026-11-30
+
+#### Features & Architecture
+
+- **[FEAT] Training / Telemetry: per-task CSV layout refactor**
+  - Introduced dedicated `CsvLayout` classes for each task family,
+    removed dummy columns, and rewrote all model-specific `metrics.csv`
+    generators.
+  - Unified output format: only the metrics actually tracked by a model are
+    written (e.g., `retinaface/metrics.csv`).
+  - Updated 23 existing `metrics.csv` files across the `LemGendaryModels`
+    tree to the new layout.
+
+#### Pathologies & Remediations (Continued 2)
+
+- **[PATHOLOGY-NEW] Legacy exception syntax**
+  (`lemgendary-training-suite/training/cloud/kernel_watch.py`)
+  - *Symptom*: `SyntaxError: multiple exception types must be parenthesized`.
+  - *Fix*: Replaced Python-2 `except ValueError, TypeError:` with
+    `except (ValueError, TypeError):`.
+
+#### Tooling
+
+- **[TOOL] changelog-architect skill** - now enforced via a
+  pre-commit hook (see `.agents/hooks.json`).
+
+*All changes pass `ruff`, `py_compile`, and the repository linting rules.*
+
+#### Pathologies & Remediations (Continued)
+
+- **[PATHOLOGY-NEW] Telemetry Layout Rigidity & Missing LLM Metrics Logging**
+  (`training/telemetry/engine.py`, `training/training/engine.py`)
+  - **Symptom / Recognition**: Models like `ai_helper_lemgend` logged
+    `0.0000` for vision metrics (`PSNR`, `SSIM`, `FID`) while omitting their
+    actual SOTA metrics (`Eval_Loss`, `Perplexity`, `Token_Accuracy`). Other
+    models like `nima_aesthetic_mobile` and `codeformer` either wrote empty
+    commas or zero-filled irrelevant task metrics.
+  - **Root Cause**: `csv_layout()` defaulted all non-forex and
+    non-face-detection models to `VISION_LAYOUT` (28 columns) regardless of
+    actual model architecture or tracked targets.
+  - **Remediation**: Implemented specific `CsvLayout` instances for all 10
+    task families with dedicated line formatters, updated `_LAYOUTS` dispatch,
+    and migrated all 23 existing `LemGendaryModels/*/metrics.csv` files to
+    the new compact, unified schema.
+  - **Verification**: `py_compile` on all 520 suite modules, `ruff check`
+    with zero warnings, and automated column-count validation across all 23
+    model repositories.
 
 ### v16.9.260 - Intra-Epoch Checkpoint Cadence & Gradient Accumulation Tuning
 
@@ -46,7 +98,7 @@
     presigned-URL delivery and re-raises them as `PermissionError` before the
     backoff loop can waste three retry attempts on a permanent access failure.
   - `pull_variation_detailed` catches `PermissionError` separately and surfaces
-    a clear diagnostic: "checkpoint may be a pre-training stub — wait for
+    a clear diagnostic: "checkpoint may be a pre-training stub -- wait for
     kernel to finish and push a new Hub version".
 - **kagglehub Credential Pinning (`training/cloud/kaggle_model_sync.py`)**:
   - `_download_with_retries` calls `kagglehub.config.set_kaggle_credentials()`
@@ -71,7 +123,7 @@
     streams with automatic encoding/decoding fallback for Click and Typer
     `CliRunner` test buffer isolation.
 
-### v16.9.257 - Intra-Epoch Checkpoint Line-Break Governance & All-Time Best Audit
+### v16.9.257 - Checkpoint Line-Break Governance & All-Time Best Audit
 
 - **Terminal Stream & ForceTTY Carriage-Return Line Isolation
   (`training/utils/logging.py`, `training/cloud/kaggle_model_sync.py`)**:
@@ -179,7 +231,7 @@
   (`training/parallel/ddp.py`)**:
   Resolved Pyrefly device_id assignment and Ruff SIM102/SIM103 constructs.
 
-### v16.9.248 - Multi-Process DDP Graph Continuity & Head Parameter Synchronization
+### v16.9.248 - Multi-Process DDP Graph Continuity & Head Param Sync
 
 - **Version, OpenAPI & Unit Test Alignment (`pyproject.toml`, `openapi.json`,
   `tests/`)**: Synchronized `pyproject.toml` and regenerated `openapi.json` to
@@ -517,7 +569,7 @@
   full end-to-end save -> upload -> download to fresh container -> resume
   workflows.
 
-### v16.9.237 - Prompt 22 Checkpoint Save / Resume Modernization & Bit Reproducibility
+### v16.9.237 - Checkpoint Save/Resume Modernization & Bit Reproducibility
 
 - **Universal Checkpoint Format Versioning**: Attached
   `checkpoint_format_version`
@@ -671,7 +723,7 @@
 - **Lower-Is-Better Metric Catalog**: Registered `emd` in
   `LOWER_IS_BETTER_METRICS` within `training/governance/metrics.py`.
 
-### v16.9.229 - Training Suite Audit: Lazy Export Imports, Fixture & Golden Repairs
+### v16.9.229 - Audit: Lazy Export Imports, Fixture & Golden Repairs
 
 - **Lazy `training.export`**: the package is now a PEP 562 lazy facade and the
   export pipeline (`ExportPlan`, `export_all`) lives in
@@ -1548,7 +1600,7 @@
 - Model card: the stability line names the EMD form and temperature 1.
 - Tests: `tests/unit/test_nima_temperature_emd.py`.
 
-### v16.9.185 - MT5 Artefact Loads in ONNX Runtime 1.17, MQL5 Expert Advisor (R4-C1)
+### v16.9.185 - MT5 Artefact Loads in ONNX 1.17, MQL5 EA (R4-C1)
 
 - MetaTrader 5 (build 4230 and later) bundles ONNX Runtime 1.17, which reads
   opsets up to 20 but IR versions only up to 9; `torch.onnx.export` with onnx
@@ -1657,7 +1709,7 @@
 - Tests: `tests/unit/test_face_landmarks_absent.py` (text and JSON:
   all-zero, box-only or missing, and real points kept).
 
-### v16.9.179 - Generator State per DDP Rank, Self-Describing .pt Exports (R3-K3)
+### v16.9.179 - Generator State per DDP Rank, .pt Exports (R3-K3)
 
 - K-CK-3 under DDP: checkpoints hold `rng_state_ranks`, the generator
   record of every rank gathered with one `all_gather_object`
@@ -1996,7 +2048,7 @@
 - Tests: `tests/unit/test_kaggle_auth.py` (fakes only; fake home folder).
   `test_cloud.py` no longer leaks the exported variables into later tests.
 
-### v16.9.169 - One Loader for Release Payloads and Bare State Dicts (R2-T1 Follow-Up)
+### v16.9.169 - One Loader for Payloads & Bare State Dicts (R2-T1)
 
 - `training/utils/model_payload.py` (new) is the one loader of model
   weight files: the release `.pt` dict (`model_state`, `model`,
@@ -2051,7 +2103,7 @@
   every present backend's cache is released.
 - Tests: `tests/unit/test_device_memory.py` (mocked backends).
 
-### v16.9.167 - Generator State in Checkpoints and Resume-Exact Augmentation (R2-T8)
+### v16.9.167 - Generator State in Checkpoints & Resume Augment (R2-T8)
 
 - Checkpoints (progress, latest and best; all built by `progress_payload`)
   record an `rng_state` entry: the Python `random`, NumPy and torch CPU
@@ -2082,7 +2134,7 @@
   run's; plus weights-only loading, legacy and malformed records and
   mocked device backends.
 
-### v16.9.166 - Inference Notebook Cells Use the Release File Names (R2-T1 Follow-Up)
+### v16.9.166 - Inference Notebook Cells Use Release Names (R2-T1)
 
 - `training/notebooks/cells/inference.py` builds the `.pt`, `_FP32.onnx`
   and FP16 `.onnx` file names from `PT_SUFFIX`, `ONNX_FP32_SUFFIX` and
@@ -2091,7 +2143,7 @@
   model hub at preflight/export time (none are committed here); their
   text is unchanged because the constants hold the same names.
 
-### v16.9.165 - Persistent Validation Workers and Bounded Upload Wait at Exit (R2-T9)
+### v16.9.165 - Persistent Validation Workers & Upload Wait (R2-T9)
 
 - Validation loader: `persistent_workers` is on when it has workers and
   the host passes the train loader's RAM gate (>= 16 GB, >= 3 GB free),
@@ -2158,7 +2210,7 @@
   card; no-trade epoch, unclipped Sharpe and equity drawdown, equity
   model, in-score bounds, one scale).
 
-### v16.9.163 - Target Quality Score over the Targets Measured That Epoch (R2-T7)
+### v16.9.163 - Target Quality Score over Measured Targets (R2-T7)
 
 - Owner decision: `target_quality_score` ignores targets an epoch did not
   measure. The governor recomputes its aim in every audit from the targets
@@ -2374,7 +2426,7 @@
   model key against `tests/fixtures/task_type_snapshot.json`, captured
   from the three old resolvers before the merge, plus field precedence.
 
-### v16.9.154 - Shard-Window Sampling and Block-Wise Curriculum Fractions (Opt-In)
+### v16.9.154 - Shard-Window Sampling & Block-Wise Curriculum (Opt-In)
 
 - `training/data/locality.py` (new, audit 7.1.3): `LocalityConfig`
   reads the optional `data.locality` section (`window_shards`,
@@ -2850,7 +2902,7 @@
 - `data/data_utils.py`: migrated `_inject_kaggle_token()` to resolve tokens
   directly from `.secrets.yaml` single source of truth.
 
-### v16.9.126 - Step B6 Remediation, Shared Governance Helpers, and Hub Lint Compliance
+### v16.9.126 - Step B6 Remediation, Governance Helpers & Hub Lint
 
 - `models/forex_predictor.py` (`B6.4`): fixed `_copy_projection_weights` in
   `ForexPredictor.expand_timeframe` to slice `dim=1` (`[:, :old_tf_dim]` and
@@ -3295,8 +3347,8 @@
 
 ### v16.9.100 - Manifold Task Read from dataset_info.yaml
 
-_Full title: Manifold Task Read from dataset_info.yaml and the Datasets
-Taxonomy._
+*Full title: Manifold Task Read from dataset_info.yaml and the Datasets
+Taxonomy.*
 
 - **`training/data/task_resolution.py`** (new):
   `ManifoldResolver.inspect_manifold` no longer guesses the task from folder
@@ -3856,8 +3908,8 @@ Taxonomy._
 
 ### v16.9.79 - SmartTrainingGovernor Split into Audit, Propulsion
 
-_Full title: SmartTrainingGovernor Split into Audit, Propulsion and State
-Modules._
+*Full title: SmartTrainingGovernor Split into Audit, Propulsion and State
+Modules.*
 
 - **`training/governance/governor.py`** (1,484 lines) is split by
   responsibility. The class name, import path and behaviour are unchanged.
@@ -3980,8 +4032,8 @@ Modules._
 
 ### v16.9.74 - One Loader Module for Optional Imports
 
-_Full title: One Loader Module for Optional Imports, `import-outside-toplevel`
-Enabled._
+*Full title: One Loader Module for Optional Imports, `import-outside-toplevel`
+Enabled.*
 
 - **New module `training/utils/lazy_imports.py`**: the only place that imports
   heavy, optional or cycle-prone dependencies. It has one `importlib`-based
@@ -4357,8 +4409,8 @@ Enabled._
 
 ### v16.9.64 (main) - LLM VRAM Probing, LLM Telemetry & Dynamo ONNX Export
 
-_Released on `main` as v16.9.64 in parallel with the branch's v16.9.64;
-merged in v16.9.125._
+*Released on `main` as v16.9.64 in parallel with the branch's v16.9.64;
+merged in v16.9.125.*
 
 - **LLM VRAM probe (`training/hardware/probe.py`)**:
   - Sizes the micro-batch of causal LLMs (~1.5B parameters, 2048-token
@@ -4373,8 +4425,8 @@ merged in v16.9.125._
 
 ### v16.9.63 - 100% Manifold Fraction Enforcement for Causal LLM Instruction
 
-_Full title: 100% Manifold Fraction Enforcement for Causal LLM Instruction
-Tuning._
+*Full title: 100% Manifold Fraction Enforcement for Causal LLM Instruction
+Tuning.*
 
 - **Curriculum & Governor LLM Data Fraction Lock
   (`training/governance/governor.py`, `training/core_loop.py`)**:
@@ -4386,8 +4438,8 @@ Tuning._
 
 ### v16.9.62 - Validation DataLoader Collation Fix for Variable-Length LLM
 
-_Full title: Validation DataLoader Collation Fix for Variable-Length LLM
-Sequences._
+*Full title: Validation DataLoader Collation Fix for Variable-Length LLM
+Sequences.*
 
 - **`build_val_loader` Padding-Aware Collation
   (`training/data/loaders.py`)**:
@@ -4447,8 +4499,8 @@ Sequences._
 
 ### v16.9.59 - SOTA Training Ecosystem Hardening, Monotonic Ratchet, Model Soup
 
-_Full title: SOTA Training Ecosystem Hardening, Monotonic Ratchet, Model Soup &
-Publication FID 2048._
+*Full title: SOTA Training Ecosystem Hardening, Monotonic Ratchet, Model Soup &
+Publication FID 2048.*
 
 - **Historical Metrics.csv FID Approximated Rescaling
   (`tools/recalibrate_fid.py`)** - Rescaled historical FID values across all
@@ -4493,8 +4545,8 @@ Publication FID 2048._
 
 ### v16.9.58 - Multi-GPU DDP Collective Alignment, Validation Sampler
 
-_Full title: Multi-GPU DDP Collective Alignment, Validation Sampler & Container
-Degradation._
+*Full title: Multi-GPU DDP Collective Alignment, Validation Sampler & Container
+Degradation.*
 
 - **Distributed Validation DataLoader Alignment (`training/data/loaders.py`)** -
   Resolved the root cause of the 30-minute NCCL watchdog timeout (`Watchdog
@@ -4547,8 +4599,8 @@ Degradation._
 
 ### v16.9.56 - Kaggle Hub Checkpoint Preservation, Rank 0 Cloud Sync Gating
 
-_Full title: Kaggle Hub Checkpoint Preservation, Rank 0 Cloud Sync Gating &
-Staging Protection._
+*Full title: Kaggle Hub Checkpoint Preservation, Rank 0 Cloud Sync Gating &
+Staging Protection.*
 
 - **Rank 0 Cloud Sync Gating (`training/cloud_sync.py`)** - Gated
   `trigger_cloud_sync` strictly to Rank 0
@@ -4569,35 +4621,35 @@ Staging Protection._
   transient upload copies as duplicate checkpoints or unlinking them during
   active cloud publishing phases.
 
-### v16.9.55 — Governor Data Fraction Soak Cooldown Hardening
+### v16.9.55 -- Governor Data Fraction Soak Cooldown Hardening
 
-_Full title: Governor Data Fraction Soak Cooldown Hardening, DDP Batch
-Calibration & Rank 0 Output Gating._
+*Full title: Governor Data Fraction Soak Cooldown Hardening, DDP Batch
+Calibration & Rank 0 Output Gating.*
 
 - **Gradient Accumulation Unscaling State Alignment (`training/training/amp.py`,
-  `training/training/epoch.py`)** — Fixed `RuntimeError: unscale_() has already
+  `training/training/epoch.py`)** -- Fixed `RuntimeError: unscale_() has already
   been called on this optimizer since the last update()` when gradient
   accumulation steps are increased after batch downscaling. PyTorch's
   `GradScaler.unscale_()` must only be called once per optimizer step cycle;
   deferred unscaling and gradient clipping to optimizer step boundaries
   (`should_unscale=is_update_step`) and added defensive re-entrancy guarding.
 - **DDP Physical Batch Calibration for Restoration Models
-  (`training/hardware/probe.py`)** — Added dedicated DDP process-aware batch
+  (`training/hardware/probe.py`)** -- Added dedicated DDP process-aware batch
   limits for heavy restoration models (CodeFormer, ParseNet, FilmRestorer) on
   $\le 16$ GB GPUs (Tesla T4). Physical batch is capped to 2 at $\ge 384$px and
   1 at $\ge 512$px under multi-process DDP, halving peak forward/backward
   activation memory while scaling gradient accumulation so effective batch size
   is strictly preserved.
-- **DDP Worker Topology & Prefetch Throttling (`training/data/workers.py`)** —
+- **DDP Worker Topology & Prefetch Throttling (`training/data/workers.py`)** --
   Prevented host RAM and IPC shared memory exhaustion under dual-GPU DDP on
   Kaggle/Colab by capping DataLoader workers to 2 per replica process (4 total
   across the node) and reducing `prefetch_factor` from 8 to 2.
-- **Periodic Allocator Cache Purge (`training/training/epoch.py`)** — Added
+- **Periodic Allocator Cache Purge (`training/training/epoch.py`)** -- Added
   periodic `torch.cuda.empty_cache()` every 50 batches during training to
   eliminate cumulative virtual address space fragmentation and prevent
   `CUDACachingAllocator` expandable segment mapping warnings.
 - **PyTorch Allocator Virtual Address Mapping Resolution (`training/train.py`,
-  `tools/launch_ddp.py`, `training/notebooks/cells/env.py`)** — Resolved the
+  `tools/launch_ddp.py`, `training/notebooks/cells/env.py`)** -- Resolved the
   root cause of `[rank0]:[W... CUDACachingAllocator.cpp:528]
   expandable_segments: memory mapping failed with OOM on device ... while trying
   to map 20971520 bytes (free: 13369344)`. In PyTorch 2.x on Linux/Kaggle
@@ -4610,7 +4662,7 @@ Calibration & Rank 0 Output Gating._
   Caching Allocator, eliminating virtual mapping failures completely while
   retaining full physical VRAM capacity.
 - **Resume Checkpoint Hardware Safety Clamping & DDP Sampler Preservation
-  (`training/core_loop.py`, `training/governance/governor.py`)** — Resolved the
+  (`training/core_loop.py`, `training/governance/governor.py`)** -- Resolved the
   root cause of Kaggle cloud training OOM failures on resume: when restoring
   from existing KaggleHub checkpoints (e.g. `/kaggle/input/models/.../2`), the
   legacy checkpoint's saved batch size (8) was blindly restored into the
@@ -4621,7 +4673,8 @@ Calibration & Rank 0 Output Gating._
   updates the governor and scales accumulation steps via
   `update_batch_and_accumulation()`, and reconstructs data loaders through
   `rebuild_train_loader` to properly retain `DistributedSampler` in DDP.
-- **DDP Batch Size Doubling Bug Fix (`training/hardware/probe.py`)** — Fixed the
+- **DDP Batch Size Doubling Bug Fix (`training/hardware/probe.py`)** -- Fixed
+  the
   critical VRAM saturation issue on multi-GPU DDP launches (`Batch: 8`, leaving
   only 11 MiB free and triggering
   `expandable_segments: memory mapping failed with OOM` warnings on every
@@ -4633,7 +4686,8 @@ Calibration & Rank 0 Output Gating._
   int(os.environ.get("WORLD_SIZE", "1")) > 1`) now preserve the true per-GPU
   batch size without multiplying by `gpu_count`.
 - **Heavy Restoration Architecture VRAM Headroom
-  (`training/hardware/probe.py`)** — Added explicit resolution tier headroom for
+  (`training/hardware/probe.py`)** -- Added explicit resolution tier headroom
+  for
   heavy transformer and face restoration models (CodeFormer, ParseNet,
   FilmRestorer, NAFNet, MPRNet) on $\le 16$ GB GPUs (e.g. Tesla T4). Enforces a
   hard physical batch cap of $\le 4$ at $\ge 384$px and $\le 2$ at $\ge 512$px,
@@ -4641,14 +4695,14 @@ Calibration & Rank 0 Output Gating._
   headroom for optimizer and perceptual loss backward graphs.
 - **Rank 0 Logging Gating & Duplicate Output Elimination
   (`training/core_loop.py`, `models/factory.py`, `data/dataset.py`,
-  `training/checkpoint/recovery.py`, `training/training/engine.py`)** —
+  `training/checkpoint/recovery.py`, `training/training/engine.py`)** --
   Eliminated duplicate console output on Kaggle cloud dual-GPU runs. Gated
   pre-DDP initialization prints (`[BOOT]`, `[FACTORY]`, `[KAGGLE]`,
   `[CONTAINER]`, `[RECOVERY]`, `[CURRICULUM]`, `[EPOCH]`) to Rank 0
   (`os.environ.get("RANK", "0") == "0"`), silencing duplicate emission from
   worker replica processes.
 - **Governor Data Fraction Soak & Cooldown Enforcement
-  (`training/governance/governor.py`)** — Resolved rapid, premature data
+  (`training/governance/governor.py`)** -- Resolved rapid, premature data
   fraction escalation during training (progressing through 15% -> 25% -> 35% ->
   45% every epoch without stabilization). Enforced strict soak requirements
   (`fraction_soak_complete = is_expanding and epochs_since_step >= max(3,
@@ -4658,7 +4712,7 @@ Calibration & Rank 0 Output Gating._
   epochs of soak/cooldown at each fraction percentage) to guarantee model
   weights stabilize on each dataset slice.
 - **Progress Checkpoint Cadence Regularization
-  (`training/checkpoint/lifecycle_manager.py`)** — Resolved checkpoint
+  (`training/checkpoint/lifecycle_manager.py`)** -- Resolved checkpoint
   starvation during local training runs where intra-epoch progress checkpoints
   (`progress.pth`) were only saved once or skipped entirely. Removed the legacy
   `progress_fraction > 0.50` upper bound that rejected checkpoints in the second
@@ -4669,13 +4723,13 @@ Calibration & Rank 0 Output Gating._
 
 ---
 
-### v16.9.54 — Governor On-The-Fly Active OOM Mitigation
+### v16.9.54 -- Governor On-The-Fly Active OOM Mitigation
 
-_Full title: Governor On-The-Fly Active OOM Mitigation, DataLoader SIGINT
-Isolation & Anti-Fragmentation Memory Allocation._
+*Full title: Governor On-The-Fly Active OOM Mitigation, DataLoader SIGINT
+Isolation & Anti-Fragmentation Memory Allocation.*
 
 - **Governor Active On-The-Fly OOM Mitigation
-  (`training/governance/governor.py`, `training/governance/curriculum.py`)** —
+  (`training/governance/governor.py`, `training/governance/curriculum.py`)** --
   Added active, on-the-fly OOM recovery directly into the Governor
   (`handle_oom()` and `throttle_on_oom()`). When a GPU memory spike or
   `OutOfMemoryError` is intercepted during training or validation, the governor
@@ -4684,12 +4738,12 @@ Isolation & Anti-Fragmentation Memory Allocation._
   activates spatial resolution locks, and seamlessly resumes training without
   aborting or crashing the job.
 - **Micro-Batched Perceptual Metric Isolation
-  (`training/training/validation.py`)** — Streamlined LPIPS validation to
+  (`training/training/validation.py`)** -- Streamlined LPIPS validation to
   evaluate 1 image per micro-batch under torch inference mode with dedicated
   Governor OOM intervention fallback, eliminating the 2.00 GiB VRAM allocation
   spike on dual-T4 GPUs.
 - **DataLoader Child Worker Signal Isolation (`training/data/workers.py`,
-  `training/data/loaders.py`)** — Fixed
+  `training/data/loaders.py`)** -- Fixed
   `DataLoader worker exited unexpectedly with exit code 130` and
   `_MultiProcessingDataLoaderIter.__del__` exceptions on SIGINT termination.
   Registered `dataloader_worker_init_fn` across all training and validation
@@ -4698,12 +4752,12 @@ Isolation & Anti-Fragmentation Memory Allocation._
   queues without broken-pipe exceptions.
 - **Anti-Fragmentation PyTorch Caching Allocator (`training/train.py`,
   `tools/launch_ddp.py`, `training/notebooks/cells/env.py`,
-  `lemgendary-env-manager/requirements/runtime_env.yaml`)** — Enhanced
+  `lemgendary-env-manager/requirements/runtime_env.yaml`)** -- Enhanced
   `PYTORCH_CUDA_ALLOC_CONF` to include `max_split_size_mb:128` alongside
   `expandable_segments:True`. Prevents the CUDA caching allocator from failing
   expandable segments memory mapping on multi-GPU Kaggle runs when allocating
   small contiguous blocks (e.g., 20 MiB).
-- **DDP Unused Parameters Warning Elimination (`training/parallel/ddp.py`)** —
+- **DDP Unused Parameters Warning Elimination (`training/parallel/ddp.py`)** --
   Fully eliminated PyTorch DDP reducer warnings (`find_unused_parameters=True
   was specified in DDP constructor, but did not find any unused parameters in
   the forward pass...`). The flag now strictly defaults to `False` for all
@@ -4712,13 +4766,14 @@ Isolation & Anti-Fragmentation Memory Allocation._
 
 ---
 
-### v16.9.53 — Dependency Resolver Co-Dependent Pair Resolution
+### v16.9.53 -- Dependency Resolver Co-Dependent Pair Resolution
 
-_Full title: Dependency Resolver Co-Dependent Pair Resolution, LPIPS
-Micro-Batching & Multi-GPU Signal Termination Isolation._
+*Full title: Dependency Resolver Co-Dependent Pair Resolution, LPIPS
+Micro-Batching & Multi-GPU Signal Termination Isolation.*
 
 - **Co-Dependent Package Pair Lockstep Resolution
-  (`lemgendary-env-manager/env_manager/dependency_resolver.py`)** — Resolved the
+  (`lemgendary-env-manager/env_manager/dependency_resolver.py`)** -- Resolved
+  the
   deadlock where tightly coupled twin packages (`pydantic` and `pydantic-core`)
   blocked each other from safe automatic upgrades due to strict mutual equality
   constraints (`pydantic==2.14.2` requires `pydantic-core==2.50.2` while
@@ -4729,21 +4784,22 @@ Micro-Batching & Multi-GPU Signal Termination Isolation._
   constraint-preserving dry run. Successfully upgraded `pydantic` to `2.14.2`
   and `pydantic-core` to `2.50.2` across the suite.
 - **Validation VRAM Guard & LPIPS Micro-Batching
-  (`training/training/validation.py`)** — Fixed CUDA out-of-memory errors during
+  (`training/training/validation.py`)** -- Fixed CUDA out-of-memory errors
+  during
   multi-GPU validation passes on Kaggle
   (`Tried to allocate 2.00 GiB. GPU 1 has 1.49 GiB free`). Added proactive VRAM
   cache clearing (`torch.cuda.empty_cache()`) before entering validation loops
   and chunked perceptual metric (LPIPS) evaluations into micro-batches of $\le
   2$ images per forward pass, with dedicated CUDA OOM exception handling and
   recovery cache evacuation.
-- **Adaptive DDP Parameter Traversal (`training/parallel/ddp.py`)** — Optimized
+- **Adaptive DDP Parameter Traversal (`training/parallel/ddp.py`)** -- Optimized
   `DistributedDataParallel` parameter synchronization. Replaced static
   `find_unused_parameters=True` with configuration-driven activation
   (`find_unused_parameters=bool(self.config.get("find_unused_parameters",
   False))`). Eliminates PyTorch graph traversal warnings and reduces
   communication overhead for single-trunk vision architectures like CodeFormer
   and FFANet.
-- **Multi-Process Signal Exit Isolation (`training/utils/interrupt.py`)** —
+- **Multi-Process Signal Exit Isolation (`training/utils/interrupt.py`)** --
   Guarded SIGINT and SIGTERM emergency checkpoint sync strictly to Rank 0 and
   `MainProcess` with re-entrancy prevention (`_EXITING` latch). Prevents worker
   process death signal cascades, duplicate sync execution, and broken pipe trace
@@ -4751,13 +4807,13 @@ Micro-Batching & Multi-GPU Signal Termination Isolation._
 
 ---
 
-### v16.9.52 — Kaggle API Token Authorization
+### v16.9.52 -- Kaggle API Token Authorization
 
-_Full title: Kaggle API Token Authorization & Collaborators IAM Binding Typing
-Alignment._
+*Full title: Kaggle API Token Authorization & Collaborators IAM Binding Typing
+Alignment.*
 
 - **Pyrefly Type Alignment & None-Safety for IAM Policy Bindings
-  (`training/cloud/kaggle_api_sync.py`)** — Fixed two Pyrefly diagnostic errors
+  (`training/cloud/kaggle_api_sync.py`)** -- Fixed two Pyrefly diagnostic errors
   (`Object of class 'NoneType' has no attribute 'append'` on Ln 152 and
   `Unnecessary 'int()' call; argument is already of type 'int'` on Ln 129).
   Explicitly typed `existing_bindings` as `list[IamPolicyBinding | None]` with
@@ -4765,7 +4821,7 @@ Alignment._
   is sanitized to `int(m_obj.id)` matching Kaggle Protobuf specification, and
   eliminated None-safety warnings under Pyright and Pyrefly with 0 errors.
 - **Kaggle REST API Bearer Token Environment Persistence
-  (`training/cloud/kaggle_api_sync.py`)** — Resolved the HTTP 401 Client Error
+  (`training/cloud/kaggle_api_sync.py`)** -- Resolved the HTTP 401 Client Error
   ("Unauthorized for url: /v1/models.ModelApiService/UpdateModel") encountered
   during model and instance metadata synchronization. The Kaggle API client
   relies on the active `KAGGLE_API_TOKEN` environment variable for model
@@ -4773,7 +4829,7 @@ Alignment._
   inject `os.environ["KAGGLE_API_TOKEN"] = self.key` on every API acquisition,
   ensuring credentials from `.secrets.yaml` or `resolve_kaggle_credentials()`
   authenticate seamlessly.
-- **Fleet Collaborator Synchronization & Live Verification** — Verified
+- **Fleet Collaborator Synchronization & Live Verification** -- Verified
   automatic collaborator synchronization (`lemgenda`, `shyning123`,
   `kuznetsovr`) via `set_iam_policy` and verified live model metadata provenance
   synchronization (including architecture whitepaper URLs, arXiv links, and
@@ -4781,13 +4837,14 @@ Alignment._
 
 ---
 
-### v16.9.51 — Single-Line In-Place Epoch Progress Logging
+### v16.9.51 -- Single-Line In-Place Epoch Progress Logging
 
-_Full title: Single-Line In-Place Epoch Progress Logging & Outdated Kaggle
-Package Pin Upgrade._
+*Full title: Single-Line In-Place Epoch Progress Logging & Outdated Kaggle
+Package Pin Upgrade.*
 
 - **Single-Line In-Place Progress Telemetry (`training/training/epoch.py`,
-  `training/training/validation.py`)** — Overhauled batch progress output during
+  `training/training/validation.py`)** -- Overhauled batch progress output
+  during
   training and validation epochs. Replaced multi-hundred line console flooding
   with in-place carriage return updates (`\r` with width padding and `end=""`),
   reserving newline emissions strictly for the final batch and epoch summaries.
@@ -4795,26 +4852,26 @@ Package Pin Upgrade._
   interleaved duplicate logging between ranks.
 - **Kaggle CLI Package Pin Modernization (`requirements.txt`,
   `lemgendary-env-manager/requirements/requirements-training.txt`,
-  `requirements-datasets.txt`)** — Upgraded the pinned `kaggle==2.2.4`
+  `requirements-datasets.txt`)** -- Upgraded the pinned `kaggle==2.2.4`
   dependency to `kaggle>=2.2.5`. This completely eliminates the `Warning: Looks
   like you're using an outdated kaggle version (installed: 2.2.4), please
   consider upgrading to the latest version (2.2.5)` banner triggered by Kaggle
   REST API response version checks.
 - **Automated Cloud Environment Provisioning Upgrade
-  (`training/notebooks/cells/deps.py`)** — Enhanced `build_install_cell()` to
+  (`training/notebooks/cells/deps.py`)** -- Enhanced `build_install_cell()` to
   explicitly invoke `--upgrade 'kaggle>=2.2.5'` during the initial setup cell
   execution in Kaggle and Colab notebooks, ensuring cloud instances immediately
   run on the latest API client before repository imports or DDP launches.
 
 ---
 
-### v16.9.50 — Multi-GPU DDP NCCL Watchdog Hardening
+### v16.9.50 -- Multi-GPU DDP NCCL Watchdog Hardening
 
-_Full title: Multi-GPU DDP NCCL Watchdog Hardening, DistributedSampler
-Integration & Rank 0 Lifecycle Gating._
+*Full title: Multi-GPU DDP NCCL Watchdog Hardening, DistributedSampler
+Integration & Rank 0 Lifecycle Gating.*
 
 - **Explicit CUDA Device Binding & Timeout Configuration
-  (`training/parallel/ddp.py`)** — Fixed the critical multi-GPU hang and
+  (`training/parallel/ddp.py`)** -- Fixed the critical multi-GPU hang and
   watchdog timeout (`ProcessGroupNCCL watchdog got stuck for 480 seconds...
   exitcode -6 / SIGABRT`) during dual-GPU DDP training on Kaggle/cloud nodes.
   Explicitly binds each worker process to its assigned GPU via
@@ -4823,27 +4880,27 @@ Integration & Rank 0 Lifecycle Gating._
   and configured `find_unused_parameters=True` for robust gradient
   synchronization across complex multi-branch architectures (such as
   CodeFormer).
-- **Environment Watchdog Hardening (`tools/launch_ddp.py`)** — Injected
+- **Environment Watchdog Hardening (`tools/launch_ddp.py`)** -- Injected
   resilient NCCL environment defaults into the `torchrun` execution wrapper
   (`TORCH_NCCL_ASYNC_ERROR_HANDLING=1`, `TORCH_NCCL_HEARTBEAT_TIMEOUT_SEC=1800`,
   `TORCH_NCCL_ENABLE_MONITORING=1`, `NCCL_DEBUG=WARN`) to eliminate
   false-positive watchdog aborts during initialization or heavy checkpoint
   operations.
 - **Automated DistributedSampler Sharding (`training/data/loaders.py`,
-  `training/training/engine.py`)** — Resolved sample synchronization divergence
+  `training/training/engine.py`)** -- Resolved sample synchronization divergence
   between GPU ranks. When running in an active distributed environment
   (`dist.is_initialized() and world_size > 1`), `build_train_loader`
   automatically binds a `DistributedSampler(dataset, shuffle=shuffle)`.
   Furthermore, dynamically updates and reshuffles the sampler across curriculum
   and resolution transitions in `engine.py`.
 - **Rank 0 Lifecycle & Checkpoint Write Gating
-  (`training/checkpoint/lifecycle_manager.py`)** — Guarded pre-flight asset
+  (`training/checkpoint/lifecycle_manager.py`)** -- Guarded pre-flight asset
   generation (`run_preflight`) and checkpoint write operations
   (`check_and_save_progress`, `save_latest`, `save_best`,
   `check_and_save_vault`) strictly to Rank 0 (`dist.get_rank() == 0`). Non-zero
   ranks return early, eliminating concurrent file contention, redundant disk IO,
   and locked-file race conditions on cloud filesystems.
-- **Lazy Ultralytics Module Loading (`training/governance/yolo_governor.py`)** —
+- **Lazy Ultralytics Module Loading (`training/governance/yolo_governor.py`)**
   Converted eager top-level `import ultralytics` into scoped local imports
   inside YOLO-specific methods, ensuring non-YOLO architectures (such as
   CodeFormer, FFANet, NAFNet) initialize with zero Ultralytics settings banner
@@ -4851,31 +4908,31 @@ Integration & Rank 0 Lifecycle Gating._
 
 ---
 
-### v16.9.49 — Unconditional Metadata Push, Fleet Collaborator Provisioning
+### v16.9.49 -- Unconditional Metadata Push, Fleet Collaborator Provisioning
 
-_Full title: Unconditional Metadata Push, Fleet Collaborator Provisioning &
-Pyrefly Diagnostics Elimination._
+*Full title: Unconditional Metadata Push, Fleet Collaborator Provisioning &
+Pyrefly Diagnostics Elimination.*
 
 - **Unconditional Model Card & Instance Metadata Synchronization
-  (`training/server/jobs.py`, `training/cloud/kaggle_model_sync.py`)** — Fixed
+  (`training/server/jobs.py`, `training/cloud/kaggle_model_sync.py`)** -- Fixed
   metadata sync skipping when pressing "Push Model" in the GUI. Previously, if
   binary uploads were partial, skipped, or missing staged artifacts, the
   metadata sync was bypassed (`if result.success:`), leaving the Kaggle Model
   card blank (usability 1.33). Made metadata synchronization unconditional
   across both the server job dispatcher and CLI synchronization pipelines.
 - **Automated Fleet Collaborator IAM Synchronization
-  (`training/cloud/kaggle_api_sync.py`)** — Integrated Kaggle IAM API
+  (`training/cloud/kaggle_api_sync.py`)** -- Integrated Kaggle IAM API
   (`kagglesdk.security.services.iam_service`) into `KaggleApiSyncService`.
   Automatically synchronizes authorized ecosystem editors (`lemgenda`,
   `shyning123`, `kuznetsovr`) to all Kaggle models via `get_iam_policy` /
   `set_iam_policy` with `CANONICAL_ROLE_EDITOR` bindings whenever metadata is
   synced.
-- **Fleet Verification & Live Model Card Sync** — Synchronized live metadata,
+- **Fleet Verification & Live Model Card Sync** -- Synchronized live metadata,
   base model variation hierarchies, and collaborators across all existing Kaggle
   models (`ffanet_indoor`, `codeformer`, `film_restorer`,
   `nima_aesthetic_mobile`, `universal_nsfw_classification`, and
   `forex_predictor`), achieving full completeness scoring.
-- **Zero Diagnostics Verification (`training/cloud/metadata_generator.py`)** —
+- **Zero Diagnostics Verification (`training/cloud/metadata_generator.py`)** --
   Eliminated VS Code / Pyrefly problems
   (`Argument 'object' is not assignable to parameter 'iterable'` and missing
   `keywords` attribute) by strictly typing keyword fallbacks against
@@ -4883,13 +4940,14 @@ Pyrefly Diagnostics Elimination._
 
 ---
 
-### v16.9.48 — Kaggle Cloud Training Pipeline Hardening
+### v16.9.48 -- Kaggle Cloud Training Pipeline Hardening
 
-_Full title: Kaggle Cloud Training Pipeline Hardening, Dynamic DDP Dual-GPU
-Launch & Fleet Notebook Generation._
+*Full title: Kaggle Cloud Training Pipeline Hardening, Dynamic DDP Dual-GPU
+Launch & Fleet Notebook Generation.*
 
 - **Dynamic Dual-GPU DDP Dispatch in Cloud Training Notebooks
-  (`training/notebooks/cells/sync.py`)** — Upgraded the cloud training execution
+  (`training/notebooks/cells/sync.py`)** -- Upgraded the cloud training
+  execution
   cell across all Kaggle notebooks to dynamically detect multi-GPU environments
   at runtime (`torch.cuda.device_count() > 1`). For eligible models
   (`preferred_parallel == "ddp"`), automatically switches the launch command
@@ -4897,47 +4955,47 @@ Launch & Fleet Notebook Generation._
   `torchrun --nproc_per_node=2`), unlocking dual-T4 distributed acceleration
   with zero manual configuration.
 - **Model Registry Parallel Strategy Propagation
-  (`training/notebooks/registry.py`)** — Added `preferred_parallel` to
+  (`training/notebooks/registry.py`)** -- Added `preferred_parallel` to
   `ModelNotebookMeta`, propagating the architectural parallel classification
   from `unified_models_v2.yaml` into notebook cell generation logic.
 - **Notebook Builder Robust Registry Fallback
-  (`training/notebooks/builders/kaggle.py`, `colab.py`)** — Hardened
+  (`training/notebooks/builders/kaggle.py`, `colab.py`)** -- Hardened
   `generate_inference_notebook()` to load the unified model registry via
   `load_registry()` if omitted, preventing unpopulated metadata and resolving
   Pyright type-narrowing diagnostics.
 - **SSOT Kaggle Checkpoint Recovery Handle Alignment
-  (`training/checkpoint/recovery.py`)** — Aligned `CheckpointRecoveryEngine`'s
+  (`training/checkpoint/recovery.py`)** -- Aligned `CheckpointRecoveryEngine`'s
   KaggleHub model probe handle directly with canonical format
   `f"{k_user}/{k_slug}/pytorch/default"`, removing legacy prefix/suffix bloat
   and ensuring remote checkpoint discovery succeeds without fallback timeouts.
-- **Fleet-Wide Kaggle Notebook Generation** — Re-generated and verified all 23
+- **Fleet-Wide Kaggle Notebook Generation** -- Re-generated and verified all 23
   Kaggle training notebooks across `LemGendaryModels/<ModelName>/notebooks/`,
   auto-synchronized to `kaggle_training/` and dataset manifolds.
 
 ---
 
-### v16.9.47 — Kaggle Model Instance Hierarchy (Base Model vs Variant)
+### v16.9.47 -- Kaggle Model Instance Hierarchy (Base Model vs Variant)
 
-_Full title: Kaggle Model Instance Hierarchy (Base Model vs Variant) &
-Pre-Commit YAML Line-Length Compliance._
+*Full title: Kaggle Model Instance Hierarchy (Base Model vs Variant) &
+Pre-Commit YAML Line-Length Compliance.*
 
 - **Kaggle Model Instance Type Hierarchy
-  (`training/cloud/metadata_generator.py`)** — Solved missing base model
+  (`training/cloud/metadata_generator.py`)** -- Solved missing base model
   completeness scoring on Kaggle Models Hub. Automatically configures
   `pytorch/default` as `BaseModel` (`model_instance_type: "BaseModel"`) and
   designates derived inference variations (`pytorch/fp32`, `onnx/fp16`,
   `onnx/fp32`) as `KaggleVariant` (`model_instance_type: "KaggleVariant"`)
   referencing `base_model_instance: "{owner}/{model_slug}/pytorch/default"`.
 - **Fleet-Wide Live Instance Synchronization
-  (`training/cloud/kaggle_api_sync.py`)** — Propagated instance-level update
+  (`training/cloud/kaggle_api_sync.py`)** -- Propagated instance-level update
   masks to Kaggle Models API via `api.model_instance_update()`, achieving 100%
   Completeness across all 4 variation instances with zero errors.
 - **Model Metadata Loader Type Flexibility
-  (`training/cloud/model_metadata.py`)** — Enhanced `ModelMetadata.load()` to
+  (`training/cloud/model_metadata.py`)** -- Enhanced `ModelMetadata.load()` to
   accept both `Path` and `str` primitives, wrapping inputs in `Path()` to
   eliminate `'str' object has no attribute 'read_text'` runtime exceptions.
 - **Pre-Commit YAML Line-Length Compliance
-  (`training/cloud/metadata_generator.py`)** — Resolved pre-commit git
+  (`training/cloud/metadata_generator.py`)** -- Resolved pre-commit git
   validation failures in `LemGendaryModels` (`line too long (> 200 characters)`
   in `film_restorer` and `universal_nsfw_classification`). Shortened the
   generated markdown link label for architecture whitepapers to
@@ -4947,32 +5005,32 @@ Pre-Commit YAML Line-Length Compliance._
 
 ---
 
-### v16.9.46 — Kaggle Models API Card Synchronization
+### v16.9.46 -- Kaggle Models API Card Synchronization
 
-_Full title: Kaggle Models API Card Synchronization, String Provenance
-Serialization & Access Token Alignment._
+*Full title: Kaggle Models API Card Synchronization, String Provenance
+Serialization & Access Token Alignment.*
 
 - **Kaggle Model Card Schema Serialization
-  (`training/cloud/model_metadata.py`)** — Resolved
+  (`training/cloud/model_metadata.py`)** -- Resolved
   `TypeError: provenance_sources must be of type str` in
   `kagglesdk.models.types.model_api_service`. Transformed `provenanceSources` in
   `ModelMetadata.kaggle_model_payload()` from `list[str]` to a clean
   comma-separated `str` conforming strictly to Kaggle REST/gRPC API constraints.
 - **Model-Level API Synchronization Inversion
-  (`training/cloud/kaggle_api_sync.py`)** — Re-architected
+  (`training/cloud/kaggle_api_sync.py`)** -- Re-architected
   `KaggleApiSyncService.sync_metadata()` to call `api.model_update()` as the
   primary execution path, safely falling back to `api.model_create_new()` only
   if the model is absent. Eliminates premature 409 conflict aborts during
   post-upload metadata synchronization.
 - **Unified Access Token Discovery & Environment Sync
-  (`training/cloud/credentials.py`)** — Enhanced `resolve_kaggle_credentials()`
+  (`training/cloud/credentials.py`)** -- Enhanced `resolve_kaggle_credentials()`
   to read active access tokens directly from `~/.kaggle/access_token`.
   Automatically binds active tokens (`KGAT_...`) to
   `os.environ["KAGGLE_API_TOKEN"]` and clears conflicting stale tokens when
   legacy keys are selected, ensuring `KaggleHttpClient` always authenticates
   successfully.
 - **Model Card Keyword Search Indexing & Pyrefly Diagnostic Remediation
-  (`training/cloud/metadata_generator.py`)** — Added explicit
+  (`training/cloud/metadata_generator.py`)** -- Added explicit
   `**Keywords / Tags:**` header to model card markdown descriptions for
   full-text search indexing across Kaggle Models Hub. Resolved Pyrefly typing
   diagnostics (`missing-attribute`, `bad-argument-type`) by aligning attribute
@@ -4981,13 +5039,13 @@ Serialization & Access Token Alignment._
 
 ---
 
-### v16.9.45 — Kaggle Metadata Enrichment, Whitepaper Citations
+### v16.9.45 -- Kaggle Metadata Enrichment, Whitepaper Citations
 
-_Full title: Kaggle Metadata Enrichment, Whitepaper Citations & Variation File
-Descriptions._
+*Full title: Kaggle Metadata Enrichment, Whitepaper Citations & Variation File
+Descriptions.*
 
 - **Kaggle Metadata Whitepaper Citations
-  (`training/cloud/metadata_generator.py`)** — Implemented
+  (`training/cloud/metadata_generator.py`)** -- Implemented
   `resolve_whitepaper_url()` mapping every registered model to its published
   architectural whitepaper on GitHub Pages
   (`https://lemgenda.github.io/ai-training-whitepapers/papers/<doc>.html`).
@@ -4996,86 +5054,88 @@ Descriptions._
   containing direct whitepaper URLs and academic literature citations. Appended
   whitepaper URLs to model `provenance_sources`.
 - **Model Card Literature & Whitepaper Synchronization
-  (`training/doc_generator.py`)** — Extended
+  (`training/doc_generator.py`)** -- Extended
   `ModelDocumentationService.generate_readme()` so that model-level `README.md`
   includes the official GitHub Pages architecture whitepaper link alongside
   IEEE/arXiv academic references in `## Scientific Research & Reference Paper`.
 - **Variation File & Runtime Descriptions
-  (`training/cloud/metadata_generator.py`)** — Enriched `_variation_overview()`
+  (`training/cloud/metadata_generator.py`)** -- Enriched `_variation_overview()`
   to provide explicit file descriptions and runtime purposes for all pushed
   files across all 4 isolated variations: PyTorch default (`best.pth`,
   `latest.pth`, `metrics.csv`, `README.md`), PyTorch FP32 (`[ModelName].pt`),
   ONNX FP16 (`[ModelName].onnx`), and ONNX FP32 (`[ModelName]_FP32.onnx` +
   `.onnx.data`).
-- **Synchronized Docs & Meta Trigger (`training/server/routes/models.py`)** —
+- **Synchronized Docs & Meta Trigger (`training/server/routes/models.py`)** --
   Unified `POST /api/models/{model_key}/docs/generate` ("Docs & Meta" button)
   and `KaggleModelSyncManager.push_model` ("Push Model" button) to regenerate
   and publish authoritative metadata with full citations and file descriptions.
 
 ---
 
-### v16.9.44 — Senior Developer Suite Audit, Pyrefly Diagnostic Remediation
+### v16.9.44 -- Senior Developer Suite Audit, Pyrefly Diagnostic Remediation
 
-_Full title: Senior Developer Suite Audit, Pyrefly Diagnostic Remediation &
-Zero-Suppression Hardening._
+*Full title: Senior Developer Suite Audit, Pyrefly Diagnostic Remediation &
+Zero-Suppression Hardening.*
 
-- **Pyrefly Type Alignment in MT5 Pipeline (`data/mt5_pipeline.py`)** — Resolved
+- **Pyrefly Type Alignment in MT5 Pipeline (`data/mt5_pipeline.py`)** --
+  Resolved
   timestamp extraction and type casting diagnostics: replaced `.dt.hour` on
   inferred Timestamp instances with element-wise `.hour` traversal, and replaced
   `Timestamp.astype(np.int64)` with Unix timestamp extraction via
   `t.timestamp()` and `to_numpy(dtype='datetime64[s]')`.
-- **NAFNet ConvTranspose2d Type Safety (`models/core_restoration.py`)** —
+- **NAFNet ConvTranspose2d Type Safety (`models/core_restoration.py`)** --
   Resolved 11 Pyrefly type diagnostics in `NAFNet.forward()`: eliminated manual
   parameter unpacking (`stride`, `padding`, `dilation`, `groups`) into
   `F.conv_transpose2d` by invoking `up(x)` natively, while preserving 16-byte
   memory alignment check on Turing GPUs via safe weight cloning.
-- **Forex Sequential Layer Type Narrowing (`models/forex_predictor.py`)** —
+- **Forex Sequential Layer Type Narrowing (`models/forex_predictor.py`)** --
   Resolved 11 Pyrefly diagnostics in `ForexPredictor.expand_timeframes()`:
   replaced loose assertions with strict structural type guards on
   `fused_project` elements (`nn.Linear`, `nn.Dropout`, `nn.LayerNorm`),
   guaranteeing concrete integer dimensions and eliminating `Module | Tensor`
   type pollution.
 - **Master Generative Subcomponent Null-Guards (`models/master_generative.py`)**
-  — Added explicit null checks and runtime error triggers for `from_pretrained`
+  -- Added explicit null checks and runtime error triggers for `from_pretrained`
   subcomponents (`vae`, `unet`, `base_transformer`), resolving `NoneType` method
   calls and `get_peft_model` overload mismatches.
 - **Model Exporter Module Typing (`training/export/llm_exporter.py`,
-  `training/export/onnx.py`, `training/export/webgpu.py`)** — Standardized
+  `training/export/onnx.py`, `training/export/webgpu.py`)** -- Standardized
   unwrapping of distributed model containers (`DataParallel`,
   `DistributedDataParallel`) ensuring `model_to_export` is strictly typed as
   `nn.Module`, eliminating phantom `Tensor` method diagnostics (`.eval()`,
   `.parameters()`, `.state_dict()`).
 - **Lazy ASGI Sidecar App Instantiation (`training/server/app.py`,
-  `training/server/__init__.py`)** — Replaced eager top-level
+  `training/server/__init__.py`)** -- Replaced eager top-level
   `app = create_app()` with PEP 562 lazy `__getattr__` module dispatch and
   `get_app()` singleton, eliminating premature database locks and enabling clean
   CLI server startup.
-- **Stealth Credential Exception Safety (`training/cloud/credentials.py`)** —
+- **Stealth Credential Exception Safety (`training/cloud/credentials.py`)** --
   Resolved Pyrefly unreachable exception diagnostics (`UnicodeError`,
   `PermissionError` deduplication under `ValueError` and `OSError`) and
   protected Windows AppContainer sandbox environments against profile path
   access denials.
-- **Entrypoint Subprocess Performance (`training/kaggle_cloud_manager.py`)** —
+- **Entrypoint Subprocess Performance (`training/kaggle_cloud_manager.py`)** --
   Deferred heavy cloud and model export imports into command action handlers,
   resolving 30-second CLI subprocess inspection timeouts in automated test
   suites.
-- **Environment Telemetry & Matplotlib Optimization (`training/__init__.py`)** —
+- **Environment Telemetry & Matplotlib Optimization (`training/__init__.py`)**
   Initialized `MPLCONFIGDIR` to system temp and configured `MPLBACKEND = "Agg"`,
   completely eliminating Windows font directory scan delays during cold imports
   in sandboxed environments.
-- **Zero Diagnostic Suppressions & Zero Emojis** — Verified 100% adherence to
+- **Zero Diagnostic Suppressions & Zero Emojis** -- Verified 100% adherence to
   workspace rules: zero `# type: ignore`, zero `# noqa`, zero
   `# pylint: disable`, and zero emojis.
 
 ---
 
-### v16.9.43 — Universal Curriculum Data Fraction Progression
+### v16.9.43 -- Universal Curriculum Data Fraction Progression
 
-_Full title: Universal Curriculum Data Fraction Progression & Checkpoint
-Resumption Fidelity._
+*Full title: Universal Curriculum Data Fraction Progression & Checkpoint
+Resumption Fidelity.*
 
 - **Checkpoint Resumption Fraction Preservation
-  (`training/governance/governor.py`, `training/core_loop.py`)** — Fixed a state
+  (`training/governance/governor.py`, `training/core_loop.py`)** -- Fixed a
+  state
   restoration ordering bug in `SmartTrainingGovernor.load_state()` where
   `self.epoch_count <= 2` was evaluated before restoring `self.epoch_count` from
   the checkpoint payload. Because `self.epoch_count` initialized to `0`,
@@ -5087,7 +5147,7 @@ Resumption Fidelity._
   state checks, and added `metrics.csv` curriculum reconciliation in
   `build_training_context`.
 - **Steady-Improvement Data Fraction Progression Across All Models
-  (`training/governance/governor.py`)** — Fixed curriculum stagnation where
+  (`training/governance/governor.py`)** -- Fixed curriculum stagnation where
   `trigger_propulsion` only advanced `current_fraction` when a model plateaued
   or overfit (`abs(delta_q) < min_delta`), leaving steadily improving models
   stuck at `0.15` data fraction for 100+ epochs. Added `fraction_soak_complete`
@@ -5096,14 +5156,14 @@ Resumption Fidelity._
   fraction (`0.15 -> 0.35 -> 0.55 -> 0.75 -> 1.00`) and spatial resolution
   ladder on schedule. Removed destructive `[DATA RECOIL]` fraction step-backs so
   `current_fraction` never regresses within a resolution rung.
-- **Post-Audit Checkpoint State Persistence (`training/training/engine.py`)** —
+- **Post-Audit Checkpoint State Persistence (`training/training/engine.py`)** --
   Reordered epoch completion so `metrics.csv` records the active
   `pre_audit_gov_state` used during the completed epoch, while `latest.pth` and
   `best.pth` are serialized after `ctx.governor.audit_epoch()` runs, ensuring
   checkpoints always persist newly promoted curriculum fractions and
   resolutions.
 - **In-Memory Manifold Fraction Slicing (`data/dataset.py`,
-  `training/data/instruction_dataset.py`, `training/data/loaders.py`)** —
+  `training/data/instruction_dataset.py`, `training/data/loaders.py`)** --
   Updated `MultiTaskDataset.update_strategy()` and
   `InstructionDataset.update_strategy()` to slice `self.all_samples`
   deterministically in-memory using a local `random.Random(42)` instance without
@@ -5112,13 +5172,13 @@ Resumption Fidelity._
 
 ---
 
-### v16.9.42 — Multi-Task SOTA Metric Ingestion
+### v16.9.42 -- Multi-Task SOTA Metric Ingestion
 
-_Full title: Multi-Task SOTA Metric Ingestion & Perceptual Telemetry
-Synchronization._
+*Full title: Multi-Task SOTA Metric Ingestion & Perceptual Telemetry
+Synchronization.*
 
 - **Perceptual LPIPS FP32 Precision Guard (`training/training/validation.py`)**
-  — Resolved the root cause behind 0.0000 LPIPS entries in
+  -- Resolved the root cause behind 0.0000 LPIPS entries in
   `LemGendaryModels/mirnet_lowlight/metrics.csv`. TorchMetrics VGG feature
   extractors under mixed precision / autocast on edge Turing GPUs triggered
   silent exceptions in try/except blocks, causing `lpips_count` to remain 0.
@@ -5126,7 +5186,7 @@ Synchronization._
   evaluated outside half-precision autocast blocks with detailed diagnostics
   logging.
 - **Frechet Inception Distance (FID) Feature Accumulation
-  (`training/training/validation.py`)** — Integrated
+  (`training/training/validation.py`)** -- Integrated
   `torchmetrics.image.fid.FrechetInceptionDistance(feature=64)` into the
   validation pass for all 11 restoration architectures defining `fid` in
   `sota_targets` (`mirnet_lowlight`, `mirnet_exposure`, `film_restorer`,
@@ -5135,7 +5195,7 @@ Synchronization._
   `ultrazoom`). Accumulates real and reconstructed validation feature
   distributions across batches and calculates final FID at the validation epoch
   boundary.
-- **Fleet-Wide SOTA Metric Parity Across All 23 Architectures** — Standardized
+- **Fleet-Wide SOTA Metric Parity Across All 23 Architectures** -- Standardized
   deterministic evaluation logic across all model categories: PSNR, SSIM, LPIPS,
   and FID for Vision Restoration; PLCC, SRCC, and Rank Margin for NIMA Quality
   models; Direction Accuracy, Win Rate, Profit Factor, Sharpe Ratio, Sortino
@@ -5144,19 +5204,19 @@ Synchronization._
   difficulty scores for YOLO and RetinaFace; Categorical Accuracy for NSFW and
   Authenticity; and Mean Absolute Error (MAE) for UPN parameter prediction.
 - **Unified Telemetry Logging & Epoch Summaries
-  (`training/training/engine.py`)** — Added LPIPS, FID, and PLCC to canonical
+  (`training/training/engine.py`)** -- Added LPIPS, FID, and PLCC to canonical
   epoch completion summaries in `training/training/engine.py`, ensuring
   synchronized reporting across terminal logs, `metrics.csv`, and the Desktop
   GUI.
 
 ---
 
-### v16.9.41 — Universal Checkpoint Resumption
+### v16.9.41 -- Universal Checkpoint Resumption
 
-_Full title: Universal Checkpoint Resumption & Highest-Epoch Anchor Across All
-Trained Models._
+*Full title: Universal Checkpoint Resumption & Highest-Epoch Anchor Across All
+Trained Models.*
 
-- **Highest-Epoch Checkpoint Selection (`training/core_loop.py`)** — Resolved a
+- **Highest-Epoch Checkpoint Selection (`training/core_loop.py`)** -- Resolved a
   potential rollback vulnerability across all 23 production models where
   `progress.pth` was hardcoded ahead of `latest.pth` and `best.pth`. In
   long-running models with pre-existing intra-epoch snapshots (e.g.
@@ -5168,12 +5228,13 @@ Trained Models._
   strictly select the candidate with the highest completed epoch and latest
   modification timestamp.
 - **Automated Stale Progress Checkpoint Purge
-  (`training/checkpoint/lifecycle_manager.py`)** — Added automated lifecycle
+  (`training/checkpoint/lifecycle_manager.py`)** -- Added automated lifecycle
   initialization cleanup in `CheckpointLifecycleManager`: whenever `latest.pth`
   represents an epoch greater than or equal to `progress.pth`, the stale
   intra-epoch snapshot is immediately purged from `checkpoints/`, guaranteeing
   zero checkpoint collision and eliminating phantom rollbacks.
-- **Master Workspace Checkpoint Audit** — Scanned all 23 model checkpoints under
+- **Master Workspace Checkpoint Audit** -- Scanned all 23 model checkpoints
+  under
   `LemGendaryModels/`. Purged obsolete `progress.pth` files from
   `mirnet_exposure` (progress ep 41 vs latest ep 49), `nima_aesthetic_pro`
   (progress ep 47 vs latest ep 52), and `nima_authenticity` (progress ep 28 vs
@@ -5182,13 +5243,14 @@ Trained Models._
 
 ---
 
-### v16.9.40 — Forex Walk-Forward 6-Fold Cross-Validation
+### v16.9.40 -- Forex Walk-Forward 6-Fold Cross-Validation
 
-_Full title: Forex Walk-Forward 6-Fold Cross-Validation & Fractional Subsampling
-Elimination._
+*Full title: Forex Walk-Forward 6-Fold Cross-Validation & Fractional Subsampling
+Elimination.*
 
 - **Forex Fractional Subsampling Elimination (`training/governance/governor.py`,
-  `training/core_loop.py`, `unified_models_v2.yaml`)** — Eliminated vision-style
+  `training/core_loop.py`, `unified_models_v2.yaml`)** -- Eliminated
+  vision-style
   fractional downsampling (`15% -> 30%`) from financial time-series training.
   Walk-forward cross-validation in quantitative trading requires 100% of
   historical market data within each fold's expanding training window to
@@ -5198,7 +5260,7 @@ Elimination._
   `SmartTrainingGovernor`, and guaranteed `ForexDataset` initialization always
   receives `sample_fraction = 1.0`.
 - **Temporal Walk-Forward 6-Fold Cross-Validation Contract
-  (`data/forex_dataset.py`, `training/train_forex_curriculum.py`)** —
+  (`data/forex_dataset.py`, `training/train_forex_curriculum.py`)** --
   Standardized the 6-fold expanding window curriculum spanning 2019 through
   2026:
   - Fold 1: Train 2019, 2020 | Validate 2021
@@ -5208,23 +5270,23 @@ Elimination._
   - Fold 5: Train 2019, 2020, 2021, 2022, 2023, 2024 | Validate 2025
   - Fold 6: Train 2019, 2020, 2021, 2022, 2023, 2024, 2025 | Validate 2026
 - **GUI Walk-Forward Fold Display (`ModelManifoldCard.tsx`, `gui.py`,
-  `types.ts`)** — Replaced the generic `"Data Fraction"` row with
+  `types.ts`)** -- Replaced the generic `"Data Fraction"` row with
   **`"Walk-Forward Fold"`** for `forex_predictor` in the desktop GUI cockpit.
   The row displays the active fold progression alongside the exact temporal
   training and validation year windows (e.g. `Fold 1 / 6 (2019-2020 -> 2021)`).
 - **Physical Telemetry Reconciliation
-  (`LemGendaryModels/forex_predictor/metrics.csv`)** — Corrected legacy `Data`
+  (`LemGendaryModels/forex_predictor/metrics.csv`)** -- Corrected legacy `Data`
   column entries from `0.30` to `1.00`, establishing 100% data fraction parity
   with governor state and walk-forward execution.
 
 ---
 
-### v16.9.39 — Single Source of Truth
+### v16.9.39 -- Single Source of Truth
 
-_Full title: Single Source of Truth & Duplicate Artifact Elimination Across
-Cloud/Local Training._
+*Full title: Single Source of Truth & Duplicate Artifact Elimination Across
+Cloud/Local Training.*
 
-- **Single Canonical Location Enforcement (`training/export/staging.py`)** —
+- **Single Canonical Location Enforcement (`training/export/staging.py`)** --
   Refactored `VariationStagingService` so that `pytorch/default` points directly
   to canonical model root paths (`LemGendaryModels/<model_key>/checkpoints` and
   `LemGendaryModels/<model_key>/metrics.csv`). Terminated redundant physical
@@ -5232,19 +5294,19 @@ Cloud/Local Training._
   duplicate checkpoint weights and eliminating dual `metrics.csv` files across
   all 23 production models.
 - **Kaggle Models Hub Pull Direct Route & Staging Purge
-  (`training/cloud/kaggle_model_sync.py`)** — Hardened `pull_variation` to
+  (`training/cloud/kaggle_model_sync.py`)** -- Hardened `pull_variation` to
   unpack incoming `pytorch/default` payloads directly into the model's canonical
   root (`checkpoints/` and `metrics.csv`) while immediately removing
   intermediate/duplicate download directories. Ensures seamless bidirectional
   transitions between Kaggle/Colab and local training with zero disk
   bifurcation.
 - **Transient Upload Packaging (`training/cloud/kaggle_model_sync.py`,
-  `training/notebooks/cells/sync.py`)** — Updated `push_variation` and cloud
+  `training/notebooks/cells/sync.py`)** -- Updated `push_variation` and cloud
   notebook sync cells to isolate `pytorch/default` via transient
   in-memory/temporary directory staging during Kaggle API upload, ensuring
   published model variations meet Kaggle's packaging structure without leaving
   persistent duplicate directories on disk.
-- **Strict Isolation Fallback Audit (`training/export/validation.py`)** —
+- **Strict Isolation Fallback Audit (`training/export/validation.py`)** --
   Updated `StrictIsolationValidator.validate_all` to validate `pytorch/default`
   directly against the canonical model root directory when
   `dist/kaggle/pytorch_default` is absent, guaranteeing 100% test passing and
@@ -5252,12 +5314,12 @@ Cloud/Local Training._
 
 ---
 
-### v16.9.38 — Universal SOTA Quality Score Parity
+### v16.9.38 -- Universal SOTA Quality Score Parity
 
-_Full title: Universal SOTA Quality Score Parity & Telemetry Restoration
-Reconciliation._
+*Full title: Universal SOTA Quality Score Parity & Telemetry Restoration
+Reconciliation.*
 
-- **Telemetry SOTA Quality Score Integration (`training/training/engine.py`)** —
+- **Telemetry SOTA Quality Score Integration (`training/training/engine.py`)**
   Resolved the issue where model training loops defaulted to the heuristic
   fallback `max(0.0, 100.0 - val_loss)` (e.g. recording `99.9950`), completely
   bypassing SOTA target weighting. Integrated
@@ -5265,10 +5327,10 @@ Reconciliation._
   mathematically evaluating weighted multi-metric SOTA targets across vision,
   restoration, and financial architectures.
 - **Perceptual LPIPS Validation Extraction (`training/training/validation.py`)**
-  — Integrated on-the-fly LPIPS perceptual evaluation via
+  -- Integrated on-the-fly LPIPS perceptual evaluation via
   `LearnedPerceptualImagePatchSimilarity` directly into the deterministic
   evaluation loop for restoration pipelines targeting LPIPS.
-- **Physical `metrics.csv` Legacy Reconciliation** — Recomputed and reconciled
+- **Physical `metrics.csv` Legacy Reconciliation** -- Recomputed and reconciled
   `Quality_Score` columns across all historical model runs in
   `LemGendaryModels/` (`ffanet_outdoor`, `ffanet_indoor`, `codeformer`,
   `film_restorer`), guaranteeing exact parity with
@@ -5277,12 +5339,13 @@ Reconciliation._
 
 ---
 
-### v16.9.37 — Non-Blocking Hardware Telemetry Caching
+### v16.9.37 -- Non-Blocking Hardware Telemetry Caching
 
-_Full title: Non-Blocking Hardware Telemetry Caching & Sidecar Health
-Resilience._
+*Full title: Non-Blocking Hardware Telemetry Caching & Sidecar Health
+Resilience.*
 
-- **Device Discovery Caching (`training/hardware/discovery.py`)** — Fixed health
+- **Device Discovery Caching (`training/hardware/discovery.py`)** -- Fixed
+  health
   probe timeout hangs where `discover_device` invoked `torch.cuda.synchronize()`
   on every `/api/health` poll. Under active GPU training load (e.g.
   forward/backward passes on `UNetBackbone` or spatial convolutions),
@@ -5294,17 +5357,18 @@ Resilience._
   initialization and returning cached hardware descriptors instantly on
   subsequent telemetry queries.
 - **Asynchronous Telemetry Offloading (`training/server/routes/health.py`,
-  `training/server/routes/gui.py`)** — Refactored `get_health()` and
+  `training/server/routes/gui.py`)** -- Refactored `get_health()` and
   `get_gui_state()` to execute blocking hardware queries and judicial audits
   inside default thread pool executors (`run_in_executor`), preserving sub-10ms
   event loop responsiveness during multi-gigabyte model training runs.
 
 ---
 
-### v16.9.36 — NVIDIA GeForce GTX 16xx Hardware cuDNN FP16 NaN Remediation
+### v16.9.36 -- NVIDIA GeForce GTX 16xx Hardware cuDNN FP16 NaN Remediation
 
 - **Turing Non-Tensor-Core Hardware cuDNN Bug Remediation
-  (`training/hardware/policy.py`)** — Resolved the issue where validation passes
+  (`training/hardware/policy.py`)** -- Resolved the issue where validation
+  passes
   on local devices exhibited `ValLoss: nan` and `AvgValLoss: nan` while training
   loss remained clean. On NVIDIA GeForce GTX 16xx series GPUs (TU116 / TU117
   Turing architectures without Tensor Cores, such as GTX 1650, GTX 1660, GTX
@@ -5316,13 +5380,13 @@ Resilience._
 
 ---
 
-### v16.9.35 — Dynamic Horizon Runway Extension
+### v16.9.35 -- Dynamic Horizon Runway Extension
 
-_Full title: Dynamic Horizon Runway Extension & Telemetry 1-Indexed Epoch
-Synchronization._
+*Full title: Dynamic Horizon Runway Extension & Telemetry 1-Indexed Epoch
+Synchronization.*
 
 - **Dynamic Total Epoch Horizon Extension
-  (`training/governance/yolo_governor.py`)** — Resolved the static denominator
+  (`training/governance/yolo_governor.py`)** -- Resolved the static denominator
   inversion where Ultralytics formatted `266/150` during resumed training past
   initial presets. Replaced static epoch budgets with a dynamic horizon ceiling:
   `stage_total_epochs = max(total_epochs, stage_start_epoch + 100)`. Injected
@@ -5331,7 +5395,7 @@ Synchronization._
   of current global iterations by at least 100 epochs throughout long-running
   runs.
 - **Strict Checkpoint vs. Telemetry Epoch Anchor Parity
-  (`training/governance/yolo_governor.py`)** — Fixed stage resumption priority
+  (`training/governance/yolo_governor.py`)** -- Fixed stage resumption priority
   where candidate checkpoints with older internal epoch counters (such as
   `last.pt` at epoch 264) superseded physical historical progress recorded in
   `metrics.csv` (270 rows). Enforced authoritative anchoring:
@@ -5339,7 +5403,7 @@ Synchronization._
   `completed_prior_epochs = max(completed_prior_epochs, csv_epochs)`, ensuring
   execution launches strictly from the next unrecorded epoch (e.g. 271).
 - **Telemetry 1-Indexed Epoch Offset Fix
-  (`training/governance/yolo_governor.py`)** — Fixed an off-by-one index
+  (`training/governance/yolo_governor.py`)** -- Fixed an off-by-one index
   subtraction bug where `on_fit_epoch_end` called
   `self.telemetry.write_epoch_row(epoch=global_epoch - 1)`. Because
   `write_epoch_row` treats the epoch argument as the authoritative 1-indexed
@@ -5349,20 +5413,20 @@ Synchronization._
 
 ---
 
-### v16.9.34 — YOLO PyTorch 2.6 Unpickling Resilience
+### v16.9.34 -- YOLO PyTorch 2.6 Unpickling Resilience
 
-_Full title: YOLO PyTorch 2.6 Unpickling Resilience & Cumulative Historical
-Epoch Anchoring._
+*Full title: YOLO PyTorch 2.6 Unpickling Resilience & Cumulative Historical
+Epoch Anchoring.*
 
 - **PyTorch 2.6 Unpickling Resilience Fallback
-  (`training/governance/yolo_governor.py`)** — Added a resilient `torch.load`
+  (`training/governance/yolo_governor.py`)** -- Added a resilient `torch.load`
   fallback handler with `weights_only=False` to safely load pickled Ultralytics
   `DetectionModel` checkpoint objects (`last.pt`, `best.pt`). In modern PyTorch
   2.6 environments where `weights_only=True` is the default, standard unpickling
   fails with `UnpicklingError`, previously triggering null checkpoint
   dictionaries and premature stage fallback resets.
 - **Cumulative Historical Progress Anchoring
-  (`training/governance/yolo_governor.py`)** — Hardened governor resumption to
+  (`training/governance/yolo_governor.py`)** -- Hardened governor resumption to
   strictly anchor cumulative progress against physical telemetry metrics:
   `completed_prior_epochs = max(completed_prior_epochs, csv_epochs)`. Guarantees
   that when resuming active models with extensive historical training (such as
@@ -5372,19 +5436,20 @@ Epoch Anchoring._
 
 ---
 
-### v16.9.34 — 20-Epoch Minimum Convergence Floor Calibration
+### v16.9.34 -- 20-Epoch Minimum Convergence Floor Calibration
 
-_Full title: 20-Epoch Minimum Convergence Floor Calibration & LLM SOTA Benchmark
-Specification._
+*Full title: 20-Epoch Minimum Convergence Floor Calibration & LLM SOTA Benchmark
+Specification.*
 
-- **Standardized Minimum Epoch Floor ($\ge 20$)** — Calibrated the authoritative
+- **Standardized Minimum Epoch Floor ($\ge 20$)** -- Calibrated the
+  authoritative
   Pillar 4 convergence floor from 30 epochs down to 20 epochs across all
   governance and verification engines (`training/training/engine.py`,
   `training/governance/yolo_governor.py`, `training/server/routes/gui.py`,
   `training/hub_readme_generator.py`, and `training/core_loop.py`). Models
   achieving multi-metric SOTA targets at 100% data fraction and highest
   resolution rung transition to `FULLY TRAINED` upon completing 20 epochs.
-- **AI Helper Causal LLM SOTA Targets** — Defined explicit SOTA benchmark
+- **AI Helper Causal LLM SOTA Targets** -- Defined explicit SOTA benchmark
   targets for `ai_helper_lemgend` in `unified_models_v2.yaml` and registered
   domain metrics in `training/server/routes/gui.py` (`eval_loss <= 1.15`,
   `perplexity <= 3.15`, and `token_accuracy >= 72.5%`), resolving "Pending"
@@ -5393,26 +5458,26 @@ Specification._
 
 ---
 
-### v16.9.33 — Autonomous 15% Initial Manifold Fraction, Open-Ended Horizon
+### v16.9.33 -- Autonomous 15% Initial Manifold Fraction, Open-Ended Horizon
 
-_Full title: Autonomous 15% Initial Manifold Fraction, Open-Ended Horizon &
-Checkpoint Loader Synchronization._
+*Full title: Autonomous 15% Initial Manifold Fraction, Open-Ended Horizon &
+Checkpoint Loader Synchronization.*
 
-- **Universal 15% Initial Data Fraction Protocol** — Standardized all model
+- **Universal 15% Initial Data Fraction Protocol** -- Standardized all model
   training pipelines to initiate training from 15% data fraction (`0.15`) on the
   lowest ladder rung (`res_ladder[0]`), progressing through gradual
   intra-resolution expansion (`15% -> 35% -> 55% -> 75% -> 100%`). Synchronized
   `training/governance/curriculum.py`
   (`CurriculumState.current_fraction = 0.15`),
   `training/governance/yolo_governor.py`, and `unified_models_v2.yaml`.
-- **Open-Ended SOTA Convergence Horizon** — Replaced fixed-epoch iteration
+- **Open-Ended SOTA Convergence Horizon** -- Replaced fixed-epoch iteration
   ceilings with dynamic horizon runway extensions in
   `training/training/engine.py` and `training/governance/yolo_governor.py`.
   Enforces the authoritative 4-Pillar completion invariant: models continue
   training past initial epoch targets with automated runway extensions until all
   SOTA targets in `sota_targets` are attained at 100% data fraction on the top
   ladder resolution with at least 30 epochs completed.
-- **Checkpoint Resumption Dataset & Loader Synchronization** — Hardened
+- **Checkpoint Resumption Dataset & Loader Synchronization** -- Hardened
   `training/core_loop.py` to immediately synchronize training dataset manifolds
   (`train_ds.update_strategy` / `sample_fraction`) and worker DataLoaders
   (`rebuild_train_loader`) to the exact recovered resolution ladder rung and
@@ -5420,12 +5485,12 @@ Checkpoint Loader Synchronization._
 
 ---
 
-### v16.9.32 — Authoritative 4-Pillar Fully-Trained Verification Invariant
+### v16.9.32 -- Authoritative 4-Pillar Fully-Trained Verification Invariant
 
-_Full title: Authoritative 4-Pillar Fully-Trained Verification Invariant & SOTA
-Dashboard Hardening._
+*Full title: Authoritative 4-Pillar Fully-Trained Verification Invariant & SOTA
+Dashboard Hardening.*
 
-- **Authoritative 4-Pillar Fully-Trained Verification Invariant** — Enforced
+- **Authoritative 4-Pillar Fully-Trained Verification Invariant** -- Enforced
   strict criteria before any model can be declared `completed`: (1) Multi-metric
   SOTA target satisfaction across all targets in `unified_models_v2.yaml`; (2)
   Full traversal through maximum resolution ladder (`current_res >= max_res`) or
@@ -5435,11 +5500,12 @@ Dashboard Hardening._
   sub-unitary fractions remain strictly designated as `In Progress` /
   `partially_trained`.
 - **Ecosystem Dashboard & Matrix Synchronization
-  (`training/hub_readme_generator.py`)** — Upgraded `generate_hub_readme` and
+  (`training/hub_readme_generator.py`)** -- Upgraded `generate_hub_readme` and
   `doc_generator.py` to enforce the 4-Pillar invariant. Updated the live
   `LemGendaryModels/README.md` dashboard, ensuring accurate categorization
   across `Completed (SOTA Targets Achieved)`, `In Progress`, and `Not Started`.
-- **Zero Diagnostic Suppressions & Governance Linting** — Eliminated all IDE and
+- **Zero Diagnostic Suppressions & Governance Linting** -- Eliminated all IDE
+  and
   linter warnings across `training/governance/yolo_governor.py` and
   `training/server/jobs.py` (hoisted top-level imports, closure loop variable
   bindings, keyword-only parameter safety, and zero global statement reliance).
@@ -5448,45 +5514,45 @@ Dashboard Hardening._
 
 ---
 
-### v16.9.31 — Modernized PyTorch cu126 Stack, Transformers v5 Alignment
+### v16.9.31 -- Modernized PyTorch cu126 Stack, Transformers v5 Alignment
 
-_Full title: Modernized PyTorch cu126 Stack, Transformers v5 Alignment &
-Hardware Verification._
+*Full title: Modernized PyTorch cu126 Stack, Transformers v5 Alignment &
+Hardware Verification.*
 
-- **CUDA 12.6 PyTorch Stack** — Promoted `torch==2.14.1+cu126`,
+- **CUDA 12.6 PyTorch Stack** -- Promoted `torch==2.14.1+cu126`,
   `torchvision==0.29.1+cu126`, `torchaudio==2.11.0+cu126`, `sympy==1.14.0`, and
   `numpy>=2.1.0`. `pip check` confirmed clean across all dependencies.
-- **Transformers v5 Modernization** — Integrated `transformers>=5.0.0,<6.0.0`
+- **Transformers v5 Modernization** -- Integrated `transformers>=5.0.0,<6.0.0`
   (`v5.20.1`), `tokenizers>=0.23.0`, and `huggingface-hub>=1.0.0`. Validated
   with offline smoke tests covering tokenizer loading, BERT CUDA forward pass,
   GPT-2 CUDA generation, and safetensors roundtrip.
-- **Hardware-Aware Verification on Local GPU** — All 9 physical execution gates
+- **Hardware-Aware Verification on Local GPU** -- All 9 physical execution gates
   confirmed passing on local NVIDIA GeForce GTX 1650 (Turing `sm_75`, Driver
   610.74): FP32 matmul, FP16 autocast, Conv2D forward/backward, `torch.compile`
   eager fallback, ONNX Dynamo export (max diff 1.78e-07), Transformers 5.20.1
   BERT/GPT2 CUDA inference, and Torchvision CUDA NMS. All 170 unit tests passed
   cleanly.
-- **WebDataset `.data` Shard Integration & Registry Alignment** — Transparently
+- **WebDataset `.data` Shard Integration & Registry Alignment** -- Transparently
   decodes both `.data` and `.tar` WebDataset containers via magic byte sniffing,
   bypassing Kaggle auto-extraction freezes while preserving high-throughput
   streaming. Synchronized `unified_models_v2.yaml` across
   `professional_multitask_restoration` and `universal_nsfw_classification` to
   `canonical_format: webdataset`, completing the retirement of MosaicML
   Streaming (`mosaicml-streaming`).
-- **Cloud Notebook Generator Synchronization** — Aligned
+- **Cloud Notebook Generator Synchronization** -- Aligned
   `training/notebooks/cells/deps.py` and `env.py` with CUDA 12.6 PyTorch stack
   (`cu126`), purging legacy `mosaicml-streaming` dependencies and legacy `cu121`
   auto-fix instructions from synthesized Kaggle and Colab notebooks.
 
 ---
 
-### v16.9.30 — Forex Telemetry Engine Routing, Domain Validation Evaluation
+### v16.9.30 -- Forex Telemetry Engine Routing, Domain Validation Evaluation
 
-_Full title: Forex Telemetry Engine Routing, Domain Validation Evaluation, and
-Canonical CSV Parity._
+*Full title: Forex Telemetry Engine Routing, Domain Validation Evaluation, and
+Canonical CSV Parity.*
 
 - **Forex Domain Metric Extraction in Validation Engine (`validate_one_epoch`,
-  `training/training/validation.py`)** — Added dedicated directional and
+  `training/training/validation.py`)** -- Added dedicated directional and
   magnitude regression evaluation for multi-timeframe Forex tasks. Computes
   directional accuracy (`dir_acc`), trade win rate (`win_rate`), directional
   entropy (`dir_entropy`), take-profit/stop-loss mean absolute error (`tp_mae`,
@@ -5496,7 +5562,7 @@ Canonical CSV Parity._
   evaluation passes where Forex predictions were ignored because tensors were
   non-4D.
 - **Canonical Telemetry Engine Routing (`run_training`,
-  `training/training/engine.py`)** — Refactored epoch-end `metrics.csv`
+  `training/training/engine.py`)** -- Refactored epoch-end `metrics.csv`
   persistence to route exclusively through `TelemetryEngine.write_epoch_row`
   instead of `MetricVault.export_csv`. Eliminates internal checkpoint debugging
   headers (`checkpoint_path`, `timestamp`, `is_best`) and enforces the canonical
@@ -5507,30 +5573,31 @@ Canonical CSV Parity._
   Preserved `MetricVault.export_csv` for internal training histories
   (`history.csv`).
 - **Telemetry In-Place Deduplication and 1-Based Indexing (`TelemetryEngine`,
-  `training/telemetry.py`)** — Added 1-based epoch index normalization and
+  `training/telemetry.py`)** -- Added 1-based epoch index normalization and
   in-place row replacement in `write_epoch_row` so re-evaluating an epoch never
   appends duplicate rows.
 - **Test Isolation for LemGendaryModels Hub (`get_model_hub_dir`,
-  `training/export/universal_exporter.py`)** — Isolated `LemGendaryModels`
+  `training/export/universal_exporter.py`)** -- Isolated `LemGendaryModels`
   target directory inside custom project roots when running under temporary unit
   test directories, preventing test artifacts from polluting user workspace
   models.
 
 - **Universal Exporter Lifecycle Delegation
   (`CheckpointLifecycleManager.export_tri_format`,
-  `training/checkpoint/lifecycle_manager.py`)** — Refactored `export_tri_format`
+  `training/checkpoint/lifecycle_manager.py`)** -- Refactored
+  `export_tri_format`
   to delegate to `export_universal_model` and `ExporterFactory` rather than
   hardcoding computer-vision-specific 4D dummy image tensors
   (`[1, 3, 256, 256]`) into `export_tri_format_pytorch`. Binds appropriate
   exporters dynamically across Forex, YOLO, LLM, and Vision architectures.
 - **In-Memory Forex ONNX Model Tracing (`export_forex_onnx_from_model`,
-  `training/export/mt5_signal.py`)** — Added direct in-memory tracing support
+  `training/export/mt5_signal.py`)** -- Added direct in-memory tracing support
   for `ForexPredictor` instances using `_OnnxForexWrapper`, positional
   multi-timeframe tensors, and currency pair embeddings. Resolves the
   `values expected sparse tensor layout but got Strided` failure caused by
   passing dense image tensors to dictionary input signatures.
 - **Forex Tri-Format Precision & Sidecar Isolation (`ForexModelExporter`,
-  `training/export/forex_exporter.py`)** — Enforced full tri-format isolation
+  `training/export/forex_exporter.py`)** -- Enforced full tri-format isolation
   compliance for Forex architectures: (1) FP32 PyTorch state dict
   (`dist/kaggle/pytorch/ForexPredictor.pt`, ~14.2 MB); (2) FP32 ONNX graph
   (`dist/kaggle/onnx_fp32/ForexPredictor_FP32.onnx`, ~189 KB) with external
@@ -5541,237 +5608,240 @@ Canonical CSV Parity._
 
 ---
 
-### v16.9.28 — Validation Batch Telemetry
+### v16.9.28 -- Validation Batch Telemetry
 
-_Full title: Validation Batch Telemetry & Live Telemetry Progress
-Synchronization._
+*Full title: Validation Batch Telemetry & Live Telemetry Progress
+Synchronization.*
 
 - **Validation Loop Real-Time Batch Telemetry
-  (`training/training/validation.py`)** — Added explicit per-batch progression
+  (`training/training/validation.py`)** -- Added explicit per-batch progression
   telemetry to `validate_one_epoch` matching the training loop cadence: initial
   warmup batches (1, 2, 5, 10), periodic intervals, and an 8-second heartbeat
   timer during batch iteration. Emits standard
   `[VAL BATCH X/Y] (val X.X%) ValLoss: ... | AvgValLoss: ... | rate | ETA`
   records, resolving telemetry silence during long evaluation passes.
 - **GUI Telemetry Validation Parser & Emerald Progress Tracker
-  (`progressParser.ts`, `TelemetryProgressTracker.tsx`, `client.ts`)** —
+  (`progressParser.ts`, `TelemetryProgressTracker.tsx`, `client.ts`)** --
   Extended regex patterns to recognize `[VAL BATCH X/Y]` logs, mapped them to
   the `VALIDATION` operation, and applied dynamic emerald accent styling to
   visually distinguish evaluation progress from training.
 
 ---
 
-### v16.9.27 — Resilient Atomic Replacement & Windows File Lock Remediation
+### v16.9.27 -- Resilient Atomic Replacement & Windows File Lock Remediation
 
 - **Windows Resilient Atomic Replacement (`_resilient_replace`,
-  `training/checkpoint/manager.py`)** — Resolved the Windows NTFS
+  `training/checkpoint/manager.py`)** -- Resolved the Windows NTFS
   `[WinError 5] Access is denied` error encountered during `progress.pth.tmp` ->
   `progress.pth` atomic renaming when background scanner services (Windows
   Defender, Search Indexer) momentarily acquire read locks on newly written
   checkpoints. Implemented exponential backoff with transient lock retries for
   WinError 5 and WinError 32.
 - **Intra-Epoch Checkpoint Failure Backoff
-  (`training/checkpoint/lifecycle_manager.py`)** — Added a 60-second retry
+  (`training/checkpoint/lifecycle_manager.py`)** -- Added a 60-second retry
   backoff to `check_and_save_progress` on write failure, preventing rapid
   1-second batch iterations from repeatedly hammering locked filesystem handles.
 
 ---
 
-### v16.9.26 — Forex Parquet Locality Acceleration
+### v16.9.26 -- Forex Parquet Locality Acceleration
 
-_Full title: Forex Parquet Locality Acceleration, Curriculum Fraction Ingestion
-& Telemetry Progress Synchronization._
+*Full title: Forex Parquet Locality Acceleration, Curriculum Fraction Ingestion
+& Telemetry Progress Synchronization.*
 
 - **Parquet Row-Group Locality Acceleration (`RowGroupAwareSampler`,
-  `training/core_loop.py`)** — Integrated `RowGroupAwareSampler` for Forex
+  `training/core_loop.py`)** -- Integrated `RowGroupAwareSampler` for Forex
   multi-timeframe Parquet datasets to shuffle at the row-group level. Resolves
   the 98% cache miss rate caused by PyTorch's default random row shuffling,
   boosting LRU hit rate to 99% and restoring batch execution throughput to
   expected high-speed rates (<0.5s/batch vs 55s/batch).
-- **Curriculum Initial Fraction Ingestion (`training/core_loop.py`)** —
+- **Curriculum Initial Fraction Ingestion (`training/core_loop.py`)** --
   Pre-initialized `SmartTrainingGovernor` before dataset construction and passed
   `sample_fraction` into `ForexDataset`. Aligns initial training epochs with the
   configured 15% curriculum initial fraction (`initial_fraction: 0.15`) instead
   of loading the entire 109,196-batch dataset at once.
-- **Intra-Epoch Batch Telemetry & Heartbeat (`training/training/epoch.py`)** —
+- **Intra-Epoch Batch Telemetry & Heartbeat (`training/training/epoch.py`)** --
   Modernized batch log format with explicit percentage, iteration rate (`it/s`),
   projected completion ETA, and an 8-second heartbeat timer during batch
   iteration, preventing log silence between long intervals.
 - **GUI Telemetry Progress Parser & Tracker (`progressParser.ts`,
-  `TelemetryProgressTracker.tsx`)** — Added native pattern matching for
+  `TelemetryProgressTracker.tsx`)** -- Added native pattern matching for
   `[BATCH <current>/<total>]`, rendered precise decimal percentages for early
   epoch fractions, and replaced static indeterminate bar rendering with a smooth
   animated sweep.
 
 ---
 
-### v16.9.26 — Dynamic Batch Size Precedence, Intra-Epoch Resumption Protection
+### v16.9.26 -- Dynamic Batch Size Precedence, Intra-Epoch Resumption Protection
 
-_Full title: Dynamic Batch Size Precedence, Intra-Epoch Resumption Protection &
-Forex Manifold Optimization._
+*Full title: Dynamic Batch Size Precedence, Intra-Epoch Resumption Protection &
+Forex Manifold Optimization.*
 
 - **Model-Specific Batch Size & Hyperparameter Precedence
-  (`training/server/routes/gui.py`)** — Upgraded `/api/gui/quick-train` to
+  (`training/server/routes/gui.py`)** -- Upgraded `/api/gui/quick-train` to
   prioritize explicit request overrides and canonical model configurations from
   `unified_models_v2.yaml` over generic presets (`quick-sota`), preventing
   configured batch sizes from being stomped.
 - **Intra-Epoch Checkpoint Resumption Protection
   (`training/checkpoint/resume.py`, `training/training/engine.py`,
-  `training/core_loop.py`)** — Extended `ResumeState` with `is_intra_epoch`
+  `training/core_loop.py`)** -- Extended `ResumeState` with `is_intra_epoch`
   detection based on `progress_metadata`. Fixed the training engine to preserve
   the nominal epoch counter when recovering from an intra-epoch progress
   checkpoint (`progress.pth`) rather than prematurely incrementing
   `start_epoch = epoch + 1`.
-- **Forex Predictor Hardware Batch Scaling (`unified_models_v2.yaml`)** — Set
+- **Forex Predictor Hardware Batch Scaling (`unified_models_v2.yaml`)** -- Set
   canonical `batch_size: 256` for `forex_predictor`, quadrupling minibatch
   density, reducing CPU-to-GPU synchronization dispatch overhead, and optimizing
   dedicated GPU VRAM utilization.
 
 ---
 
-### v16.9.25 — Zero-Warning Non-Writable Tensor Remediation
+### v16.9.25 -- Zero-Warning Non-Writable Tensor Remediation
 
-_Full title: Zero-Warning Non-Writable Tensor Remediation & Telemetry Stream
-Segregation._
+*Full title: Zero-Warning Non-Writable Tensor Remediation & Telemetry Stream
+Segregation.*
 
-- **Root-Cause Non-Writable Tensor Remediation (`data/forex_dataset.py`)** —
+- **Root-Cause Non-Writable Tensor Remediation (`data/forex_dataset.py`)** --
   Resolved the PyTorch `UserWarning: The given NumPy array is not writable`
   during batch iteration by implementing `_safe_from_numpy(arr)` with buffer
   writeability and contiguous memory validation
   (`np.array(arr, dtype=np.float32, copy=True)`), strictly avoiding warning
   suppression or filter silencing.
-- **Dedicated Telemetry Segregation** — Synchronized training telemetry emission
+- **Dedicated Telemetry Segregation** -- Synchronized training telemetry
+  emission
   with the desktop GUI to ensure local training execution packets (`[Training]`)
   stream exclusively to the Local Training panel without compiler log
   intermingling.
 
 ---
 
-### v16.9.24 — Forex Dual Loss Multi-Task Routing, SSOT Doc Generator Parity
+### v16.9.24 -- Forex Dual Loss Multi-Task Routing, SSOT Doc Generator Parity
 
-_Full title: Forex Dual Loss Multi-Task Routing, SSOT Doc Generator Parity &
-Telemetry Stream Hardening._
+*Full title: Forex Dual Loss Multi-Task Routing, SSOT Doc Generator Parity &
+Telemetry Stream Hardening.*
 
-- **Forex Dual Loss Routing (`ForexDualLoss`, `training/core_loop.py`)** —
+- **Forex Dual Loss Routing (`ForexDualLoss`, `training/core_loop.py`)** --
   Upgraded criterion resolution in the universal training loop to inspect
   `loss_fn` and `task_type`. Directly instantiates `ForexDualLoss` for
   `forex_predictor`, combining Focal Loss for directional logits
   (Down/Sideways/Up) with Huber Smooth L1 loss for pip magnitude regression
   (TP/SL pips), preventing dictionary-to-MSE fallback exceptions.
-- **Unified SSOT Loss Forward Guard (`CombinedLoss`, `training/losses.py`)** —
+- **Unified SSOT Loss Forward Guard (`CombinedLoss`, `training/losses.py`)** --
   Implemented dictionary dispatch in `CombinedLoss.forward` to route multi-task
   outputs with directional keys to `ForexDualLoss` with dynamic Governor
   stabilizer parameters (`softmax_temp`, `logit_clamp`).
-- **SSOT Model Documentation Parity (`training/doc_generator.py`)** — Updated
+- **SSOT Model Documentation Parity (`training/doc_generator.py`)** -- Updated
   standalone model card generator and inference templates to properly unpack
   dictionary outputs from `ForexPredictor.forward` across markdown documentation
   and notebooks.
 
 ---
 
-### v16.9.23 — Fleet Kaggle Models Hub Push, Automated Multi-Variation Staging
+### v16.9.23 -- Fleet Kaggle Models Hub Push, Automated Multi-Variation Staging
 
-_Full title: Fleet Kaggle Models Hub Push, Automated Multi-Variation Staging &
-Desktop GUI Sync._
+*Full title: Fleet Kaggle Models Hub Push, Automated Multi-Variation Staging &
+Desktop GUI Sync.*
 
 - **Fleet Model Synchronization Endpoint
-  (`POST /api/training/kaggle/push-all`)** — Added backend API endpoint to batch
+  (`POST /api/training/kaggle/push-all`)** -- Added backend API endpoint to
+  batch
   stage, validate, and publish all registered model checkpoints, variations, and
   metadata to Kaggle Models Hub in a background job (`kaggle_push_all`).
   Supports optional `--variation`, `--notes`, and `--dry-run` execution modes.
-- **CLI Fleet Push Flags (`lemtrain sync push --all`)** — Extended
+- **CLI Fleet Push Flags (`lemtrain sync push --all`)** -- Extended
   `lemtrain sync push` with `--all` (`-a`), `--variation` (`-v`), `--notes`
   (`-n`), and `--dry-run` options, allowing operators to trigger fleet
   synchronization directly from the terminal with pre-flight isolation checks.
-- **Desktop GUI Push All Models Control** — Integrated "Push All Models to
+- **Desktop GUI Push All Models Control** -- Integrated "Push All Models to
   Kaggle" into `TrainingToolbar.tsx` with non-blocking status tracking, live
   sidecar status gating, and confirmation dialogs.
 
 ---
 
-### v16.9.22 — LLM Instruction Tuning Engine, Universal Exporter Staging
+### v16.9.22 -- LLM Instruction Tuning Engine, Universal Exporter Staging
 
-_Full title: LLM Instruction Tuning Engine, Universal Exporter Staging & Kaggle
-Models Sync._
+*Full title: LLM Instruction Tuning Engine, Universal Exporter Staging & Kaggle
+Models Sync.*
 
 - **LLM Instruction Fine-Tuning Engine (`models/ai_helper_llm.py`,
-  `training/data/instruction_dataset.py`)** — Integrated specialized Causal LLM
+  `training/data/instruction_dataset.py`)** -- Integrated specialized Causal LLM
   instruction tuning architecture (`AIHelperLemGend`) supporting
   parameter-efficient LoRA adapters, multi-turn conversation parsing, supervised
   assistant-only token masking (`IGNORE_INDEX = -100`), and dynamic batch
   collation.
 - **Universal Multi-Format Exporter & Staging Flags
-  (`training/export/universal_exporter.py`, `training/export/staging.py`)** —
+  (`training/export/universal_exporter.py`, `training/export/staging.py`)** --
   Standardized export pipeline with `--stage-dist`, `--stage-only`, and
   `--stage-variations` flags in CLI and API. Automatically stages exported
   binaries into canonical Kaggle variation directories (`dist/kaggle/pytorch/`,
   `dist/kaggle/onnx_fp32/`, `dist/kaggle/onnx_fp16/`).
 - **Kaggle Models Hub Synchronization & Strict Isolation (`lemtrain sync push`,
-  `StrictIsolationValidator`)** — Implemented strict variation isolation
+  `StrictIsolationValidator`)** -- Implemented strict variation isolation
   verification prior to uploading artifacts to Kaggle Models. Enforces zero
   cross-contamination among PyTorch, ONNX FP32 (with separate tensor data), and
   ONNX FP16 edge targets.
 - **Automated Model Documentation Sweep (`training/doc_generator.py`,
-  `training/hub_readme_generator.py`)** — Synchronized model card generator and
+  `training/hub_readme_generator.py`)** -- Synchronized model card generator and
   master hub README generator across all 23 model keys, embedding canonical
   directory topology, research citations, and live SOTA metrics.
 
 ---
 
-### v16.9.21 — WebDataset Shard Obfuscation (.data) Ingestion
+### v16.9.21 -- WebDataset Shard Obfuscation (.data) Ingestion
 
-_Full title: WebDataset Shard Obfuscation (.data) Ingestion & Fast Cloud
-Attachment._
+*Full title: WebDataset Shard Obfuscation (.data) Ingestion & Fast Cloud
+Attachment.*
 
-- **Dual-Format Shard Discovery (`WebDatasetReader`)** — Updated reader to
+- **Dual-Format Shard Discovery (`WebDatasetReader`)** -- Updated reader to
   natively stream POSIX `ustar` magic bytes from `.data` and `.tar` shard
   archives, prioritizing `.data` archives to support obfuscated cloud dataset
   manifolds.
-- **Zero-Extraction Cloud Attachment (`cells/data.py`)** — Modernized dataset
+- **Zero-Extraction Cloud Attachment (`cells/data.py`)** -- Modernized dataset
   pre-flight discovery in synthesized Kaggle and Colab notebooks to recognize
   `shards` directories and `.data` shard archives, eliminating inode exhaustion
   and backend extraction freezes.
-- **Container Auto-Resolution (`containers/__init__.py`, `manifold.py`)** —
+- **Container Auto-Resolution (`containers/__init__.py`, `manifold.py`)** --
   Added `.data` shard detection to container auto-selection heuristics and
   manifold directory scanners.
 
 ---
 
-### v16.9.20 — Fleet Diagnostic Smoke Test Endpoint
+### v16.9.20 -- Fleet Diagnostic Smoke Test Endpoint
 
-_Full title: Fleet Diagnostic Smoke Test Endpoint, Kaggle Models Checkpoint
-Publishing & Notebook Synthesis Aliases._
+*Full title: Fleet Diagnostic Smoke Test Endpoint, Kaggle Models Checkpoint
+Publishing & Notebook Synthesis Aliases.*
 
 - **Fleet Diagnostic Smoke Test Job & API (`POST /api/training/unit-test-all`)**
-  — Added backend API route and job execution runner invoking
+  -- Added backend API route and job execution runner invoking
   `tools/train_all.py` sequentially across all 22 registered neural
   architectures with custom epoch overrides.
-- **CLI Subcommands (`lemtrain test-all`, `lemtrain sync push`)** — Implemented
+- **CLI Subcommands (`lemtrain test-all`, `lemtrain sync push`)** -- Implemented
   `lemtrain test-all [--epochs 1]` for automated diagnostic verification and
   `lemtrain sync push <model_name>` for packaging and pushing trained
   checkpoints to Kaggle Models repositories.
-- **Notebook Generator Route Alias (`POST /api/notebooks/generate-all`)** —
+- **Notebook Generator Route Alias (`POST /api/notebooks/generate-all`)** --
   Added explicit alias endpoint for `POST /api/notebooks/refresh-all` matching
   cross-project convention.
-- **Desktop GUI TrainingPanel Alignment** — Integrated top toolbar buttons ("Run
+- **Desktop GUI TrainingPanel Alignment** -- Integrated top toolbar buttons
+  ("Run
   1-Epoch Diagnostic", "Generate All Notebooks"), card actions ("Evaluate
   Model", "Export Binaries"), and CloudTrainModal 3rd tab ("Upload
   Checkpoints").
 
 ---
 
-### v16.9.19 — Unified SSOT Notebook Generation Architecture
+### v16.9.19 -- Unified SSOT Notebook Generation Architecture
 
-_Full title: Unified SSOT Notebook Generation Architecture & Model-Card GUI
-Integration._
+*Full title: Unified SSOT Notebook Generation Architecture & Model-Card GUI
+Integration.*
 
 - **Single Source of Truth (SSOT) Notebook Generator (`training/notebooks/`,
-  `training/services/notebook_service.py`)** — Consolidated all Jupyter
+  `training/services/notebook_service.py`)** -- Consolidated all Jupyter
   training, inference, and usage notebook synthesis exclusively into
   `lemgendary-training-suite`. Provides polymorphic builder interfaces
   supporting both legacy `(pascal_name, model_key, output_path)` and modern
   `(model_key, export_dir)` call signatures for complete backward compatibility.
-- **Dedicated Typer CLI (`lemtrain notebooks`)** — Added canonical CLI commands
+- **Dedicated Typer CLI (`lemtrain notebooks`)** -- Added canonical CLI commands
   for managing and synthesizing notebooks:
   - `lemtrain notebooks list`: Enumerate all registered architectures available
     for notebook compilation.
@@ -5780,20 +5850,20 @@ Integration._
     model.
   - `lemtrain notebooks generate --all`: Batch regenerate and synchronize
     notebooks across all 22 registered models.
-- **REST API Endpoints (`training/server/routes/notebooks.py`)** — Exposed
+- **REST API Endpoints (`training/server/routes/notebooks.py`)** -- Exposed
   public endpoints on the FastAPI Sidecar daemon (port 8200):
   `GET /api/notebooks/models`, `POST /api/notebooks/generate`, and
   `POST /api/notebooks/refresh-all`. Enables external services and the desktop
   GUI to trigger notebook synthesis on demand.
 - **Automated Pre-Flight Training Synchronization
-  (`training/services/training_service.py`)** — Integrated Step 0 pre-flight
+  (`training/services/training_service.py`)** -- Integrated Step 0 pre-flight
   hook into `TrainingService.train()`. Whenever model training is launched (via
   CLI, GUI, or API), the suite automatically regenerates and synchronizes fresh
   notebooks for that architecture across `LemGendaryModels/`,
   `kaggle_training/`, `colab_training/`, and matching `LemGendaryDatasets/`
   manifolds before execution begins.
 - **Full Cross-Workspace Distribution (`training/notebooks/builders/base.py`)**
-  — Automated parallel synchronization: Kaggle training notebooks deploy to
+  -- Automated parallel synchronization: Kaggle training notebooks deploy to
   `LemGendaryModels/<model>/`, `LemGendaryDatasets/<manifold>/`, and
   `kaggle_training/`; Colab training notebooks deploy to
   `LemGendaryModels/<model>/`, `LemGendaryDatasets/<manifold>/`, and
@@ -5802,25 +5872,26 @@ Integration._
 
 ---
 
-### v16.9.18 — Universal 136-Test Suite Battery Passing
+### v16.9.18 -- Universal 136-Test Suite Battery Passing
 
-_Full title: Universal 136-Test Suite Battery Passing & Tri-Format Export
-Hardening._
+*Full title: Universal 136-Test Suite Battery Passing & Tri-Format Export
+Hardening.*
 
-- **100% Comprehensive Test Battery Pass (136 / 136 Tests Passing)** — Audited
+- **100% Comprehensive Test Battery Pass (136 / 136 Tests Passing)** -- Audited
   and passed all 136 automated test cases across unit, smoke, integration,
   hardware sentinel, and cloud synchronization modules (`pytest tests -v` clean
   pass).
-- **Hardened Cloud Synchronization (`tests/unit/test_cloud.py`)** — Verified 7/7
+- **Hardened Cloud Synchronization (`tests/unit/test_cloud.py`)** -- Verified
+  7/7
   cloud tests confirming Kaggle bundle generation, secret masking, GitHub
   synchronization health probes, and Google Drive bit-exact file push/pull
   parity.
-- **End-to-End Pipeline & MT5 Live Inference Verification** — Passed full
+- **End-to-End Pipeline & MT5 Live Inference Verification** -- Passed full
   end-to-end integration tests between `lemgendary-datasets` WebDataset/WebP
   compilation and `lemgendary-training-suite` multi-task loaders, along with
   6-timeframe multi-resolution MetaTrader 5 inference validation
   (`test_mt5_live_inference.py`).
-- **Strict 4-Tier Checkpoint Isolation & Tri-Format Export Gate** — Formally
+- **Strict 4-Tier Checkpoint Isolation & Tri-Format Export Gate** -- Formally
   verified that `progress.pth` is purged upon saving `latest.pth`, and that
   achieving `best.pth` exports tri-format ONNX and PyTorch artifacts exclusively
   to `LemGendaryModels/[ModelName]/` with zero disk writes to the training suite
@@ -5828,20 +5899,20 @@ Hardening._
 
 ---
 
-### v16.9.17 — YOLO FP32 ONNX Separate Weights Sidecar Export
+### v16.9.17 -- YOLO FP32 ONNX Separate Weights Sidecar Export
 
-_Full title: YOLO FP32 ONNX Separate Weights Sidecar Export & Kaggle Cloud
-Execution Engine._
+*Full title: YOLO FP32 ONNX Separate Weights Sidecar Export & Kaggle Cloud
+Execution Engine.*
 
 - **YOLO FP32 ONNX Separate Weights Sidecar
-  (`training/governance/yolo_governor.py`)** — Upgraded ONNX export for YOLOv8n
+  (`training/governance/yolo_governor.py`)** -- Upgraded ONNX export for YOLOv8n
   to package external weight tensors into a separate binary sidecar via
   `onnx.external_data_helper.convert_model_to_external_data`. Generates both
   `LemGendaryModels/yolov8n/yolov8n.onnx` (topology definition) and
   `LemGendaryModels/yolov8n/yolov8n.onnx.data` (raw weight parameters),
   conforming to enterprise ONNX size and runtime loading specifications.
 - **Kaggle Cloud Training Launch & Live Monitoring Engine
-  (`training/server/jobs.py`, `training/server/routes/training.py`)** — Added
+  (`training/server/jobs.py`, `training/server/routes/training.py`)** -- Added
   backend endpoints and background execution workers to push training jobs
   directly to Kaggle GPU clusters (`POST /api/training/kaggle/train`), attach
   live telemetry WebSocket streams to active Kaggle kernel logs
@@ -5849,48 +5920,49 @@ Execution Engine._
   (`GET /api/training/kaggle/status`), and automatically pull remote checkpoints
   upon epoch completion (`POST /api/training/kaggle/pull`).
 - **P0 Model Registry & Status Normalization (`unified_models_v2.yaml`,
-  `training/server/routes/gui.py`, `training/server/routes/models.py`)** —
+  `training/server/routes/gui.py`, `training/server/routes/models.py`)** --
   Standardized all model statuses across the ecosystem to the authoritative
   8-token vocabulary (`PLANNED`, `SPECIFICATION`, `DATASET_READY`, `TRAINING`,
   `TRAINED`, `VALIDATED`, `PRODUCTION`, `DEPRECATED`). Unified lightweight edge
   models (NIMA Mobile, RetinaFace, and UPN v2) to `MobileNetV3-Small`.
 
-### v16.9.16 — Real-Time Batch/Epoch Progress Telemetry
+### v16.9.16 -- Real-Time Batch/Epoch Progress Telemetry
 
-_Full title: Real-Time Batch/Epoch Progress Telemetry, Code-Only Suite Isolation
-& First-Principles VRAM Formula._
+*Full title: Real-Time Batch/Epoch Progress Telemetry, Code-Only Suite Isolation
+& First-Principles VRAM Formula.*
 
 - **Live Minibatch & Epoch Telemetry (`training/training/epoch.py`,
-  `training/training/engine.py`)** — Added real-time visual progress logging to
+  `training/training/engine.py`)** -- Added real-time visual progress logging to
   terminal during epoch iteration. Reports loss, running average loss, learning
   rate, and elapsed execution seconds every 10 minibatches (and upon final
   minibatch completion). Epoch initiation and completion banners announce
   current quality scores, PSNR/SSIM reconstruction metrics, and SOTA records.
 - **Code-Only Training Suite Isolation (`training/core_loop.py`,
-  `training/governance/yolo_governor.py`)** — Enforced complete separation
+  `training/governance/yolo_governor.py`)** -- Enforced complete separation
   between training code and generated model artifacts. All checkpoints,
   production exports, training history, and metrics CSV files are routed
   strictly to `LemGendaryModels/<model_key>/`. Eliminated local `checkpoints/`
   and model subdirectories inside `export/`.
 - **First-Principles Continuous VRAM Batch Formula
-  (`training/governance/yolo_governor.py`, `unified_models_v2.yaml`)** —
+  (`training/governance/yolo_governor.py`, `unified_models_v2.yaml`)** --
   Replaced hardcoded $4 \times 4$ VRAM tier lookup table with continuous
   first-principles memory arithmetic ($\text{VRAM}_{\text{GB}} \cdot 1024 \cdot
   \text{safety} - \text{static\_overhead}$) divided by resolution-scaled
   activation memory. Externalized all governor tuning parameters to YAML under
   `yolov8n > optimization`.
 - **KaggleHub Checkpoint Probe Timeout & Non-Blocking Discovery
-  (`training/checkpoint/recovery.py`)** — Wrapped remote checkpoint probing in a
+  (`training/checkpoint/recovery.py`)** -- Wrapped remote checkpoint probing in
+  a
   5-second non-blocking timeout with clear console diagnostics to prevent silent
   execution hangs during cloud startup.
 
-### v16.9.16 — Universal Export
+### v16.9.16 -- Universal Export
 
-_Full title: Universal Export & Checkpoint Governance Engine Across All
-Architectures & Methods._
+*Full title: Universal Export & Checkpoint Governance Engine Across All
+Architectures & Methods.*
 
 - **Universal Tri-Format Export (`training/export/universal_exporter.py` &
-  `training/export/onnx.py`)** — Standardized export pipeline across all model
+  `training/export/onnx.py`)** -- Standardized export pipeline across all model
   architectures and all training modes (Local, Kaggle, Colab). On every new
   `best.pth` checkpoint, exports: (1) `[ModelName].onnx` in FP16 precision with
   integrated self-contained weights, (2) `[ModelName]_FP32.onnx` +
@@ -5899,7 +5971,7 @@ Architectures & Methods._
   and (3) `[ModelName].pt` standard PyTorch FP32 model checkpoint. Target
   destination is strictly `LemGendaryModels/[ModelName]/`.
 - **Strict 4-Tier Checkpoint Hierarchy
-  (`training/checkpoint/lifecycle_manager.py`)** — Implemented
+  (`training/checkpoint/lifecycle_manager.py`)** -- Implemented
   `CheckpointLifecycleManager` enforcing uniform checkpoint governance:
   1. `progress.pth`: Intra-epoch checkpoint evaluated every 15 minutes during
      training and validation passes, strictly bounded to `[5%, 50%]` progress
@@ -5913,26 +5985,26 @@ Architectures & Methods._
   4. `vault_[target].pth`: Milestone checkpoints persisting historical best
      scores for individual metrics defined in `sota_targets` (e.g.,
      `vault_psnr.pth`, `vault_ssim.pth`, `vault_plcc.pth`, `vault_map50.pth`).
-- **Zero Pollution Isolation Guarantee** — All checkpoints persist to
+- **Zero Pollution Isolation Guarantee** -- All checkpoints persist to
   `LemGendaryModels/[ModelName]/checkpoints/`, runtime auxiliary configs and
   intermediate artifacts route to `LemGendaryModels/[ModelName]/training/`, and
   epoch statistics append exclusively to
   `LemGendaryModels/[ModelName]/metrics.csv`. Completely eliminated file
   generation in `lemgendary-training-suite/`.
 - **Registry Schema Resilience & Kaggle Pipeline Parity (`training/core_loop.py`
-  & `data/yolo_config_gen.py`)** — Resolved model info resolution for both
+  & `data/yolo_config_gen.py`)** -- Resolved model info resolution for both
   top-level and nested `models` dictionaries in `unified_models_v2.yaml`,
   preventing empty metadata and task-type misclassification in cloud
   environments. Dynamic YOLO configuration files now materialize directly into
   `LemGendaryModels/[model_key]/training/`.
 
-### v16.9.15 — Dynamic Sawtooth VRAM Batch Governor
+### v16.9.15 -- Dynamic Sawtooth VRAM Batch Governor
 
-_Full title: Dynamic Sawtooth VRAM Batch Governor & Generalized Kaggle Dataset
-Auto-Binding._
+*Full title: Dynamic Sawtooth VRAM Batch Governor & Generalized Kaggle Dataset
+Auto-Binding.*
 
 - **Dynamic Sawtooth VRAM Batch Scaling
-  (`training/governance/yolo_governor.py`)** — Upgraded
+  (`training/governance/yolo_governor.py`)** -- Upgraded
   `compute_safe_batch_size` across all VRAM tiers. On 4GB hardware
   (`<= 4.5 GB`), updated safe batch limits to
   `{320: 32, 480: 16, 640: 8, 1024: 4}`, unlocking batch size 16 at resolution
@@ -5944,7 +6016,7 @@ Auto-Binding._
   automatically promotes the stage batch size up to the safe capacity limit.
 - **Generalized Kaggle Attached Dataset Auto-Binding
   (`training/data/manifold.py`, `data/dataset.py`, `data/yolo_config_gen.py`)**
-  — Decoupled Kaggle cloud training from specific dataset name requirements
+  -- Decoupled Kaggle cloud training from specific dataset name requirements
   (such as `LemGendizedMirNetExposureKaggleReady`). Added
   `is_valid_manifold_dir` and `scan_kaggle_input_manifolds` in
   `ManifoldResolver`, detecting manifolds with `shards/`, `images/`, `targets/`,
@@ -5954,99 +6026,101 @@ Auto-Binding._
   input, eliminating `ValueError: num_samples=0` on container and custom-named
   manifolds.
 
-### v16.9.14 — Plateau-Driven Ladder Advancement, Global Epoch Synchronization
+### v16.9.14 -- Plateau-Driven Ladder Advancement, Global Epoch Synchronization
 
-_Full title: Plateau-Driven Ladder Advancement, Global Epoch Synchronization &
-Validation Display._
+*Full title: Plateau-Driven Ladder Advancement, Global Epoch Synchronization &
+Validation Display.*
 
 - **Plateau- and Overfitting-Driven Rung Advancement
-  (`training/governance/yolo_governor.py`)** — Removed fixed per-rung epoch
+  (`training/governance/yolo_governor.py`)** -- Removed fixed per-rung epoch
   budgets. Every fraction step and resolution rung now advances only when the
   quality score (`0.7 * mAP50-95 + 0.3 * mAP50`) fails to improve by more than
   `rung_plateau_min_delta` (0.001) for `rung_plateau_patience` (5) epochs after
   at least `rung_min_epochs` (3), or when overfitting signatures appear at any
   fraction. SOTA extension cycles at the top rung are uncapped, and the global
   epoch ceiling auto-extends by 100 when approached.
-- **13-Stage Gradual Ladder** — 320px: 30% to 50% to 70% to 85% to 100%; 480px
+- **13-Stage Gradual Ladder** -- 320px: 30% to 50% to 70% to 85% to 100%; 480px
   and 640px: 50% to 65% to 80% to 100% (15%-20% increments, restart at 50% on
   each resolution jump).
-- **Global Epoch Synchronization** — `trainer.start_epoch`, `trainer.epochs` and
+- **Global Epoch Synchronization** -- `trainer.start_epoch`, `trainer.epochs`
+  and
   the LR scheduler are aligned at `on_pretrain_routine_end`; optimizer, scaler
   and EMA state are restored with `_load_checkpoint_state` instead of
   `resume=True`. Progress bar, Governor banners, `metrics.csv` and WebSocket
   telemetry now show the same monotonic epoch. Resumption no longer marks a
   stage complete from epoch counts.
-- **Validation Display** — Validator description overridden to `Validation`,
+- **Validation Display** -- Validator description overridden to `Validation`,
   replacing the raw metric header in the progress bar, with a per-epoch summary
   of train loss, validation loss (box, cls, dfl), mAP50 and mAP50-95.
-- **Checkpoint and Export Isolation** — Checkpoints live only in
+- **Checkpoint and Export Isolation** -- Checkpoints live only in
   `LemGendaryModels/yolov8n/checkpoints/`; `yolov8n.pt` and `yolov8n.onnx` are
   exported to `LemGendaryModels/yolov8n/` whenever SOTA targets
   (`mAP50 >= 0.54`, `mAP50-95 >= 0.39`) are reached.
 
-### v16.9.13 — Intra-Resolution Fraction Progression
+### v16.9.13 -- Intra-Resolution Fraction Progression
 
-_Full title: Intra-Resolution Fraction Progression & Governor Overfitting Rescue
-Protocol._
+*Full title: Intra-Resolution Fraction Progression & Governor Overfitting Rescue
+Protocol.*
 
 - **Intra-Resolution Fraction Ladder Progression
-  (`training/governance/yolo_governor.py`)** — Refactored
+  (`training/governance/yolo_governor.py`)** -- Refactored
   `build_ladder_curriculum` to ensure training traverses dataset manifold
   fractions from initial (30%) through mid-fidelity (70%) to full data (100%) on
   the lowest resolution rung (320px) before escalating to higher spatial
   resolutions (`480px`, `640px`). Prevents spatial jumping on partial data
   slices and anchors basic feature extraction on the complete dataset
   distribution.
-- **Governor Overfitting Rescue Protocol (`on_fit_epoch_end`)** — Introduced
+- **Governor Overfitting Rescue Protocol (`on_fit_epoch_end`)** -- Introduced
   active overfitting detection during partial fraction training
   (`fraction < 1.0`). If train loss decreases while validation loss increases
   over a 3-epoch window, or validation mAP plateaus while train loss drops, the
   governor immediately triggers `trainer.stop = True`, halts the partial stage
   early, and escalates to the next expanded dataset fraction to introduce sample
   variety and break the overfitting attractor.
-- **Multi-Fraction Checkpoint Discovery & Resumption Sync** — Enhanced stage
+- **Multi-Fraction Checkpoint Discovery & Resumption Sync** -- Enhanced stage
   indexing and checkpoint serialization to encode both spatial resolution and
   dataset fraction (`stage{idx}_{res}px_f{pct}`). Checkpoint inspection and
   metrics CSV parsing determine exact prior stage completion and enable seamless
   mid-stage resumption without losing epoch counts or resetting optimizer
   states.
 
-### v16.9.12 — Checkpoint Resumption Protocol, Authoritative Persistence
+### v16.9.12 -- Checkpoint Resumption Protocol, Authoritative Persistence
 
-_Full title: Checkpoint Resumption Protocol, Authoritative Persistence &
-Literature Citations._
+*Full title: Checkpoint Resumption Protocol, Authoritative Persistence &
+Literature Citations.*
 
 - **Mid-Rung Checkpoint Resumption & Stage Skip Protocol
-  (`training/governance/yolo_governor.py`)** — Solved the issue where YOLO
+  (`training/governance/yolo_governor.py`)** -- Solved the issue where YOLO
   training restarted from epoch 1 instead of continuing from checkpoint.
   Interrogates checkpoint metadata (`torch.load`) to extract `ckpt_epoch` and
   `ckpt_imgsz`. If a resolution ladder rung was already satisfied, the governor
   skips it immediately. If interrupted mid-stage, it sets `resume=True` and
   resumes from `ckpt_epoch + 2` without resetting optimizer buffers.
-- **Authoritative Single Source of Truth Persistence (`LemGendaryModels/`)** —
+- **Authoritative Single Source of Truth Persistence (`LemGendaryModels/`)** --
   Fixed relative path traversal in `training/checkpoint/recovery.py` and aligned
   `yolo_governor.py`, `core_loop.py`, and `engine.py` so that
   `LemGendaryModels/<model_key>/checkpoints/` and
   `LemGendaryModels/<model_key>/metrics.csv` are the authoritative persistence
   locations across all models.
 - **Scientific Literature & Reference Citations (`training/doc_generator.py`)**
-  — Embedded canonical research paper titles, authors, conference/journal
+  -- Embedded canonical research paper titles, authors, conference/journal
   publications, arXiv links, and BibTeX citations across all 22 model READMEs in
   `LemGendaryModels/<model_key>/README.md`.
 
-### v16.9.11 — Real-Time Checkpoint Parity
+### v16.9.11 -- Real-Time Checkpoint Parity
 
-_Full title: Real-Time Checkpoint Parity & Sub-Second Minibatch Cancellation
-Protocol._
+*Full title: Real-Time Checkpoint Parity & Sub-Second Minibatch Cancellation
+Protocol.*
 
 - **Dual-Path Real-Time Checkpoint Mirroring
-  (`training/governance/yolo_governor.py`)** — Added `_synchronize_checkpoints`
+  (`training/governance/yolo_governor.py`)** -- Added `_synchronize_checkpoints`
   invoked on every completed epoch (`on_fit_epoch_end`) and spatial ladder
   transition. Intermediate weights (`best.pt`, `best.pth`, `last.pt`,
   `progress.pth`) are mirrored immediately into both `checkpoints/yolov8n/` and
   `LemGendaryModels/yolov8n/checkpoints/` alongside `metrics.csv`, eliminating
   delay in weight availability.
-- **Sub-Second Minibatch Cancellation Hook (`on_train_batch_end`)** — Registered
+- **Sub-Second Minibatch Cancellation Hook (`on_train_batch_end`)** --
+  Registered
   an inner-loop callback with the Ultralytics trainer that checks
   `cancel_check()` after every single minibatch and immediately sets
   `trainer.stop = True`. Propagated cancellation listeners through
@@ -6054,166 +6128,167 @@ Protocol._
   enabling instant termination upon user stop request without waiting for epoch
   completion.
 - **Ultralytics Checkpoint Inspector Support
-  (`training/services/checkpoint_service.py`)** — Enhanced
+  (`training/services/checkpoint_service.py`)** -- Enhanced
   `CheckpointService.inspect_checkpoint()` to inspect Ultralytics `.pt`
   checkpoints natively, extracting parameter counts (3.15M), layer counts (129
   layers), and `best_fitness` metrics for the desktop GUI checkpoint inspector.
 
-### v16.9.10 — Governed YOLO Curriculum Runner & Sawtooth VRAM Pacing
+### v16.9.10 -- Governed YOLO Curriculum Runner & Sawtooth VRAM Pacing
 
-- **Governed YOLO Curriculum Runner (`training/governance/yolo_governor.py`)** —
+- **Governed YOLO Curriculum Runner (`training/governance/yolo_governor.py`)**
   Implemented `YOLOCurriculumGovernor` and `run_governed_yolo_training`.
   Coordinates multi-stage spatial resolution ladders
   (`320px -> 480px -> 640px`), hardware-aware Sawtooth VRAM batch allocation,
   dataset fraction scaling (`0.3 -> 0.6 -> 1.0`), numerical AMP stabilization on
   GTX 16xx hardware, cross-stage checkpoint handoff, and real-time telemetry
   synchronization with `TelemetryEngine` and GUI WebSocket callbacks.
-- **In-Process Dynamic Stage Transition & SOTA Early Stopping** — Connected YOLO
+- **In-Process Dynamic Stage Transition & SOTA Early Stopping** -- Connected
+  YOLO
   training loop to autonomous early stopping upon reaching target SOTA
   thresholds (`map50 >= 0.54, map50_95 >= 0.39`) at the 640px full-dataset rung,
   with automated stage escalation on validation plateau.
-- **`core_loop.py` Delegation Architecture** — Refactored `_run_yolo_native` to
+- **`core_loop.py` Delegation Architecture** -- Refactored `_run_yolo_native` to
   delegate execution directly to `run_governed_yolo_training`, replacing
   monolithic fixed-resolution runs with autonomous curriculum progression while
   preserving native Ultralytics inner-loop optimizations.
-- **Telemetry Parity & Full Training Certification** — Integrated per-epoch
+- **Telemetry Parity & Full Training Certification** -- Integrated per-epoch
   metric synchronization to `checkpoints/yolov8n/metrics.csv` and
   `LemGendaryModels/yolov8n/metrics.csv`, ensuring the desktop GUI receives
   resolution ladder progress, data fraction advancement, and 3-pillar SOTA
   convergence badges.
 
-### v16.9.9 — In-Process YOLOv8n Execution, Ladder Stage Propagation
+### v16.9.9 -- In-Process YOLOv8n Execution, Ladder Stage Propagation
 
-_Full title: In-Process YOLOv8n Execution, Ladder Stage Propagation &
-Hyperparameter Hydration._
+*Full title: In-Process YOLOv8n Execution, Ladder Stage Propagation &
+Hyperparameter Hydration.*
 
-- **In-Process YOLOv8n Native Trainer Routing** — Integrated `_run_yolo_native`
+- **In-Process YOLOv8n Native Trainer Routing** -- Integrated `_run_yolo_native`
   directly into `TrainingService.train()` when `model_key == "yolov8n"`.
   Prevents `ValueError` factory crashes by delegating execution to the
   Ultralytics trainer in-process and returning a valid `TrainingSummary`.
-- **Resolution & Sawtooth Governor Parameter Propagation** — Added
+- **Resolution & Sawtooth Governor Parameter Propagation** -- Added
   `ladder_stage` and `enable_sawtooth` to `QuickTrainRequest` in
   `training/server/routes/gui.py`, forwarded them through `jobs.py` to
   `TrainingService.train()`, and passed them into `args.resolution` and
   `args.enable_sawtooth`. Updated `_run_yolo_native` to honor `args.resolution`
   (as `imgsz`) and `args.lr` (as `lr0`). Added `--resolution` and
   `--enable-sawtooth` CLI options to `build_cli_parser()`.
-- **Model Hyperparameter Defaults Hydration** — Enriched
+- **Model Hyperparameter Defaults Hydration** -- Enriched
   `GET /api/gui/models/with-stats` to include `learning_rate`, `batch_size`, and
   `default_epochs` in the model return payload, enabling desktop clients to
   synchronize form defaults immediately upon model selection.
 
-### v16.9.8 — Authoritative 3-Pillar SOTA Convergence
+### v16.9.8 -- Authoritative 3-Pillar SOTA Convergence
 
-_Full title: Authoritative 3-Pillar SOTA Convergence & Forex Multi-Timeframe
-Confluence Telemetry._
+*Full title: Authoritative 3-Pillar SOTA Convergence & Forex Multi-Timeframe
+Confluence Telemetry.*
 
-- **Authoritative 3-Pillar Fully-Trained Verification Invariant** — Enforced
+- **Authoritative 3-Pillar Fully-Trained Verification Invariant** -- Enforced
   non-negotiable triple-gate criterion for model status certification:
   `fully_trained` strictly requires (1) 100% of defined SOTA metrics satisfied
   across all specified targets in `sota_targets`, (2) full traversal through
   highest resolution ladder rung (`max_res_completed >= target_res`), and (3)
   completion on 100% training data fraction (`data_fraction_completed >= 0.99`).
   Sub-unitary or partial runs are designated strictly as `partially_trained`.
-- **Multi-Metric SOTA Registry & Directional Gate** — Built `METRIC_REGISTRY`
+- **Multi-Metric SOTA Registry & Directional Gate** -- Built `METRIC_REGISTRY`
   mapping 23 metrics across vision restoration, quality scoring, object
   detection, and financial domains. Automatically resolves directional criteria
   (lower-is-better for LPIPS, FID, MAE, MaxDD, TP/SL errors; higher-is-better
   for PSNR, SSIM, SRCC, PLCC, Accuracy, DirAcc, WinRate, Sharpe).
 - **Forex Multi-Timeframe Confluence Ladder
-  (`res_ladder: [1, 5, 15, 60, 240, 1440]`)** — Mapped resolution ladder to
+  (`res_ladder: [1, 5, 15, 60, 240, 1440]`)** -- Mapped resolution ladder to
   MetaTrader 5 candle intervals (`M1`, `M5`, `M15`, `H1`, `H4`, `D1`), isolated
   8 financial scorecard metrics from vision datasets, and updated `core_loop.py`
   to extract pairs and active timeframes directly from YAML `kwargs`.
-- **Desktop GUI Telemetry Hydration** — Enriched
+- **Desktop GUI Telemetry Hydration** -- Enriched
   `GET /api/gui/models/with-stats` with `sota_targets_total`,
   `sota_targets_met`, `sota_all_met`, `sota_details`, `ladder_type`, `is_forex`,
   `ladder_passed`, and `data_fraction_passed`.
 
-### v16.9.0 — Cross-Suite E2E Testing, WebDataset Parity
+### v16.9.0 -- Cross-Suite E2E Testing, WebDataset Parity
 
-_Full title: Cross-Suite E2E Testing, WebDataset Parity & Tripartite Sidecar
-Mesh._
+*Full title: Cross-Suite E2E Testing, WebDataset Parity & Tripartite Sidecar
+Mesh.*
 
-- **Cross-Suite End-to-End Integration Testing** — Implemented and verified
+- **Cross-Suite End-to-End Integration Testing** -- Implemented and verified
   `tests/test_integration_e2e.py` validating that streaming WebDataset `.tar`
   shards produced by `lemgendary-datasets` are auto-discovered, decoded into
   tensors, and ingested by the training engine without intermediate filesystem
   extraction.
-- **Tripartite Health Mesh Compatibility** — Validated FastAPI sidecar daemon
+- **Tripartite Health Mesh Compatibility** -- Validated FastAPI sidecar daemon
   route schemas and health telemetry on port 8200 (`/api/training/models`,
   `/health`), guaranteeing reliable status reporting across the unified desktop
   client.
-- **Full Compliance Testing** — Verified 100% test pass rate and compliance
+- **Full Compliance Testing** -- Verified 100% test pass rate and compliance
   under `lem-env validate --project lemgendary-training-suite`.
 
-### v16.8.0 — Container Dependencies, Model Registry Modernization
+### v16.8.0 -- Container Dependencies, Model Registry Modernization
 
-_Full title: Container Dependencies, Model Registry Modernization &
-Zero-Duplication Storage Integration._
+*Full title: Container Dependencies, Model Registry Modernization &
+Zero-Duplication Storage Integration.*
 
-- **Unified Container Dependencies Manifest Synchronization (Phase 1)** —
+- **Unified Container Dependencies Manifest Synchronization (Phase 1)** --
   Synchronized `requirements.txt` from `lemgendary-env-manager` SSOT manifest
   (`requirements-training.txt`) establishing verified runtime support for all 5
   container formats: `webdataset==1.0.2`, `mosaicml-streaming>=0.9.0,<1.0.0`,
   `litdata>=0.2.0,<1.0.0`, `pyarrow==25.0.1`, and `zstandard>=0.23.0`.
-- **Sidecar Web Service Dependencies Alignment (Phase 1)** — Embedded missing
+- **Sidecar Web Service Dependencies Alignment (Phase 1)** -- Embedded missing
   web server dependencies (`fastapi==0.141.1`, `uvicorn==0.53.0`,
   `pydantic==2.13.5`, `pydantic-core==2.46.5`, `httpx==0.28.1`) in the SSOT
   manifest.
-- **Cloud Notebook Auto-Installers Hardening (Phase 1)** — Upgraded
+- **Cloud Notebook Auto-Installers Hardening (Phase 1)** -- Upgraded
   `training/notebooks/cells/deps.py` with automated fallback installation of
   core streaming container dependencies in both Kaggle and Google Colab
   execution targets.
-- **Virtual Environment Runtime Validation (Phase 1)** — Installed and verified
+- **Virtual Environment Runtime Validation (Phase 1)** -- Installed and verified
   zero-conflict execution across all 5 container format loaders, PyTorch 2.5.1,
   Diffusers 0.40.0, and Transformers 5.17.0 in
   `lemgendary-training-suite\.venv`.
-- **Unified Models Registry Modernization (Phase 2)** — Upgraded
+- **Unified Models Registry Modernization (Phase 2)** -- Upgraded
   `unified_models_v2.yaml` to Version 2.3.0, registering `canonical_format`
   (`parquet`, `litdata`, `mds`, `webdataset`, `directory`) across all 22 active
   neural architectures.
-- **Zero-Duplication Container Integration & Multi-Modal Streaming (Phase 4)** —
+- **Zero-Duplication Container Integration & Multi-Modal Streaming (Phase 4)**
   Aligned training data pipelines with modern single-format container manifolds
   (`.tar`, `.mds`, `chunk*.bin`), supporting self-contained multi-modal
   restoration samples (`target.webp`, `mask.webp`) with zero-overhead memory
   mapping.
-- **WebDataset Reader Multi-Modal & 10-Bin Distribution Hardening (Phase 5)** —
+- **WebDataset Reader Multi-Modal & 10-Bin Distribution Hardening (Phase 5)** --
   Upgraded `training/data/containers/webdataset.py` with multi-modal paired
   sample parsing, extracting ground-truth targets (`target.webp`), segmentation
   masks (`mask.webp`), text captions, and full JSON payloads containing 10-bin
   human perceptual quality distributions for NIMA models. Added recursive and
   nested directory search (`shards/*.tar`, `shards/<split>/*.tar`).
-- **LitData Streaming Container Reader Hardening (Phase 5)** — Upgraded
+- **LitData Streaming Container Reader Hardening (Phase 5)** -- Upgraded
   `training/data/containers/litdata.py` to auto-discover nested litdata
   directories (`litdata/<split>`, `<split>/litdata`, `litdata`), guard
   `StreamingDataset` initialization behind `index.json` presence to eliminate
   un-indexed directory stub hangs, handle variable-shape tensor sample dicts,
   and gracefully recover from initialization faults with zero silent failures.
-- **MosaicML Streaming (MDS) Reader Resilience (Phase 5)** — Hardened
+- **MosaicML Streaming (MDS) Reader Resilience (Phase 5)** -- Hardened
   `training/data/containers/mds.py` with multi-tier directory resolution
   (`mds/<split>`, `mds`), dual `LocalDataset` and `StreamingDataset`
   initialization with fallback to zero-latency raw index parsing, and
   multi-modal sample extraction.
-- **Universal Container Resolver Ecosystem (Phase 5)** — Upgraded
+- **Universal Container Resolver Ecosystem (Phase 5)** -- Upgraded
   `training/data/containers/__init__.py` (`resolve_container_reader`) to
   prioritize top-level `format` and `canonical_format` declarations in
   `dataset_info.yaml`, with heuristic fallback detecting nested container
   subdirectories (`shards/`, `mds/`, `litdata/`, `parquet/`).
-- **Workspace-Level Notebook Directory Resolution (Phase 6)** — Fixed workspace
+- **Workspace-Level Notebook Directory Resolution (Phase 6)** -- Fixed workspace
   directory resolution in `training/notebooks/builders/base.py`
   (`_get_workspace_root`), eliminating incorrect path traversal outside the
   project and synchronizing notebooks strictly to `kaggle_training` and
   `colab_training`.
-- **Notebook Generation & Baseline Parity Verification (Phase 6)** —
+- **Notebook Generation & Baseline Parity Verification (Phase 6)** --
   Synchronized cell header titles in `training/notebooks/builders/colab.py` with
   `lemgendary-datasets` and refreshed test fixtures in
   `tests/fixtures/baseline_notebooks/`, passing all 8 notebook subsystem and all
   6 container reader unit tests with 100% success.
 
-### v16.2.9 — Parallel Strategy Audit, Modernized Manifold Sync & DDP Tooling
+### v16.2.9 -- Parallel Strategy Audit, Modernized Manifold Sync & DDP Tooling
 
-- **Parallel Strategies Audit & DDP Engine** — Completed full audit of Single,
+- **Parallel Strategies Audit & DDP Engine** -- Completed full audit of Single,
   DataParallel (DP), and DistributedDataParallel (DDP) execution pathways.
   Upgraded `training/parallel/ddp.py` with multi-GPU initialization using
   PyTorch distributed process groups (`RANK`, `WORLD_SIZE`, `LOCAL_RANK`),
@@ -6221,33 +6296,33 @@ Zero-Duplication Storage Integration._
   cleanup. Added `preferred_parallel` field per model in
   `unified_models_v2.yaml` (`ddp` for large vision backbones, `dp` for multitask
   restoration, `single` for lightweight / sequential models).
-- **Modernized Dataset Format Synchronization** — Added full lossless `.webp`
+- **Modernized Dataset Format Synchronization** -- Added full lossless `.webp`
   format and container fallback decoding to `data/dataset.py`, ensuring native
   loader compatibility with all modernized manifold container standards
   (Directory, Parquet, MDS, LitData, WebDataset). Fixed bare exception handlers
   to eliminate silent failures.
-- **YOLO Ultralytics Trainer Delegation** — Enforced delegation guard in
+- **YOLO Ultralytics Trainer Delegation** -- Enforced delegation guard in
   `models/factory.py` directing YOLOv8 architectures to Ultralytics native
   trainer with dedicated multi-GPU DDP support.
-- **Distributed Training Launcher Tool** — Introduced `tools/launch_ddp.py`
+- **Distributed Training Launcher Tool** -- Introduced `tools/launch_ddp.py`
   wrapping `torchrun` for multi-GPU execution in local cluster, cloud, and
   Kaggle environments with dynamic worker configuration and automated port
   assignment.
-- **Diagnostic & Verification Hardening** — Resolved all IDE type and parameter
+- **Diagnostic & Verification Hardening** -- Resolved all IDE type and parameter
   mismatch diagnostics in `training/core_loop.py` for Forex dataset loading,
   checkpoint recovery discovery, resume state handling, export parameters, and
   notebook generation paths. Validated with 100% pass rate under
   `lem-env validate`.
 
-### v16.2.8 — Full S.O.L.I.D. Modernization, Sidecar Daemon
+### v16.2.8 -- Full S.O.L.I.D. Modernization, Sidecar Daemon
 
-_Full title: Full S.O.L.I.D. Modernization, Sidecar Daemon & Canonical Presets
-(Phases 0-14)._
+*Full title: Full S.O.L.I.D. Modernization, Sidecar Daemon & Canonical Presets
+(Phases 0-14).*
 
 Completed the comprehensive 2026 architectural refactoring and modernization
 roadmap across all 15 milestone phases:
 
-- **Phase 14: Root Decluttering & Zero-Suppression Hardening** — Evicted
+- **Phase 14: Root Decluttering & Zero-Suppression Hardening** -- Evicted
   residual binary blobs (`yolov8n.pt`, `face_landmarker.task`) to
   `.gitignore`-protected storage (`checkpoints/`). Pruned temporary directories
   and enforced clean project root containing exclusively canonical entrypoints
@@ -6255,7 +6330,7 @@ roadmap across all 15 milestone phases:
   (`config.yaml`, `unified_models_v2.yaml`, `presets.yaml`, `openapi.json`),
   dependencies manifests, and subpackages. Maintained 100% zero-suppression
   policy with zero compiler errors and zero linter warnings.
-- **Phase 13: Canonical Presets & Desktop GUI Integration** — Defined canonical
+- **Phase 13: Canonical Presets & Desktop GUI Integration** -- Defined canonical
   training presets in `presets.yaml` (`quick-sota`, `debug-tiny`,
   `walk-forward`, `restoration-ultra`, `detection-yolo`). Implemented Desktop
   GUI dashboard aggregation endpoints in `training/server/routes/gui.py`
@@ -6263,14 +6338,14 @@ roadmap across all 15 milestone phases:
   `POST /api/gui/quick-train`). Exported frozen OpenAPI 3.1 contract
   (`openapi.json`) for TypeScript client generation in
   `lemgendary-ai-studio-gui`.
-- **Phase 12: FastAPI Sidecar Daemon & Persistent Job Queue** — Established
+- **Phase 12: FastAPI Sidecar Daemon & Persistent Job Queue** -- Established
   background sidecar service on `127.0.0.1:8200` with ACID SQLite persistent job
   queue in `.lemtrain_server/jobs.db` using WAL mode. Added local token security
   (`.lemtrain_server/token`), process PID management, restart recovery for
   interrupted jobs, thread pool background workers, and real-time streaming
   WebSockets at `/api/ws/jobs/{job_id}/logs` and `/api/ws/logs`. Added
   `lemtrain server start/stop/status/openapi` CLI commands.
-- **Phase 11: In-Process S.O.L.I.D. Services Layer & Canonical Typer CLI** —
+- **Phase 11: In-Process S.O.L.I.D. Services Layer & Canonical Typer CLI** --
   Decomposed monolithic script workflows into dedicated single-responsibility
   services (`TrainingService`, `EvaluationService`, `CheckpointService`,
   `ExportService`, `CloudSyncService`, `NotebookService`, `AuditService`).
@@ -6279,57 +6354,57 @@ roadmap across all 15 milestone phases:
   `export`, `notebooks`, `checkpoints`, `presets`, `audit`, `sync`, and
   `server`. Relocated operational scripts to `tools/` with backward-compatible
   shims.
-- **Phase 10: Modular Training Engine Coordinator** — Modularized the
+- **Phase 10: Modular Training Engine Coordinator** -- Modularized the
   multi-epoch training engine into `training/training/` (`context.py`, `amp.py`,
   `optimizer.py`, `epoch.py`, `validation.py`, `engine.py`). Deconstructed
   monolithic `core_loop.py` from 4,513 lines down to a clean facade delegating
   execution to `run_training(ctx)`. Verified exact 3-epoch metric trajectory
   match against baseline.
-- **Phase 9: Modular Notebook Cell Architecture & Cross-Repo Sync** — Built
+- **Phase 9: Modular Notebook Cell Architecture & Cross-Repo Sync** -- Built
   granular cell generator framework (`training/notebooks/cells/`) and platform
   builders for Kaggle and Google Colab. Reduced `notebook_generator.py` from
   2,187 lines to 88 lines while guaranteeing 100% bit-exact notebook structural
   parity. Cross-synchronized modular cell architecture to
   `lemgendary-datasets/tools/notebooks/` and modularized `core/docs/`.
-- **Phase 8: Model Export Subsystem** — Implemented dedicated export subpackage
+- **Phase 8: Model Export Subsystem** -- Implemented dedicated export subpackage
   `training/export/` orchestrating concurrent FP32, FP16, standalone PyTorch
   (`.pt`), fixed-shape WebGPU (Opset 17), and Forex MT5 signal targets via
   unified `export_all()` coordinator. Verified byte-identical parity against
   reference exports.
-- **Phase 7: Unified Cloud Management** — Implemented structured `CloudManager`
+- **Phase 7: Unified Cloud Management** -- Implemented structured `CloudManager`
   protocol in `training/cloud/` with multi-provider credential discovery,
   stealth secret masking, timeout-bounded git-lfs pushes with auto-rebase,
   zero-copy hardlink staging for Kaggle Hub, and FUSE/REST Google Drive
   synchronization with SHA256 verification.
-- **Phase 6: Governance, Curriculum, Thermal & Metric Registry** — Encapsulated
+- **Phase 6: Governance, Curriculum, Thermal & Metric Registry** -- Encapsulated
   optimization intelligence into `training/governance/` (`metrics.py`,
   `curriculum.py`, `thermal.py`, `sota.py`, `governor.py`). Reduced
   `optimization_engine.py` from 1,117 lines to 82 lines while preserving full
   backward compatibility for `audit_epoch()` and loop-breaker policies.
-- **Phase 5: Checkpoint Management, Recovery BFS & SOTA Rollback** — Built
+- **Phase 5: Checkpoint Management, Recovery BFS & SOTA Rollback** -- Built
   atomic checkpoint manager with `.tmp` file staging, disk space headroom
   evaluation, emergency pruning, typed `ResumeState`, proportional scheduler
   runway stretching, and Kaggle BFS recovery.
-- **Phase 4: Modern Container Readers & Lossless Decoders** — Implemented
+- **Phase 4: Modern Container Readers & Lossless Decoders** -- Implemented
   zero-copy container readers in `training/data/containers/` for Directory
   (lossless WebP/PNG/JPEG), Parquet (PyArrow LRU caching), MDS (MosaicML
   Streaming with Zstd), LitData (tensor streaming), and WebDataset (sharded
   tar), resolved via `dataset_info.yaml` manifests.
-- **Phase 3: Data Loaders, Worker Topologies & Dynamic Degradation** — Unified
+- **Phase 3: Data Loaders, Worker Topologies & Dynamic Degradation** -- Unified
   cross-platform `ManifoldResolver`, hardware-tuned worker topology calculation
   (`WorkerTopology`), leak-free loader disposal, and dynamic synthetic
   degradation routines linking cleanly with `lemgendary-datasets`.
-- **Phase 2: Hardware Discovery, Execution Policy & SentinelGuard** —
+- **Phase 2: Hardware Discovery, Execution Policy & SentinelGuard** --
   Implemented hardware auto-discovery probing CUDA, MPS, XPU, DML, and CPU
   architectures with execution policies for cuDNN benchmarking, TF32,
   channels-last memory formats, and proactive VRAM headroom protection via
   `SentinelGuard`.
-- **Phase 1: Core Utilities, Structured Secrets & Delegation Adapters** —
+- **Phase 1: Core Utilities, Structured Secrets & Delegation Adapters** --
   Established repository root auto-discovery (`get_project_root()`), `ForceTTY`
   stream logging, safe subprocess execution, signal traps and active process
   tracking, cross-repo delegation adapters (`EnvManagerDelegate`,
   `DatasetCompilerDelegate`), and dotfile secret parsers.
-- **Phase 0: Baseline Freeze & Binary Blobs Eviction** — Created git baseline
+- **Phase 0: Baseline Freeze & Binary Blobs Eviction** -- Created git baseline
   tag `pre-refactor-v2`, evicted binary files from root, configured
   `pyproject.toml` and strict `pyrightconfig.json`, and implemented
   deterministic fixtures.
@@ -6385,4 +6460,4 @@ LemGendaryModels/<model_key>/
 
 ---
 
-LemGendary AI Suite — Advanced Agentic Coding 2026
+LemGendary AI Suite -- Advanced Agentic Coding 2026

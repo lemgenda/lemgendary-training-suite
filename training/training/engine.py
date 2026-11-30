@@ -481,6 +481,12 @@ def _record_epoch_telemetry(
     if lifecycle_manager is None:
         return
     task_type = "forex" if _is_forex(ctx) else resolve_task_type(ctx.run.model_info)
+    if task_type == "quality":
+        sota_tgts = ctx.run.model_info.get("sota_targets", {})
+        if "rank_margin" in sota_tgts:
+            task_type = "quality_technical"
+        elif "accuracy" in sota_tgts:
+            task_type = "classification"
     telemetry = TelemetryEngine(
         export_dir=str(lifecycle_manager.model_hub_dir), task_type=task_type
     )

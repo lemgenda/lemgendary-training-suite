@@ -1170,7 +1170,7 @@ ffanet_indoor:
     - 3
     - 256
     - 256
-  batch_size: 16
+  batch_size: 64
   learning_rate: 5.0e-05
   loss_fn: l1
   dataset_type: restoration
@@ -1188,7 +1188,7 @@ ffanet_indoor:
     psnr: 36.5
     ssim: 0.99
     lpips: 0.08
-    fid: 12.0
+    fid: 12
   optimization:
     high_fidelity_fraction: 0.7
     enabled: true
@@ -1201,6 +1201,7 @@ ffanet_indoor:
       - 384
       - 512
     plateau_priority: resolution
+    target_effective_batch: 64
   val_resolution: 512
   kaggle_accelerator: gpu-t4x2
   architecture_type: BranchedFFANet (Feature Fusion Attention)
@@ -1228,8 +1229,9 @@ ffanet_indoor:
     venue: AAAI Conference on Artificial Intelligence (AAAI)
     link: https://arxiv.org/abs/1911.07559
     bibtex: "@inproceedings{qin2020ffa,\n  title={FFA-Net: Feature fusion attention network for single\
-      \ image dehazing},\n  author={Qin, Xu and Wang, Zhilin and Bai, Yuanchao and Xie, Xiaodong and Jia,\
-      \ Huizhu},\n  booktitle={AAAI},\n  volume={34},\n  pages={11908--11915},\n  year={2020}\n}"
+      \ image dehazing},\n  author={Qin, Xu and Wang, Zhilin and Bai, Yuanchao and Xie, Xiaodong and\
+      \ Jia, Huizhu},\n  booktitle={AAAI},\n  volume={34},\n  pages={11908--11915},\n  year={2020}\n\
+      }"
   optimizer:
     type: adamw
     lr: 5.0e-05
@@ -1272,7 +1274,7 @@ ffanet_outdoor:
     - 3
     - 256
     - 256
-  batch_size: 16
+  batch_size: 64
   learning_rate: 5.0e-05
   loss_fn: l1
   dataset_type: restoration
@@ -1290,7 +1292,7 @@ ffanet_outdoor:
     psnr: 33.7
     ssim: 0.986
     lpips: 0.08
-    fid: 12.0
+    fid: 12
   optimization:
     high_fidelity_fraction: 0.7
     enabled: true
@@ -1303,6 +1305,7 @@ ffanet_outdoor:
       - 384
       - 512
     plateau_priority: resolution
+    target_effective_batch: 64
   val_resolution: 512
   kaggle_accelerator: gpu-t4x2
   architecture_type: BranchedFFANet (Feature Fusion Attention)
@@ -1330,8 +1333,9 @@ ffanet_outdoor:
     venue: AAAI Conference on Artificial Intelligence (AAAI)
     link: https://arxiv.org/abs/1911.07559
     bibtex: "@inproceedings{qin2020ffa,\n  title={FFA-Net: Feature fusion attention network for single\
-      \ image dehazing},\n  author={Qin, Xu and Wang, Zhilin and Bai, Yuanchao and Xie, Xiaodong and Jia,\
-      \ Huizhu},\n  booktitle={AAAI},\n  volume={34},\n  pages={11908--11915},\n  year={2020}\n}"
+      \ image dehazing},\n  author={Qin, Xu and Wang, Zhilin and Bai, Yuanchao and Xie, Xiaodong and\
+      \ Jia, Huizhu},\n  booktitle={AAAI},\n  volume={34},\n  pages={11908--11915},\n  year={2020}\n\
+      }"
   optimizer:
     type: adamw
     lr: 5.0e-05
@@ -1391,7 +1395,7 @@ mirnet_lowlight:
     psnr: 24.3
     ssim: 0.84
     lpips: 0.08
-    fid: 12.0
+    fid: 12
   target_effective_batch: 32
   accumulation_steps: 8
   optimization:
@@ -1406,6 +1410,7 @@ mirnet_lowlight:
       - 384
       - 512
     plateau_priority: resolution
+    target_effective_batch: 64
   val_resolution: 512
   kaggle_accelerator: gpu-t4x2
   architecture_type: MIRNet_v2 (Multi-Scale Residual Network)
@@ -1415,7 +1420,8 @@ mirnet_lowlight:
   kaggle_metadata:
     slug: mirnet-lowlight
     title: LemGendary MIRNet v2 Low-Light Enhancement
-    subtitle: Multi-scale recursive restoration network enhancing extreme underexposure and photon noise
+    subtitle: Multi-scale recursive restoration network enhancing extreme underexposure and photon
+      noise
     is_private: false
     license: CC BY-NC 4.0
     tags:
@@ -1434,10 +1440,10 @@ mirnet_lowlight:
     venue: IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI)
     link: https://arxiv.org/abs/2003.06792
     bibtex: "@article{zamir2022learning,\n  title={Learning enriched features for fast image restoration\
-      \ and enhancement},\n  author={Zamir, Syed Waqas and Arora, Aditya and Khan, Salman and Hayat, Munawar\
-      \ and Khan, Fahad Shahbaz and Yang, Ming-Hsuan and Shao, Ling},\n  journal={IEEE TPAMI},\n  year={2022}\n\
-      }"
-  batch_size: auto
+      \ and enhancement},\n  author={Zamir, Syed Waqas and Arora, Aditya and Khan, Salman and Hayat,\
+      \ Munawar and Khan, Fahad Shahbaz and Yang, Ming-Hsuan and Shao, Ling},\n  journal={IEEE TPAMI},\n\
+      \  year={2022}\n}"
+  batch_size: 64
   optimizer:
     type: adamw
     lr: 5.0e-05
@@ -1497,7 +1503,7 @@ mirnet_exposure:
     psnr: 24.3
     ssim: 0.84
     lpips: 0.08
-    fid: 12.0
+    fid: 12
   target_effective_batch: 32
   accumulation_steps: 8
   optimization:
@@ -1512,6 +1518,7 @@ mirnet_exposure:
       - 384
       - 512
     plateau_priority: resolution
+    target_effective_batch: 64
   val_resolution: 512
   kaggle_accelerator: gpu-t4x2
   architecture_type: MIRNet_v2 (Multi-Scale Residual Network)
@@ -1521,7 +1528,8 @@ mirnet_exposure:
   kaggle_metadata:
     slug: mirnet-exposure
     title: LemGendary MIRNet v2 Exposure Correction
-    subtitle: Dual-attention dynamic range correction network resolving non-uniform multi-exposure defects
+    subtitle: Dual-attention dynamic range correction network resolving non-uniform multi-exposure
+      defects
     is_private: false
     license: CC BY-NC 4.0
     tags:
@@ -1540,10 +1548,10 @@ mirnet_exposure:
     venue: IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI)
     link: https://arxiv.org/abs/2003.06792
     bibtex: "@article{zamir2022learning,\n  title={Learning enriched features for fast image restoration\
-      \ and enhancement},\n  author={Zamir, Syed Waqas and Arora, Aditya and Khan, Salman and Hayat, Munawar\
-      \ and Khan, Fahad Shahbaz and Yang, Ming-Hsuan and Shao, Ling},\n  journal={IEEE TPAMI},\n  year={2022}\n\
-      }"
-  batch_size: auto
+      \ and enhancement},\n  author={Zamir, Syed Waqas and Arora, Aditya and Khan, Salman and Hayat,\
+      \ Munawar and Khan, Fahad Shahbaz and Yang, Ming-Hsuan and Shao, Ling},\n  journal={IEEE TPAMI},\n\
+      \  year={2022}\n}"
+  batch_size: 64
   optimizer:
     type: adamw
     lr: 5.0e-05
@@ -2416,7 +2424,7 @@ ai_helper_lemgend:
   filename: AIHelperLemGend
   checkpoint: AIHelperLemGend_best.pth
   input_size: 2048
-  batch_size: 1
+  batch_size: 16
   learning_rate: 0.0002
   loss_fn: cross_entropy
   dataset_type: text_instruction
@@ -2426,19 +2434,19 @@ ai_helper_lemgend:
   optimal_key: ai_helper_lemgend
   architecture_type: Causal Decoder Transformer (QLoRA Fine-Tuned)
   base_foundation_model: Qwen/Qwen2.5-Coder-1.5B-Instruct
-  description: Official instruction-tuned assistant LLM for LemGendary AI Studio. Possesses expert domain
-    knowledge of the 22 neural architectures, Dataset Compiler, Training Suite, Sawtooth Governor, REST
-    APIs, and multi-tier diagnostic workflows.
+  description: Official instruction-tuned assistant LLM for LemGendary AI Studio. Possesses expert
+    domain knowledge of the 22 neural architectures, Dataset Compiler, Training Suite, Sawtooth Governor,
+    REST APIs, and multi-tier diagnostic workflows.
   datasets:
     - LemGendizedAIHelperLemGend
   curriculum:
-    data_fraction: 1.0
+    data_fraction: 1
     target_effective_batch: 16
     accumulation_steps: 16
     max_seq_length: 2048
     pack_sequences: true
     use_rslora: true
-    neftune_noise_alpha: 5.0
+    neftune_noise_alpha: 5
     chunked_cross_entropy: true
     ce_chunk_size: 256
     lora_r: 16
@@ -2461,7 +2469,7 @@ ai_helper_lemgend:
     lora_r: 32
     lora_alpha: 64
     use_rslora: true
-    neftune_noise_alpha: 5.0
+    neftune_noise_alpha: 5
     chunked_cross_entropy: true
     ce_chunk_size: 1024
   local:
@@ -2473,7 +2481,7 @@ ai_helper_lemgend:
     lora_r: 16
     lora_alpha: 32
     use_rslora: true
-    neftune_noise_alpha: 5.0
+    neftune_noise_alpha: 5
     chunked_cross_entropy: true
     ce_chunk_size: 256
   sota_targets:
@@ -2532,3 +2540,5 @@ ai_helper_lemgend:
       - token_accuracy
     primary_metric: eval_loss
   seed: 42
+  optimization:
+    target_effective_batch: 16

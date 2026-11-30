@@ -16,7 +16,9 @@ import torch
 from training.checkpoint.manager import _resilient_replace
 from training.governance.metrics import FACE_DETECTION_METRICS
 from training.governance.quality_score import score_metrics
-from training.telemetry.schemas import VISION_METRIC_COLUMNS as _VISION_METRICS
+from training.telemetry.schemas import (
+    VISION_METRIC_COLUMNS as _VISION_METRICS,
+)
 from training.utils.atomic import remove_temp_file_safely
 from training.utils.lazy_imports import load_mean_average_precision
 
@@ -137,13 +139,53 @@ def _spatial_line(row: EpochRow, names: tuple[str, ...]) -> tuple[str, tuple[str
 
 
 def _vision_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
-    """Return the 28-column vision CSV line and its (epoch,) key."""
-    return _spatial_line(row, _VISION_METRICS)
+    """Return the vision restoration CSV line and its (epoch,) key."""
+    return _spatial_line(row, _RESTORATION_METRICS)
 
 
 def _face_detection_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
     """Return the 17-column single-box face detection CSV line and its (epoch,) key."""
     return _spatial_line(row, FACE_DETECTION_METRICS)
+
+
+def _face_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
+    """Return the face restoration (CodeFormer) CSV line and its (epoch,) key."""
+    return _spatial_line(row, _FACE_METRICS)
+
+
+def _quality_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
+    """Return the quality assessment (PLCC, SRCC) CSV line and its (epoch,) key."""
+    return _spatial_line(row, _QUALITY_METRICS)
+
+
+def _quality_technical_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
+    """Return the quality assessment (PLCC, SRCC, Rank_Margin) CSV line and its (epoch,) key."""
+    return _spatial_line(row, _QUALITY_TECHNICAL_METRICS)
+
+
+def _classification_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
+    """Return the classification (Accuracy) CSV line and its (epoch,) key."""
+    return _spatial_line(row, _CLASSIFICATION_METRICS)
+
+
+def _segmentation_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
+    """Return the segmentation (mIoU) CSV line and its (epoch,) key."""
+    return _spatial_line(row, _SEGMENTATION_METRICS)
+
+
+def _parameter_prediction_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
+    """Return the parameter prediction (MAE) CSV line and its (epoch,) key."""
+    return _spatial_line(row, _PARAMETER_PREDICTION_METRICS)
+
+
+def _detection_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
+    """Return the detection (mAP50, mAP50-95) CSV line and its (epoch,) key."""
+    return _spatial_line(row, _DETECTION_METRICS)
+
+
+def _llm_line(row: EpochRow) -> tuple[str, tuple[str, ...]]:
+    """Return the Causal LLM instruction-tuning CSV line and its (epoch,) key."""
+    return _spatial_line(row, _LLM_METRICS)
 
 
 @dataclass(frozen=True)
@@ -160,6 +202,18 @@ class CsvLayout:
 
 
 _SPATIAL_TAIL = "Quality_Score,Res,Data,Temp,Clamp,Cooldown,Batch,Accumulation,Stress\n"
+
+# SOTA Target Metrics Tuples
+_RESTORATION_METRICS = ("psnr", "ssim", "lpips", "fid")
+_FACE_METRICS = ("fid", "psnr", "ssim", "lpips")
+_QUALITY_METRICS = ("plcc", "srcc")
+_QUALITY_TECHNICAL_METRICS = ("plcc", "srcc", "rank_margin")
+_CLASSIFICATION_METRICS = ("accuracy",)
+_SEGMENTATION_METRICS = ("miou",)
+_PARAMETER_PREDICTION_METRICS = ("mae",)
+_DETECTION_METRICS = ("map50", "map50_95")
+_LLM_METRICS = ("eval_loss", "perplexity", "token_accuracy")
+
 FOREX_LAYOUT = CsvLayout(
     header=(
         "Phase,Fold,Epoch,Train_Loss,Val_Loss,LR,DirAcc,WinRate,ProfitFactor,"
@@ -168,28 +222,88 @@ FOREX_LAYOUT = CsvLayout(
     ),
     line=_forex_line,
 )
-VISION_LAYOUT = CsvLayout(
+
+RESTORATION_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,PSNR,SSIM,LPIPS,FID," + _SPATIAL_TAIL,
+    line=_vision_line,
+)
+VISION_LAYOUT = RESTORATION_LAYOUT
+
+FACE_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,FID,PSNR,SSIM,LPIPS," + _SPATIAL_TAIL,
+    line=_face_line,
+)
+
+FACE_DETECTION_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,Box_IoU,AP50,AP50_95,Landmark_NME," + _SPATIAL_TAIL,
+    line=_face_detection_line,
+)
+
+QUALITY_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,PLCC,SRCC," + _SPATIAL_TAIL,
+    line=_quality_line,
+)
+
+QUALITY_TECHNICAL_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,PLCC,SRCC,Rank_Margin," + _SPATIAL_TAIL,
+    line=_quality_technical_line,
+)
+
+CLASSIFICATION_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,Accuracy," + _SPATIAL_TAIL,
+    line=_classification_line,
+)
+
+SEGMENTATION_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,mIoU," + _SPATIAL_TAIL,
+    line=_segmentation_line,
+)
+
+PARAMETER_PREDICTION_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,MAE," + _SPATIAL_TAIL,
+    line=_parameter_prediction_line,
+)
+
+DETECTION_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,mAP50,mAP50-95," + _SPATIAL_TAIL,
+    line=_detection_line,
+)
+
+LLM_LAYOUT = CsvLayout(
+    header="Epoch,Train_Loss,Val_Loss,LR,Eval_Loss,Perplexity,Token_Accuracy," + _SPATIAL_TAIL,
+    line=_llm_line,
+)
+
+LEGACY_VISION_FULL_LAYOUT = CsvLayout(
     header=(
         "Epoch,Train_Loss,Val_Loss,LR,PLCC,SRCC,PSNR,SSIM,LPIPS,FID,mAP50,mAP50-95,"
         "Accuracy,Rank_Margin,MAE,mIoU,mAP_Medium,mAP_Hard,Accuracy_VQA," + _SPATIAL_TAIL
     ),
-    line=_vision_line,
+    line=lambda row: _spatial_line(row, _VISION_METRICS),
 )
-FACE_DETECTION_LAYOUT = CsvLayout(
-    header=("Epoch,Train_Loss,Val_Loss,LR,Box_IoU,AP50,AP50_95,Landmark_NME," + _SPATIAL_TAIL),
-    line=_face_detection_line,
-)
-"""RetinaFace: the measured single-box metrics (``training.training.face_detection_metrics``)."""
 
 _LAYOUTS: dict[str, CsvLayout] = {
     "forex": FOREX_LAYOUT,
     "face_detection": FACE_DETECTION_LAYOUT,
+    "restoration": RESTORATION_LAYOUT,
+    "image": RESTORATION_LAYOUT,
+    "face": FACE_LAYOUT,
+    "quality": QUALITY_LAYOUT,
+    "quality_technical": QUALITY_TECHNICAL_LAYOUT,
+    "classification": CLASSIFICATION_LAYOUT,
+    "segmentation": SEGMENTATION_LAYOUT,
+    "parameter_prediction": PARAMETER_PREDICTION_LAYOUT,
+    "detection": DETECTION_LAYOUT,
+    "yolo": DETECTION_LAYOUT,
+    "text_instruction": LLM_LAYOUT,
+    "llm": LLM_LAYOUT,
 }
 
 
 def csv_layout(task_type: str) -> CsvLayout:
-    """The ``metrics.csv`` layout of ``task_type`` (the vision layout by default)."""
-    return _LAYOUTS.get(task_type, VISION_LAYOUT)
+    """The ``metrics.csv`` layout of ``task_type`` (the restoration layout by default)."""
+    norm = task_type.lower().strip() if task_type else ""
+    return _LAYOUTS.get(norm, RESTORATION_LAYOUT)
 
 
 def _extract_row_key(task_type: str, row_line: str) -> tuple[str, ...]:
