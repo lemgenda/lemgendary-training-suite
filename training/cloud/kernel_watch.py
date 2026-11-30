@@ -20,6 +20,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+import requests
+from kagglesdk.kernels.types.kernels_api_service import (
+    ApiGetKernelSessionLogsStreamRequest,
+)
+
 from training.cloud.errors import KAGGLE_API_ERRORS
 from training.cloud.kernel_status import (
     RUNNING,
@@ -47,13 +52,52 @@ def _parse_text_logs(text: str) -> str:
     """Text of a string log response: a JSON stream array, one stream object or plain text."""
     try:
         entries = json.loads(text)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return text
     if isinstance(entries, list):
         return _join_stream_items(entries, keep_plain=False)
     if isinstance(entries, dict) and "data" in entries:
         return str(entries["data"])
     return text
+
+
+def _fetch_live_stream_lines(api: Any, handle: str) -> list[str]:
+    """Fetch live streaming logs from Kaggle kernels API SSE stream endpoint."""
+    if not hasattr(api, "build_kaggle_client") or not hasattr(api, "parse_kernel_string"):
+        return []
+    try:
+        owner, slug, _ = api.parse_kernel_string(handle)
+
+        with api.build_kaggle_client() as kaggle:
+            req = ApiGetKernelSessionLogsStreamRequest()
+            req.user_name = owner
+            req.kernel_slug = slug
+            resp = kaggle.kernels.kernels_api_client.get_kernel_session_logs_stream(req)
+            lines: list[str] = []
+            try:
+                for raw in resp.iter_lines():
+                    if not raw:
+                        continue
+                    s = raw.decode("utf-8", errors="replace")
+                    if s.startswith("data:"):
+                        try:
+                            payload = json.loads(s[5:].strip())
+                            data = payload.get("data", "")
+                            if data:
+                                lines.extend(data.splitlines())
+                        except ValueError, TypeError:
+                            continue
+            except (requests.RequestException, OSError, ValueError) as stream_err:
+                logger.debug("SSE stream iteration ended for %s: %s", handle, stream_err)
+            finally:
+                try:
+                    resp.close()
+                except (requests.RequestException, OSError) as close_err:
+                    logger.debug("SSE stream close exception for %s: %s", handle, close_err)
+            return lines
+    except (requests.RequestException, OSError, ValueError, KeyError) as exc:
+        logger.debug("Live stream fetch failed for %s: %s", handle, exc)
+        return []
 
 
 def parse_kernel_logs(raw_logs: Any) -> str:
@@ -108,11 +152,21 @@ class KernelWatcher:
 
     def emit_new_lines(self) -> int:
         """Emit the log lines not emitted yet; return how many."""
+        lines: list[str] = []
+        # Attempt live SSE stream first while session is active
         try:
-            lines = parse_kernel_logs(self._api.kernels_logs(self._handle)).splitlines()
-        except KAGGLE_API_ERRORS as exc:
-            logger.debug("Log poll of %s failed; retrying next poll: %s", self._handle, exc)
-            return 0
+            lines = _fetch_live_stream_lines(self._api, self._handle)
+        except (requests.RequestException, OSError, ValueError, KeyError) as exc:
+            logger.debug("Live stream read exception for %s: %s", self._handle, exc)
+
+        # Fallback to standard kernels_logs if stream returned no output
+        if not lines:
+            try:
+                lines = parse_kernel_logs(self._api.kernels_logs(self._handle)).splitlines()
+            except KAGGLE_API_ERRORS as exc:
+                logger.debug("Log poll of %s failed; retrying next poll: %s", self._handle, exc)
+                return 0
+
         fresh = lines[self._printed :]
         self._printed = max(self._printed, len(lines))
         for line in fresh:

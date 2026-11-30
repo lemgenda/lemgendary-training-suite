@@ -16,7 +16,7 @@
 
 ## Current Status
 
-- **Version**: `v16.9.248-STABLE`
+- **Version**: `v16.9.258-STABLE`
 - **Phase**: Senior Developer Audit Hardening & Zero-Diagnostic Verification
   Complete
 - **Next**: Production Modernization & S.O.L.I.D. Architecture Complete —
@@ -25,6 +25,19 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 - **Roadmap**:
   [training_suite_refactoring_roadmap.md](../lemgendary-docs/roadmaps/training_suite_refactoring_roadmap.md)
+
+### v16.9.258 - Live Kaggle SSE Stream Monitoring & TTY Bytes Compatibility
+
+- **Real-Time Live SSE Stream Integration (`training/cloud/kernel_watch.py`)**:
+  - Upgraded `KernelWatcher` to stream live execution logs directly from
+    Kaggle's Server-Sent Events endpoint (`get_kernel_session_logs_stream`)
+    while a training kernel is in status `RUNNING`.
+  - Seamlessly falls back to `kernels_logs` snapshot polling if streaming is
+    unsupported or unavailable, eliminating empty-log stalls in the GUI monitor.
+- **ForceTTY Stream Byte/String Bridge (`training/utils/logging.py`)**:
+  - Extended `ForceTTY.write` to accept both `str` and `bytes`/`bytearray`
+    streams with automatic encoding/decoding fallback for Click and Typer
+    `CliRunner` test buffer isolation.
 
 ### v16.9.257 - Intra-Epoch Checkpoint Line-Break Governance & All-Time Best Audit
 

@@ -4,7 +4,7 @@ import logging
 import sys
 import threading
 from pathlib import Path
-from typing import Any, TextIO
+from typing import IO, Any, TextIO
 
 
 class ForceTTY:
@@ -14,29 +14,52 @@ class ForceTTY:
     uploads) never splice onto an active carriage-returned progress bar.
     """
 
-    def __init__(self, stream: TextIO) -> None:
-        self.stream = stream
+    def __init__(self, stream: IO[str] | TextIO) -> None:
+        self.stream: Any = stream
         self._lock = threading.Lock()
         self._in_cr_line = False
 
-    def write(self, data: str) -> int:
+    def _write_raw(self, payload: str | bytes) -> int:
+        """Write raw payload to the underlying stream bridging text or bytes mode."""
+        try:
+            if isinstance(payload, str):
+                return int(self.stream.write(payload))
+            return int(self.stream.write(payload))
+        except TypeError:
+            if isinstance(payload, (bytes, bytearray)):
+                return int(self.stream.write(payload.decode("utf-8", errors="replace")))
+            encoded = payload.encode("utf-8")
+            return int(self.stream.write(encoded))
+
+    def write(self, data: str | bytes) -> int:
         """Write data to the wrapped stream with carriage-return line boundary protection."""
         if not data:
             return 0
         with self._lock:
+            if isinstance(data, (bytes, bytearray)):
+                is_cr_start = data.startswith(b"\r")
+                is_nl_end = data.endswith(b"\n")
+                starts_with_break = data.startswith((b"\r", b"\n"))
+                newline_break: str | bytes = b"\n"
+            else:
+                is_cr_start = data.startswith("\r")
+                is_nl_end = data.endswith("\n")
+                starts_with_break = data.startswith(("\r", "\n"))
+                newline_break = "\n"
+
             # If an in-place carriage return line is active and a non-CR log/print arrives,
             # break to a new line first so the incoming message does not overwrite or splice.
-            if self._in_cr_line and not data.startswith(("\r", "\n")):
-                self.stream.write("\n")
+            if self._in_cr_line and not starts_with_break:
+                self._write_raw(newline_break)
                 self._in_cr_line = False
 
             # Track whether the stream is currently resting on an active carriage return line
-            if data.startswith("\r") and not data.endswith("\n"):
+            if is_cr_start and not is_nl_end:
                 self._in_cr_line = True
-            elif data.endswith("\n"):
+            elif is_nl_end:
                 self._in_cr_line = False
 
-            return self.stream.write(data)
+            return self._write_raw(data)
 
     def flush(self) -> None:
         """Flush the wrapped stream."""

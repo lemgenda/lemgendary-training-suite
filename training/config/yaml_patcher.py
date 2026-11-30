@@ -13,6 +13,13 @@ class YamlPatchError(ValueError):
     """Raised when a YAML document cannot be parsed or patched."""
 
 
+class _IndentedSafeDumper(yaml.SafeDumper):
+    """SafeDumper subclass enforcing 2-space indentation on sequence items under mappings."""
+
+    def increase_indent(self, flow: bool = False, indentless: bool = False) -> Any:
+        return super().increase_indent(flow=False, indentless=False)
+
+
 def _find_mapping_pair(
     mapping: yaml.MappingNode,
     key: str,
@@ -24,8 +31,9 @@ def _find_mapping_pair(
 
 
 def _render_entry_lines(entry_key: str, entry_value: Any, indent: int) -> list[str]:
-    dumped = yaml.safe_dump(
+    dumped = yaml.dump(
         {entry_key: entry_value},
+        Dumper=_IndentedSafeDumper,
         sort_keys=False,
         allow_unicode=True,
         default_flow_style=False,

@@ -2329,6 +2329,7 @@ retinaface:
     plateau_priority: data
     res_ladder:
       - 640
+    target_effective_batch: 64
   val_resolution: 640
   sota_targets:
     box_iou: 0.72
@@ -2372,7 +2373,7 @@ retinaface:
       \ localisation in the wild},\n  author={Deng, Jiankang and Guo, Jia and Ververas, Evangelos\
       \ and Kotsia, Irene and Zafeiriou, Stefanos},\n  booktitle={CVPR},\n  pages={5203--5212},\n\
       \  year={2020}\n}"
-  batch_size: 32
+  batch_size: 64
   optimizer:
     type: adamw
     lr: 0.0005
