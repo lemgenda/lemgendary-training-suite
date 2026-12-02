@@ -8,6 +8,7 @@ and dynamic LoRA / PEFT adapter injection according to curriculum policies.
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import os
 from collections.abc import Callable
@@ -108,18 +109,29 @@ class GenericCausalLLM(nn.Module):
         super().__init__()
         settings = resolve_config(LoraSettings, lora, kwargs)
         self.base_model_name = base_model_name_or_path
+        is_tpu = os.environ.get("PJRT_DEVICE", "").upper() == "TPU" or bool(
+            os.environ.get("TPU_NAME") or os.environ.get("KAGGLE_TPU_NAME")
+        )
         self._chunk_cfg = {
             "use_lora": settings.use_lora,
             "enabled": bool(kwargs.get("chunked_cross_entropy", True)),
-            "chunk_size": int(kwargs.get("ce_chunk_size", 256)),
+            "chunk_size": int(
+                kwargs.get(
+                    "ce_chunk_size",
+                    64
+                    if (
+                        not is_tpu
+                        and torch.cuda.is_available()
+                        and torch.cuda.get_device_properties(0).total_memory <= 6 * 1024**3
+                    )
+                    else 256,
+                )
+            ),
             "lora_settings": settings,
         }
         self.model: Any = None
         self.tokenizer: Any = None
-
-        is_tpu = os.environ.get("PJRT_DEVICE", "").upper() == "TPU" or bool(
-            os.environ.get("TPU_NAME") or os.environ.get("KAGGLE_TPU_NAME")
-        )
+        has_triton = importlib.util.find_spec("triton") is not None
         effective_4bit = False if is_tpu else settings.load_in_4bit
 
         logger.info("Initializing GenericCausalLLM backbone: %s", self.base_model_name)
@@ -141,6 +153,8 @@ class GenericCausalLLM(nn.Module):
             }
             if torch.cuda.is_available():
                 model_kwargs["attn_implementation"] = "sdpa"
+            if not has_triton:
+                model_kwargs["use_kernels"] = False
 
             self.model = transformers.AutoModelForCausalLM.from_pretrained(
                 self.base_model_name,
@@ -155,17 +169,19 @@ class GenericCausalLLM(nn.Module):
                     "use_rslora": settings.use_rslora,
                 }
                 self._inject_lora(
-                    lora_cfg, settings.load_in_4bit, kwargs.get("target_modules", LORA_TARGETS)
+                    lora_cfg, effective_4bit, kwargs.get("target_modules", LORA_TARGETS)
                 )
 
-            if (
-                not self._chunk_cfg["use_lora"]
-                and bool(kwargs.get("gradient_checkpointing", True))
-                and hasattr(self.model, "gradient_checkpointing_enable")
-            ):
-                self.model.gradient_checkpointing_enable(
-                    gradient_checkpointing_kwargs={"use_reentrant": False}
-                )
+            if not self._chunk_cfg["use_lora"] and bool(kwargs.get("gradient_checkpointing", True)):
+                ckpt_kwargs = {"use_reentrant": False}
+                if hasattr(self.model, "activation_checkpointing_enable"):
+                    self.model.activation_checkpointing_enable(
+                        activation_checkpointing_kwargs=ckpt_kwargs
+                    )
+                elif hasattr(self.model, "gradient_checkpointing_enable"):
+                    self.model.gradient_checkpointing_enable(
+                        gradient_checkpointing_kwargs=ckpt_kwargs
+                    )
 
         except (ImportError, OSError, ValueError, RuntimeError) as exc:
             # ImportError: transformers missing; OSError: weights/tokenizer not found or not
@@ -210,9 +226,13 @@ class GenericCausalLLM(nn.Module):
         try:
             peft = load_peft()
 
+            ckpt_kwargs = {"use_reentrant": False}
             if load_in_4bit:
                 self.model = peft.prepare_model_for_kbit_training(
-                    self.model, use_gradient_checkpointing=True
+                    self.model,
+                    use_gradient_checkpointing=not hasattr(
+                        self.model, "activation_checkpointing_enable"
+                    ),
                 )
 
             peft_config = peft.LoraConfig(
@@ -222,9 +242,13 @@ class GenericCausalLLM(nn.Module):
                 task_type="CAUSAL_LM",
             )
             self.model = peft.get_peft_model(self.model, peft_config)
-            if hasattr(self.model, "gradient_checkpointing_enable"):
+            if hasattr(self.model, "activation_checkpointing_enable"):
+                self.model.activation_checkpointing_enable(
+                    activation_checkpointing_kwargs=ckpt_kwargs
+                )
+            elif hasattr(self.model, "gradient_checkpointing_enable"):
                 self.model.gradient_checkpointing_enable(
-                    gradient_checkpointing_kwargs={"use_reentrant": False}
+                    gradient_checkpointing_kwargs=ckpt_kwargs
                 )
             logger.info("Injected LoRA adapter into GenericCausalLLM backbone (r=%d)", lora["r"])
         except ImportError:
@@ -248,6 +272,8 @@ class GenericCausalLLM(nn.Module):
         base_decoder: Any = getattr(self.model, "model", None) or getattr(
             getattr(self.model, "base_model", None), "model", None
         )
+        if hasattr(base_decoder, "model") and isinstance(base_decoder.model, nn.Module):
+            base_decoder = base_decoder.model
         lm_head = self.model.get_output_embeddings()
         if not isinstance(base_decoder, nn.Module) or lm_head is None:
             return None
@@ -258,11 +284,14 @@ class GenericCausalLLM(nn.Module):
             return_dict=True,
             **kwargs,
         )
+        hidden_state = getattr(hidden_out, "last_hidden_state", None)
+        if hidden_state is None:
+            return None
         loss_fn = ChunkedCausalLMLoss(
             chunk_size=self._chunk_cfg["chunk_size"],
             use_checkpoint=self.training,
         )
-        return {"loss": loss_fn(hidden_out.last_hidden_state, lm_head, labels)}
+        return {"loss": loss_fn(hidden_state, lm_head, labels)}
 
     def forward(
         self,
@@ -306,6 +335,31 @@ class GenericCausalLLM(nn.Module):
             "loss": outputs.loss,
             "logits": outputs.logits,
         }
+
+    def load_state_dict(
+        self,
+        state_dict: Any,
+        strict: bool = True,
+        assign: bool = False,
+    ) -> Any:
+        """Load LoRA/trainable weights across 4-bit CUDA and BF16 TPU backends."""
+        if self._chunk_cfg.get("use_lora"):
+            own_state = self.state_dict()
+            filtered = {
+                k: v
+                for k, v in state_dict.items()
+                if k in own_state and getattr(v, "shape", None) == own_state[k].shape
+            }
+            if len(filtered) < len(state_dict):
+                logger.info(
+                    "Cross-backend LoRA load: %d/%d keys matched shape (skipping %d "
+                    "quantized/base keys).",
+                    len(filtered),
+                    len(state_dict),
+                    len(state_dict) - len(filtered),
+                )
+                return super().load_state_dict(filtered, strict=False, assign=assign)
+        return super().load_state_dict(state_dict, strict=strict, assign=assign)
 
     def train_step(self, batch: Any) -> dict[str, torch.Tensor]:
         """Unified training step handling dictionary batches seamlessly."""

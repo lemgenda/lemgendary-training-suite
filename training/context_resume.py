@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import torch
+
 from training.checkpoint import (
     CheckpointRecoveryEngine,
     parse_resume_state,
@@ -263,6 +265,12 @@ def _resync_train_loader(spec: RunSpec, train: TrainState, data: LoaderState) ->
     if spec.is_llm:
         rec_frac = configured_data_fraction(spec.model_info) or 1.0
         governor.current_fraction = rec_frac
+        if (
+            torch.cuda.is_available()
+            and torch.cuda.get_device_properties(0).total_memory <= 6 * 1024**3
+        ):
+            rec_res = min(int(rec_res or 512), 256)
+            governor.current_res = rec_res
     if rec_frac is None and rec_res is None:
         return
     train_ds = data.train_ds

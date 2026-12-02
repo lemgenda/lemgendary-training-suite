@@ -26,6 +26,18 @@
 
 ### [v16.9.262] - 2026-12-02
 
+- **Causal LLM Cross-Backend & Low-VRAM Hardening (`generic_causal_llm.py`,
+  `training/context_resume.py`, `unified_models_v2.yaml`)**:
+  - Disabled `transformers` Hub `use_kernels` when `triton` is absent (Windows)
+    and passed `effective_4bit` to `_inject_lora` for TPU parity.
+  - Switched `gradient_checkpointing_enable` to
+    `activation_checkpointing_enable` with `activation_checkpointing_kwargs` to
+    resolve the `transformers` v6 `FutureWarning`.
+  - Unwrapped `PeftModelForCausalLM` inner decoder in `_chunked_forward` and
+    added cross-backend `load_state_dict` filtering for 4-bit CUDA vs BF16 TPU.
+  - Dynamically set `ce_chunk_size=128` and capped LLM `rec_res` at `384` on
+    `<= 6 GiB` GPUs; updated `ai_helper_lemgend` to `epochs: 5`,
+    `learning_rate: 0.0001`, `lora_r: 32`, `lora_alpha: 64`.
 - **Dependency Manifest Synchronization (`requirements.txt`)**:
   - Updated pinned package versions in `requirements.txt` (`boto3`,
     `botocore`, `docutils`, `litdata`, `opentelemetry-api`, `soupsieve`,

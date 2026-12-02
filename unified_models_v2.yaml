@@ -2425,7 +2425,8 @@ ai_helper_lemgend:
   checkpoint: AIHelperLemGend_best.pth
   input_size: 2048
   batch_size: 16
-  learning_rate: 0.0002
+  epochs: 5
+  learning_rate: 0.0001
   loss_fn: cross_entropy
   dataset_type: text_instruction
   preferred_parallel: single
@@ -2446,11 +2447,11 @@ ai_helper_lemgend:
     max_seq_length: 2048
     pack_sequences: true
     use_rslora: true
+    lora_r: 32
+    lora_alpha: 64
     neftune_noise_alpha: 5
     chunked_cross_entropy: true
     ce_chunk_size: 256
-    lora_r: 16
-    lora_alpha: 32
     lora_dropout: 0.05
     target_modules:
       - q_proj
