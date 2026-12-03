@@ -353,7 +353,7 @@ def _resolve_fold_batch_arg(raw_batch: str, num_gpus: int, use_ddp: bool) -> str
         return raw_batch
     try:
         b_val = int(raw_batch)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return raw_batch
     vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
     if vram_gb < 20.0 and b_val > 512:
