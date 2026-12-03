@@ -246,7 +246,7 @@ def build_tuning(
     gov_cfg = config.get("governor", {})
     base_delta = opt.get("min_delta", 0.0005)
     if task_type == "parameter_prediction":
-        min_delta = base_delta
+        min_delta = base_delta * 2000.0
     else:
         min_delta = base_delta if task_type == "quality" else (base_delta * 100.0)
     return GovernorTuning(

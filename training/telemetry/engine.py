@@ -16,6 +16,7 @@ import torch
 from training.checkpoint.manager import _resilient_replace
 from training.governance.metrics import FACE_DETECTION_METRICS
 from training.governance.quality_score import score_metrics
+from training.telemetry.csv_merge import merge_epoch_csv_files
 from training.telemetry.schemas import (
     VISION_METRIC_COLUMNS as _VISION_METRICS,
 )
@@ -386,6 +387,12 @@ class TelemetryEngine:
 
             with open(self.metrics_csv_path, "w", encoding="utf-8") as f:
                 f.write(header_str)
+            if os.path.exists(legacy_path):
+                merge_epoch_csv_files(
+                    Path(self.metrics_csv_path),
+                    Path(legacy_path),
+                    target_headers=[c.strip() for c in header_str.strip().split(",")],
+                )
 
     def write_epoch_row(self, row: EpochRow) -> None:
         """Append one epoch row to metrics.csv with deduplication and schema safety."""

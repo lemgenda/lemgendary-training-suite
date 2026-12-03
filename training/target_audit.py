@@ -218,7 +218,14 @@ def format_post_training_audit(
         lines.append("No explicit sota_targets configured for this model.")
 
     if all_met and audit_results:
-        lines.append("[VERDICT] All SOTA benchmarks satisfied. Model is production-ready.")
+        if status.lower() == "completed":
+            lines.append("[VERDICT] All SOTA benchmarks satisfied. Model is production-ready.")
+        else:
+            lines.append(
+                "[VERDICT] SOTA metric thresholds met at current rung; remaining "
+                "4-pillar completion criteria (resolution ladder / data fraction / "
+                "min epochs) still pending."
+            )
     else:
         lines.append("[DIAGNOSTIC GUIDANCE]")
         lines.append("  1. Escalate to Kaggle Cloud Hub for high-VRAM / larger batch training.")

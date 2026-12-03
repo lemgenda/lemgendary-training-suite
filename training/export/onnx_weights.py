@@ -107,7 +107,7 @@ def save_proto(model: onnx.ModelProto, onnx_path: Path, layout: WeightLayout) ->
             save_as_external_data=True,
             all_tensors_to_one_file=True,
             location=data_path.name,
-            size_threshold=0,
+            size_threshold=1024,
             convert_attribute=False,
         )
     else:

@@ -106,7 +106,7 @@ defaults:
 # to `max_extension_epochs` in total. max_extension_epochs: 0 disables them.
 training_budget:
   extension_epochs: 10
-  max_extension_epochs: 0
+  max_extension_epochs: 100
 
 # --- Stochastic Weight Averaging (torch.optim.swa_utils) ---
 # Off by default. When enabled, the weights of every `update_every`-th epoch

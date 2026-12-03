@@ -27,6 +27,9 @@ from typing import Any
 
 from training.cloud.sync_manifest import payload_hashes
 from training.cloud.variations import CHECKPOINT_SUFFIX
+from training.telemetry.csv_merge import merge_epoch_csv_files
+
+_EPOCH_CSV_NAMES = frozenset({"metrics.csv", "history.csv"})
 
 logger = logging.getLogger("lemtrain.cloud.model_pull")
 
@@ -55,7 +58,11 @@ def _accept_all(_relative: Path) -> bool:
 
 
 def _relative_files(root: Path, keep: PathFilter) -> list[Path]:
-    files = (p.relative_to(root) for p in root.rglob("*") if p.is_file())
+    files = (
+        p.relative_to(root)
+        for p in root.rglob("*")
+        if p.is_file() and ".complete" not in p.relative_to(root).parts
+    )
     return sorted(rel for rel in files if keep(rel))
 
 
@@ -102,6 +109,37 @@ def _is_newer(remote: int | None, local: int | None) -> bool:
     return remote is not None and (local is None or remote > local)
 
 
+@dataclass(frozen=True)
+class _MergePolicy:
+    """Epoch comparison and overwrite rules for a payload merge."""
+
+    force: bool
+    payload_newer: bool
+    max_cap: int | None
+    epochs: EpochReader
+
+
+def _merge_single_file(src: Path, dst: Path, policy: _MergePolicy) -> bool:
+    """Merge or place one downloaded file into ``dst``; return ``True`` if written."""
+    if src.name in _EPOCH_CSV_NAMES and dst.exists():
+        return merge_epoch_csv_files(
+            dst,
+            src,
+            prefer_last=(policy.force or policy.payload_newer),
+            max_epoch=policy.max_cap,
+        )
+    if dst.exists() and not policy.force:
+        wins = (
+            _is_newer(policy.epochs(src), policy.epochs(dst))
+            if src.suffix == CHECKPOINT_SUFFIX
+            else policy.payload_newer
+        )
+        if not wins:
+            return False
+    _place(src, dst)
+    return True
+
+
 def merge_downloaded_payload(
     download_dir: Path,
     dest_dir: Path,
@@ -114,9 +152,15 @@ def merge_downloaded_payload(
     epochs = _memoized(options.get("epoch_of", _read_checkpoint_epoch))
     files = _relative_files(download_dir, keep or _accept_all)
     checkpoints = [rel for rel in files if rel.suffix == CHECKPOINT_SUFFIX]
-    payload_newer = _is_newer(
-        _newest([epochs(download_dir / rel) for rel in checkpoints]),
-        _newest([epochs(dest_dir / rel) for rel in checkpoints if (dest_dir / rel).is_file()]),
+    remote_newest = _newest([epochs(download_dir / rel) for rel in checkpoints])
+    local_newest = _newest(
+        [epochs(dest_dir / rel) for rel in checkpoints if (dest_dir / rel).is_file()]
+    )
+    policy = _MergePolicy(
+        force=force,
+        payload_newer=_is_newer(remote_newest, local_newest),
+        max_cap=remote_newest if force else _newest([remote_newest, local_newest]),
+        epochs=epochs,
     )
 
     actual_hashes = payload_hashes(download_dir)
@@ -125,18 +169,8 @@ def merge_downloaded_payload(
 
     report = MergeReport(checksums=actual_hashes, checksum_verified=True)
     for rel in files:
-        src, dst = download_dir / rel, dest_dir / rel
-        if dst.exists() and not force:
-            wins = (
-                _is_newer(epochs(src), epochs(dst))
-                if rel.suffix == CHECKPOINT_SUFFIX
-                else payload_newer
-            )
-            if not wins:
-                report.kept.append(rel.as_posix())
-                continue
-        _place(src, dst)
-        report.written.append(rel.as_posix())
+        wrote = _merge_single_file(download_dir / rel, dest_dir / rel, policy)
+        (report.written if wrote else report.kept).append(rel.as_posix())
     logger.info(
         "Merged pull into %s: %d written, %d local kept",
         dest_dir,

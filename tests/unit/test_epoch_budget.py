@@ -70,12 +70,13 @@ class EpochBudgetConfigTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             EpochBudgetConfig.from_config({"training_budget": [1, 2]})
 
-    def test_shipped_config_is_a_hard_cap(self) -> None:
-        """Verify the shipped config.yaml allows no extension epochs."""
+    def test_shipped_config_enables_bounded_extensions(self) -> None:
+        """Verify the shipped config.yaml enables bounded governor extensions."""
         config = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
         cfg = EpochBudgetConfig.from_config(config)
-        self.assertEqual(cfg.max_extension_epochs, 0)
-        self.assertFalse(cfg.extensions_enabled)
+        self.assertEqual(cfg.extension_epochs, 10)
+        self.assertEqual(cfg.max_extension_epochs, 100)
+        self.assertTrue(cfg.extensions_enabled)
 
 
 class EpochBudgetPolicyTests(unittest.TestCase):
@@ -91,11 +92,18 @@ class EpochBudgetPolicyTests(unittest.TestCase):
         policy = EpochBudgetPolicy(1, EpochBudgetConfig())
         self.assertEqual(_run_loop(policy), (1, StopReason.BUDGET_REACHED))
 
-    def test_one_epoch_run_with_shipped_config_stops_after_one_epoch(self) -> None:
-        """Verify a one-epoch run with the shipped config stops after one epoch."""
+    def test_one_epoch_run_with_shipped_config_respects_improving_flag(self) -> None:
+        """Verify shipped config stops at budget when not improving and caps when improving."""
         config = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
-        policy = EpochBudgetPolicy(1, EpochBudgetConfig.from_config(config))
-        self.assertEqual(_run_loop(policy), (1, StopReason.BUDGET_REACHED))
+        cfg = EpochBudgetConfig.from_config(config)
+        self.assertEqual(
+            _run_loop(EpochBudgetPolicy(1, cfg), improving=False),
+            (1, StopReason.BUDGET_REACHED),
+        )
+        self.assertEqual(
+            _run_loop(EpochBudgetPolicy(1, cfg), improving=True),
+            (101, StopReason.EXTENSION_LIMIT),
+        )
 
     def test_budget_reached_stops(self) -> None:
         """Verify the run stops exactly at the epoch budget."""

@@ -28,7 +28,11 @@ _HASH_CHUNK = 1024 * 1024
 def payload_hashes(payload_dir: Path) -> dict[str, str]:
     """SHA-256 of every file under ``payload_dir``, keyed by POSIX relative path."""
     hashes: dict[str, str] = {}
-    for path in sorted(p for p in payload_dir.rglob("*") if p.is_file()):
+    for path in sorted(
+        p
+        for p in payload_dir.rglob("*")
+        if p.is_file() and ".complete" not in p.relative_to(payload_dir).parts
+    ):
         digest = hashlib.sha256()
         with path.open("rb") as handle:
             chunk = handle.read(_HASH_CHUNK)

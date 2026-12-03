@@ -245,7 +245,7 @@ class EpochAuditMixin(EpochSignalsMixin, PropulsionMixin):
 
     def _should_retreat(self, trend: EpochTrend, verdict: EpochVerdict, d: AuditDirectives) -> bool:
         """Decide whether the epoch counts as an NPP failure, applying the shields."""
-        if self.task_type in ["quality", "forex"]:
+        if self.task_type in ["quality", "forex", "parameter_prediction"]:
             trend.is_turbulent = False
             if verdict.is_expanding:
                 d.msg_parts.append(

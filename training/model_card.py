@@ -7,6 +7,7 @@ import math
 import textwrap
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -18,6 +19,7 @@ from training.registry.class_names import class_names
 from training.registry.forex_risk import risk_label, risk_per_trade
 from training.registry.preprocessing import image_preprocessing
 from training.utils.lazy_imports import load_cloud_module
+from training.utils.paths import get_project_root
 
 logger = logging.getLogger("lemtrain.docs.doc_generator")
 
@@ -123,6 +125,25 @@ class _ModelPapersProxy(dict):
 MODEL_PAPERS = _ModelPapersProxy()
 
 
+def _resolve_unified_models(unified_models: Any) -> dict[str, Any]:
+    """Coerce a registry dict or YAML filename/Path into a ``dict``."""
+    if isinstance(unified_models, dict):
+        return unified_models
+    if isinstance(unified_models, (str, Path)) and str(unified_models).strip():
+        candidate = Path(unified_models)
+        if not candidate.is_absolute():
+            candidate = get_project_root() / candidate
+        try:
+            if candidate.is_file():
+                loaded = yaml.safe_load(candidate.read_text(encoding="utf-8")) or {}
+                if isinstance(loaded, dict):
+                    models_dict = loaded.get("models")
+                    return models_dict if isinstance(models_dict, dict) else loaded
+        except (OSError, yaml.YAMLError) as exc:
+            logger.debug("Could not load unified_models %s: %s", candidate, exc)
+    return {}
+
+
 @dataclass(frozen=True)
 class ModelCard:
     """Registry config and latest metrics of the model a card is rendered for."""
@@ -135,9 +156,10 @@ class ModelCard:
     metrics: dict[str, Any]
 
     @classmethod
-    def load(cls, model_key: str, unified_models: dict[str, Any], metrics: dict) -> ModelCard:
+    def load(cls, model_key: str, unified_models: Any, metrics: dict) -> ModelCard:
         """Resolve the task and the documented input resolution of ``model_key``."""
-        info = unified_models.get(model_key, {})
+        registry = _resolve_unified_models(unified_models)
+        info = registry.get(model_key, {})
         task = info.get("dataset_type", "restoration")
         if isinstance(task, list):
             task = task[0]
@@ -562,7 +584,8 @@ def build_model_readme(
     hardware=DEFAULT_HARDWARE,
 ):
     """Render the markdown model card for ``model_key`` from registry config and metrics."""
-    card = ModelCard.load(model_key, unified_models, metrics or {})
+    registry = _resolve_unified_models(unified_models)
+    card = ModelCard.load(model_key, registry, metrics or {})
     # Sections are rendered in the original order so warnings are logged in that order.
     fields = {
         "usage_snippet": usage_snippet(
@@ -579,7 +602,7 @@ def build_model_readme(
         "stability_bullet": _wrap_md_bullet(f"- **Stability**: {_stability_line(card.info)}"),
     }
     metrics_summary, fields["vector_section"] = _metrics_summary(card)
-    fields["ds_str"] = _dataset_manifest(card, unified_models)
+    fields["ds_str"] = _dataset_manifest(card, registry)
     fields["input_reqs_str"], fields["eval_split_str"], metrics_label = _evaluation_profile(
         card.task, image_preprocessing(card.info).describe()
     )

@@ -103,7 +103,7 @@ def test_pull_into_non_empty_folder_merges(hub: Path, monkeypatch: pytest.Monkey
     model_dir = hub / _MODEL
     assert checkpoint_epoch(model_dir / "checkpoints" / "latest.pth") == 7
     assert checkpoint_epoch(model_dir / "checkpoints" / "best.pth") == 4
-    assert (model_dir / "metrics.csv").read_text(encoding="utf-8") == "epoch\n7\n"
+    assert (model_dir / "metrics.csv").read_text(encoding="utf-8") == "epoch\n5\n7\n"
     assert (model_dir / "notebooks" / "local.ipynb").is_file()
     assert not (model_dir / "notebooks" / "remote.ipynb").exists()
     assert not (model_dir / "dist").exists()
@@ -164,3 +164,39 @@ def test_merge_uses_epoch_not_size(tmp_path: Path) -> None:
     report = merge_downloaded_payload(src, dst, force=False, epoch_of=epochs.get)
     assert report.kept == ["checkpoints/latest.pth"]
     assert (dst / "checkpoints" / "latest.pth").read_bytes() == b"y"
+
+
+def test_pull_merges_partial_remote_metrics_onto_local(tmp_path: Path) -> None:
+    """Partial remote metrics.csv (91..100) union-merges onto local (1..90)."""
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    (src / "checkpoints").mkdir(parents=True)
+    (dst / "checkpoints").mkdir(parents=True)
+    (src / "checkpoints" / "latest.pth").write_bytes(b"new")
+    (dst / "checkpoints" / "latest.pth").write_bytes(b"old")
+    (dst / "metrics.csv").write_text(
+        "Epoch,MAE\n1,0.0900\n90,0.0450\n",
+        encoding="utf-8",
+    )
+    (src / "metrics.csv").write_text(
+        "Epoch,MAE\n91,0.0440\n100,0.0436\n",
+        encoding="utf-8",
+    )
+    epochs = {src / "checkpoints" / "latest.pth": 100, dst / "checkpoints" / "latest.pth": 90}
+
+    report = merge_downloaded_payload(src, dst, force=False, epoch_of=epochs.get)
+    assert "metrics.csv" in report.written
+    merged = (dst / "metrics.csv").read_text(encoding="utf-8")
+    assert merged == "Epoch,MAE\n1,0.0900\n90,0.0450\n91,0.0440\n100,0.0436\n"
+
+
+def test_pull_skips_kagglehub_complete_markers(tmp_path: Path) -> None:
+    """kagglehub .complete/*/bundle.complete markers are never copied into dest."""
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    marker = src / ".complete" / "models" / "org" / "slug" / "1"
+    marker.mkdir(parents=True)
+    (marker / "bundle.complete").write_text("", encoding="utf-8")
+    (src / "model.onnx").write_bytes(b"onnx")
+
+    report = merge_downloaded_payload(src, dst, force=True)
+    assert report.written == ["model.onnx"]
+    assert not (dst / ".complete").exists()

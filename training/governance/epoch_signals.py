@@ -157,8 +157,9 @@ class EpochSignalsMixin(GovernorHost):
         if len(self.history) >= 3:
             q_values = [h[0] for h in self.history[-3:]]
             deltas = [q_values[i] - q_values[i - 1] for i in range(1, len(q_values))]
+            turb_floor = max(self.min_delta * 2, abs(q_values[-1]) * 0.015)
             if all(deltas[i] * deltas[i - 1] < 0 for i in range(1, len(deltas))) and all(
-                abs(d) > self.min_delta * 2 for d in deltas
+                abs(d) > turb_floor for d in deltas
             ):
                 return True
         return False

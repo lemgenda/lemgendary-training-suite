@@ -172,3 +172,39 @@ def test_rank_margin_tightening_in_targeted_optimization():
 
     assert governor.current_rank_margin < initial_margin
     assert "Margin:" in msg
+
+
+def test_parameter_prediction_propels_resolution_without_turbulence_lock():
+    """Verify parameter_prediction advances res_ladder (128->192) despite MAE swing."""
+    governor = SmartTrainingGovernor(
+        model_info={
+            "name": "test_upn_v2",
+            "task_type": "parameter_prediction",
+            "dataset_type": "parameter_prediction",
+            "sample_fraction": 1.0,
+            "sota_targets": {"mae": 0.05},
+            "optimization": {"res_ladder": [128, 192, 256], "plateau_patience": 4},
+        },
+        config={"governor": {"enabled": True}},
+    )
+    governor.curriculum.current_res = 128
+    governor.curriculum.current_fraction = 1.0
+    governor.runtime.counters.epoch_count = 100
+    governor.runtime.counters.last_action_epoch = 73
+    governor.sota.cooldown_remaining = 0
+    governor.sota.stabilization_epochs = 0
+    governor.sota.prev_quality = 2355.9
+    governor.sota.best_quality = 2357.7
+    governor.sota.history = [
+        (2177.8, 0.00067, 0.00049),
+        (2355.9, 0.00063, 0.00049),
+    ]
+    signals = EpochSignals(
+        current_quality=2294.2,
+        current_loss=0.00061,
+        train_loss=0.00049,
+        metrics_dict={"mae": 0.0436},
+    )
+    audit_res = governor.audit_epoch(signals, epochs_no_improve=4)
+    assert audit_res[1] is True
+    assert governor.current_res == 192

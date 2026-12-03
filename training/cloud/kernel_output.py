@@ -47,7 +47,8 @@ def output_pattern(model_key: str) -> str:
     marker = re.escape(DEADLINE_MARKER)
     refusal = re.escape(RESUME_REFUSAL_RECORD)
     return _model_files_pattern(
-        model_key, rf"checkpoints/[^/]+\.pth|README\.md|metrics\.csv|{marker}|{refusal}"
+        model_key,
+        rf"checkpoints/[^/]+\.pth|README\.md|metrics\.csv|history\.csv|{marker}|{refusal}",
     )
 
 

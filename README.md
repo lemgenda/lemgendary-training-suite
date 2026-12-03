@@ -16,13 +16,79 @@
 
 ## Current Status
 
-- **Version**: `v16.9.261-STABLE`
+- **Version**: `v16.9.263-STABLE`
 - **Phase**: Senior Developer Audit Hardening & Zero-Diagnostic Verification
   Complete
 - **Next**: Production Modernization & S.O.L.I.D. Architecture Complete --
   Ecosystem Ready
 - **Verified Models**: 24+ production architectures, multi-platform execution
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
+
+### [v16.9.263] - 2026-12-03
+
+#### Features & Architecture (v16.9.263)
+
+- **[FEAT] Telemetry: Column-Aligned Epoch CSV Union-Merger**
+  (`training/telemetry/csv_merge.py`)
+  - **Mechanism**: Implements `merge_epoch_csv_files()` to union-merge
+    `metrics.csv` and `history.csv` by column name and integer `Epoch` across
+    legacy (28-col) and current (14-col) layouts, writing atomically only on
+    change.
+  - **Invariants & Config**: Wired into `TelemetryEngine` schema migration
+    (`training/telemetry/engine.py`), cloud pulls
+    (`training/cloud/model_pull.py`), pre-push Hub syncs
+    (`training/cloud/kaggle_model_sync.py`), kernel outputs
+    (`training/cloud/kernel_output.py`), and notebook recovery
+    (`training/notebooks/cells/model.py` with `KAGGLE_DISABLE_CACHE=true`).
+  - **Status**: `ACTIVE`
+
+#### Pathologies & Remediations (v16.9.263)
+
+- **[PATHOLOGY-NEW] Kaggle Cloud `metrics.csv` Epoch Loss & Stale Mount Cache**
+  (`training/cloud/kaggle_model_sync.py`, `training/notebooks/cells/model.py`)
+  - **Symptom / Recognition**: Pulling `upn_v2` after epoch 100 overwrote
+    epochs `1..90` with `91..100`, and Kaggle kernels ignored newly pushed Hub
+    versions.
+  - **Root Cause**: `28 -> 14` column schema change archived `1..90` to
+    `metrics_legacy.csv`, `model_pull.py` used `os.replace`, and Kaggle's
+    `ModelKaggleCacheResolver` served stale `/kaggle/input` mounts.
+  - **Remediation**: Migrated `metrics_legacy.csv` rows by column name,
+    switched pull/push/notebook syncs to `merge_epoch_csv_files()`, excluded
+    `.complete/` `kagglehub` markers in `model_pull.py` / `sync_manifest.py`,
+    and forced `KAGGLE_DISABLE_CACHE=true` on Hub downloads.
+  - **Verification**: `tests/unit/test_csv_merge.py`,
+    `tests/unit/test_kaggle_pull.py`, `tests/unit/test_notebook_kaggle_cells.py`
+- **[PATHOLOGY-NEW] FP32 ONNX Externalized Shape Constants (`val_32`)**
+  (`training/export/onnx_weights.py`)
+  - **Symptom / Recognition**: `UPN(v2)Modular_FP32.onnx` failed
+    `onnxruntime.InferenceSession` with `ShapeInferenceError` on externalized
+    `ReduceMean` tensor `val_32`, and 17 renamed `*_FP32.onnx` files pointed to
+    stale `.onnx.data` names.
+  - **Root Cause**: `save_proto()` passed `size_threshold=0`, externalizing
+    `< 1 KiB` shape/axes constants into `.onnx.data`.
+  - **Remediation**: Raised `size_threshold=1024` in `save_proto()` and
+    re-saved all 18 `*_FP32.onnx` exports with matching sidecar names.
+  - **Verification**: `onnxruntime.InferenceSession` across all 18 FP32 models
+- **[PATHOLOGY-NEW] Post-Training `build_model_readme` Crash & Governor Lock**
+  (`training/core_loop.py`, `training/model_card.py`, `config.yaml`,
+  `training/governance/governor_setup.py`,
+  `training/governance/epoch_signals.py`, `training/governance/epoch_audit.py`,
+  `training/target_audit.py`)
+  - **Symptom / Recognition**: `train.py` exited 1 with
+    `AttributeError: 'str' object has no attribute 'get'`, `upn_v2` stopped at
+    epoch 100 (`budget extensions disabled`), `Ladder: False` held `Res=128`,
+    and `target_audit.py` printed a contradictory production-ready `[VERDICT]`.
+  - **Root Cause**: `core_loop.py` passed `"unified_models_v2.yaml"` as a `str`,
+    `max_extension_epochs` was `0`, `parameter_prediction` used
+    `min_delta=0.0005` on `~2,200` `Quality_Score` (`100 / MAE`) causing
+    endless turbulence resets, and `[VERDICT]` ignored `status != "completed"`.
+  - **Remediation**: Loaded and coerced `unified_models` YAML in
+    `core_loop.py` / `model_card.py`, set `max_extension_epochs: 100`, scaled
+    `min_delta` (`1.0`) and `detect_turbulence()` (`1.5%` relative swing),
+    exempted `parameter_prediction` from `is_turbulent` cooldown resets, and
+    gated `[VERDICT]` on `status == "completed"`.
+  - **Verification**: `tests/unit/test_epoch_budget.py`,
+    `tests/unit/test_pathology_audit.py`
 
 ### [v16.9.262] - 2026-12-02
 

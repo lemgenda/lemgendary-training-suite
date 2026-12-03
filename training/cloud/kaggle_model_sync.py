@@ -45,6 +45,8 @@ from training.cloud.variations import (
     is_default_payload_file,
     selected_variations,
 )
+from training.telemetry.csv_merge import merge_epoch_csv_files
+from training.utils.model_payload import checkpoint_epoch
 from training.cloud.version_notes import ReleaseFacts, build_version_notes, release_facts
 from training.ecosystem import kaggle_owner
 from training.export.validation import IsolationReport, StrictIsolationValidator
@@ -99,6 +101,60 @@ def _stage_default_payload(variation_dir: Path, temp_path: Path) -> None:
         except OSError as exc:
             logger.debug("Cannot hard-link %s (%s); copying it", rel, exc)
             shutil.copy2(variation_dir / rel, temp_path / rel)
+
+
+def _max_checkpoint_epoch(model_dir: Path) -> int | None:
+    """Highest stored epoch among ``checkpoints/*.pth`` in ``model_dir``."""
+    ckpt_dir = model_dir / CHECKPOINTS_DIR
+    if not ckpt_dir.is_dir():
+        return None
+    epochs = [
+        ep
+        for path in ckpt_dir.glob("*.pth")
+        if (ep := checkpoint_epoch(path)) is not None
+    ]
+    return max(epochs) if epochs else None
+
+
+def _merge_hub_csv_history(handle: str, model_dir: Path, hub_root: Path) -> None:
+    """Merge earlier ``metrics.csv`` / ``history.csv`` rows from Kaggle Hub into ``model_dir``."""
+    csv_names = [name for name in ("metrics.csv", "history.csv") if (model_dir / name).is_file()]
+    if not csv_names:
+        return
+    max_ep = _max_checkpoint_epoch(model_dir)
+    prev_disable = os.environ.get("KAGGLE_DISABLE_CACHE")
+    os.environ["KAGGLE_DISABLE_CACHE"] = "true"
+    try:
+        kagglehub = importlib.import_module("kagglehub")
+        hub_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".kaggle-merge-", dir=hub_root) as tmp_dir:
+            for csv_name in csv_names:
+                try:
+                    dl_path = kagglehub.model_download(
+                        handle, path=csv_name, output_dir=tmp_dir, force_download=True
+                    )
+                    donor = Path(str(dl_path))
+                    if donor.is_file():
+                        merge_epoch_csv_files(
+                            model_dir / csv_name, donor, prefer_last=False, max_epoch=max_ep
+                        )
+                except (
+                    ImportError,
+                    RuntimeError,
+                    OSError,
+                    ValueError,
+                    *kagglehub_errors(),
+                ) as exc:
+                    logger.debug(
+                        "Pre-push %s history merge skipped for %s: %s", csv_name, handle, exc
+                    )
+    except ImportError as exc:
+        logger.debug("kagglehub unavailable for pre-push CSV merge: %s", exc)
+    finally:
+        if prev_disable is None:
+            os.environ.pop("KAGGLE_DISABLE_CACHE", None)
+        else:
+            os.environ["KAGGLE_DISABLE_CACHE"] = prev_disable
 
 
 @dataclass
@@ -348,6 +404,8 @@ class KaggleModelSyncManager:
                 error=f"Variation directory does not exist: {variation_dir}",
                 dry_run=dry_run,
             )
+        if variation == PYTORCH_DEFAULT.key and not dry_run:
+            _merge_hub_csv_history(handle, self.get_model_dir(model_key), self.hub_root)
         notes = version_notes or build_version_notes(
             model_key,
             facts or release_facts(self.get_model_dir(model_key)),
@@ -658,15 +716,15 @@ class KaggleModelSyncManager:
         _k_user, _k_key = resolve_kaggle_credentials()
         export_kaggle_credentials(_k_user, _k_key)
         if _k_user and _k_key:
-            kagglehub_cfg = importlib.import_module("kagglehub.config")
             try:
+                kagglehub_cfg = importlib.import_module("kagglehub.config")
                 kagglehub_cfg.set_kaggle_credentials(_k_user, _k_key)
                 logger.debug(
                     "kagglehub credentials pinned: user=%s key_ok=%s",
                     _k_user,
                     bool(_k_key),
                 )
-            except ValueError as _cred_err:
+            except (ImportError, ValueError) as _cred_err:
                 logger.warning(
                     "Could not pin kagglehub credentials: %s", _cred_err
                 )

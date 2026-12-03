@@ -220,18 +220,22 @@ def load_workspace_config(project_root: Path) -> dict:
         return yaml.safe_load(f) or {}
 
 
-def load_model_info(project_root: Path, config: dict, model_key: str) -> dict:
-    """Return ``model_key``'s entry in the unified model registry (``{}`` when absent)."""
+def load_unified_models_registry(project_root: Path, config: dict) -> dict:
+    """Load the unified models YAML mapping from ``project_root``."""
     unified_models_rel = config.get("unified_models", "unified_models_v2.yaml")
-    unified_models_path = project_root / unified_models_rel
+    unified_models_path = project_root / str(unified_models_rel)
     if not unified_models_path.exists():
         unified_models_path = project_root / "unified_models.yaml"
     with open(unified_models_path, encoding="utf-8") as f:
         unified_models_registry = yaml.safe_load(f) or {}
 
     models_dict = unified_models_registry.get("models")
-    if not isinstance(models_dict, dict):
-        models_dict = unified_models_registry
+    return models_dict if isinstance(models_dict, dict) else unified_models_registry
+
+
+def load_model_info(project_root: Path, config: dict, model_key: str) -> dict:
+    """Return ``model_key``'s entry in the unified model registry (``{}`` when absent)."""
+    models_dict = load_unified_models_registry(project_root, config)
     model_info = models_dict.get(model_key, {})
     # Rejects an invalid ``evaluation.risk_per_trade`` / ``stabilizers.emd_form`` /
     # ``class_names`` / ``preprocessing`` at load time.
@@ -333,11 +337,12 @@ def build_criterion(spec: RunSpec):
 
 
 def resolve_total_epochs(args: argparse.Namespace, model_info: dict, config: dict) -> int:
-    """CLI epochs, else the model's, else ``training.default_epochs`` (100)."""
+    """CLI epochs, else the model's, else ``training.default_epochs`` or ``defaults.epochs``."""
     epochs_val = (
         args.epochs
         or model_info.get("epochs")
-        or config.get("training", {}).get("default_epochs", 100)
+        or config.get("training", {}).get("default_epochs")
+        or config.get("defaults", {}).get("epochs", 100)
     )
     return int(epochs_val)
 
@@ -668,7 +673,7 @@ def main(raw_args: list[str] | None = None) -> None:
         try:
             readme_text = build_model_readme(
                 ctx.model_name,
-                ctx.run.config.get("unified_models", {}),
+                load_unified_models_registry(ctx.run.paths.project_root, ctx.run.config),
                 summary.final_epoch,
                 summary.best_metrics,
             )
