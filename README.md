@@ -44,6 +44,19 @@
 
 #### Pathologies & Remediations (v16.9.263)
 
+- **[PATHOLOGY-NEW] Governor `DEEPENING` Resolution Jump Cooldown Starvation**
+  (`training/governance/epoch_audit.py`)
+  - **Symptom / Recognition**: `upn_v2` remained on `128px` past epoch 100
+    despite `Data=1.00` and `Quality_Score` exceeding target (`~2158–2387` vs
+    `0.05` MAE).
+  - **Root Cause**: `_propulsion_triggered` blocked all propulsion whenever
+    `cooldown_remaining != 0`, and `apply_retreat_or_cooling` reset cooldown
+    to `4–5` on minor oscillations before `propel()` could fire `_spatial_jump`.
+  - **Remediation**: Allowed `DEEPENING` rungs with
+    `current_quality >= stride_threshold` and `not should_retreat` to advance
+    once `epochs_since_step >= max(min_soak, self.plateau_patience * 2)`.
+  - **Verification**: `python -m py_compile training/governance/epoch_audit.py`,
+    `tests/unit/test_governance.py` (30 passed)
 - **[PATHOLOGY-NEW] Kaggle Cloud `metrics.csv` Epoch Loss & Stale Mount Cache**
   (`training/cloud/kaggle_model_sync.py`, `training/notebooks/cells/model.py`)
   - **Symptom / Recognition**: Pulling `upn_v2` after epoch 100 overwrote

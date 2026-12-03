@@ -294,7 +294,7 @@ class EpochAuditMixin(EpochSignalsMixin, PropulsionMixin):
         should_retreat: bool,
     ) -> bool:
         """Return True when the curriculum may advance this epoch."""
-        if should_retreat or self.cooldown_remaining != 0:
+        if should_retreat:
             return False
         stride_threshold = (
             0.75 if (self.current_res is not None and self.current_res < 512) else 0.90
@@ -310,6 +310,10 @@ class EpochAuditMixin(EpochSignalsMixin, PropulsionMixin):
             and current_quality >= stride_threshold
             and epochs_since_step >= min_soak
         )
+        if self.cooldown_remaining != 0:
+            # Allow converged DEEPENING rungs to advance if they have soaked past
+            # 2x plateau_patience without regressing, preventing cooldown starvation.
+            return deepening_ready and epochs_since_step >= max(min_soak, self.plateau_patience * 2)
         if verdict.is_overfitting and verdict.is_expanding:
             return True
         if trend.is_plateaued and (fraction_soak_complete or not verdict.is_expanding):
