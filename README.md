@@ -85,7 +85,8 @@
     `workers.py` (preserving Windows `Pathology 24` `num_workers=0`), made
     `ParquetFile` per-PID lazy, and launched `launch_ddp.py` on multi-GPU.
   - **Verification**: `tests/unit/test_dynamic_workers.py` and 30-batch
-    local benchmark passed.
+    local benchmark passed; parenthesized `except (OSError, yaml.YAMLError):`
+    in `training/train_forex_curriculum.py` for Python 3.12/3.13.
 - **[PATHOLOGY-NEW] Notebook Checkpoint Adoption `ENOSPC` Partial Copy**
   (`training/notebooks/cells/model.py`)
   - **Symptom / Recognition**: Copying `progress.pth` into `/kaggle/working`

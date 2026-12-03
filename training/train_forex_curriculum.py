@@ -343,7 +343,7 @@ def _preferred_parallel(project_root: str) -> str:
         with open(cfg_path, "r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
         return str((data.get(MODEL_KEY) or {}).get("preferred_parallel") or "single")
-    except OSError, yaml.YAMLError:
+    except (OSError, yaml.YAMLError):
         return "single"
 
 
