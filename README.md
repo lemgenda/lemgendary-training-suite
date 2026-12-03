@@ -66,6 +66,16 @@
 
 #### Pathologies & Remediations (v16.9.263)
 
+- **[PATHOLOGY-NEW] Notebook Checkpoint Adoption `ENOSPC` Partial Copy**
+  (`training/notebooks/cells/model.py`)
+  - **Symptom / Recognition**: Copying `progress.pth` into `/kaggle/working`
+    hit `OSError: [Errno 28] No space left on device` and left a truncated
+    `progress.pth` (`failed finding central directory`).
+  - **Root Cause**: `_adopt_candidates()` called `shutil.copy2(src, dst)`
+    without cleaning up partial `dst` files on `OSError`.
+  - **Remediation**: Wrapped `shutil.copy2` in `try ... except OSError` to
+    delete partial `dst` and skip gracefully.
+  - **Verification**: `python -m py_compile training/notebooks/cells/model.py`
 - **[PATHOLOGY-NEW] Mid-Epoch OOM Throttling Repeatedly Resetting Batch Size**
   (`training/training/epoch.py`)
   - **Symptom / Recognition**: Repeated VRAM OOMs in the same epoch logged
