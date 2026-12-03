@@ -117,9 +117,9 @@
     INT8 ONNX quantization on Kaggle's 30 GB RAM container.
   - **Root Cause**: `ModelProto` and FP16 conversion buffers remained in RAM
     while `quantize_dynamic` loaded the 6 GB FP32 ONNX graph.
-  - **Remediation**: Freed intermediate `model`/`m16` protos and called
+  - **Remediation**: Freed intermediate `model`/`m16` protos, called
     `gc.collect()` between FP16 conversion, `save_proto`, and
-    `quantize_dynamic`.
+    `quantize_dynamic`, and cleaned `.export_staging` on Kaggle after export.
   - **Verification**: `python -m py_compile training/export/llm_exporter.py`
 - **[PATHOLOGY-NEW] CLI `--batch_size` Overwritten on Checkpoint Resume**
   (`training/training/engine.py`)

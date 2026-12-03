@@ -18,6 +18,8 @@ from __future__ import annotations
 import contextlib
 import gc
 import logging
+import os
+import shutil
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any, cast
@@ -35,8 +37,8 @@ from training.export.base import (
 from training.export.common import DEFAULT_ONNX_OPSET, ExportError, unwrap_export_model
 from training.export.onnx_variants import (
     ONNX_FP16_VARIANT,
-    ONNX_INT8_VARIANT,
     ONNX_FP32_VARIANT,
+    ONNX_INT8_VARIANT,
     convert_proto_to_fp16,
 )
 from training.export.onnx_weights import save_program, save_proto
@@ -67,7 +69,7 @@ def _hf_config(model: nn.Module) -> Any:
 
 
 @contextlib.contextmanager
-def _kv_cache_disabled(model: nn.Module) -> Generator[None, None, None]:
+def _kv_cache_disabled(model: nn.Module) -> Generator[None]:
     """Turn off ``config.use_cache`` for the export and restore it afterwards.
 
     The KV cache returns dynamically sized tensors that ``torch.export`` cannot
@@ -328,6 +330,9 @@ def export_llm_tri_format(
     exported_files.update(
         _export_int8_integrated(fp32_onnx_path, dirs["onnx_int8"] / f"{binary_stem}_INT8.onnx")
     )
+
+    if os.environ.get("KAGGLE_KERNEL_RUN_TYPE") or os.path.exists("/kaggle"):
+        shutil.rmtree(target_dir / ".export_staging", ignore_errors=True)
 
     return exported_files
 
