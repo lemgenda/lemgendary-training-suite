@@ -129,8 +129,9 @@
     while `quantize_dynamic` loaded the 6 GB FP32 ONNX graph.
   - **Remediation**: Freed intermediate `model`/`m16` protos, called
     `gc.collect()` between FP16 conversion and `save_proto`, skipped
-    in-process INT8 quantization on Kaggle (run post-training), emitted a
-    single FP16 truncation warning, and cleaned `.export_staging` on Kaggle.
+    in-process LLM export on Kaggle (preserving 19.5 GiB `/kaggle/working`
+    disk for checkpoints), emitted a single FP16 truncation warning, and
+    cleaned `.export_staging` on Kaggle.
   - **Verification**: `python -m py_compile training/export/llm_exporter.py`
 - **[PATHOLOGY-NEW] CLI `--batch_size` Overwritten on Checkpoint Resume**
   (`training/training/engine.py`)

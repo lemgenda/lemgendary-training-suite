@@ -301,6 +301,14 @@ def export_llm_tri_format(
     ``max_seq_length`` bounds the dynamic sequence dimension of the ONNX graph.
     """
     target_dir = Path(output_dir).resolve() if output_dir else get_model_hub_dir(model_key)
+    if os.environ.get("KAGGLE_KERNEL_RUN_TYPE") or os.path.exists("/kaggle"):
+        shutil.rmtree(target_dir / ".export_staging", ignore_errors=True)
+        logger.info(
+            "Skipping in-process LLM export on Kaggle to preserve 19.5 GiB /kaggle/working disk; "
+            "push checkpoints and run post-training variation-by-variation export."
+        )
+        return {}
+
     target_dir.mkdir(parents=True, exist_ok=True)
 
     dist_dir = target_dir / "dist" / "kaggle"
