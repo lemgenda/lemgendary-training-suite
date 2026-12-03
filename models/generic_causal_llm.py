@@ -182,12 +182,12 @@ class GenericCausalLLM(nn.Module):
 
             if not self._chunk_cfg["use_lora"] and bool(kwargs.get("gradient_checkpointing", True)):
                 ckpt_kwargs = {"use_reentrant": False}
+                _disable_use_cache(self.model)
                 if hasattr(self.model, "activation_checkpointing_enable"):
                     self.model.activation_checkpointing_enable(
                         activation_checkpointing_kwargs=ckpt_kwargs
                     )
                 elif hasattr(self.model, "gradient_checkpointing_enable"):
-                    _disable_use_cache(self.model)
                     self.model.gradient_checkpointing_enable(
                         gradient_checkpointing_kwargs=ckpt_kwargs
                     )
@@ -236,6 +236,7 @@ class GenericCausalLLM(nn.Module):
             peft = load_peft()
 
             ckpt_kwargs = {"use_reentrant": False}
+            _disable_use_cache(self.model)
             if load_in_4bit:
                 self.model = peft.prepare_model_for_kbit_training(
                     self.model,
@@ -251,12 +252,12 @@ class GenericCausalLLM(nn.Module):
                 task_type="CAUSAL_LM",
             )
             self.model = peft.get_peft_model(self.model, peft_config)
+            _disable_use_cache(self.model)
             if hasattr(self.model, "activation_checkpointing_enable"):
                 self.model.activation_checkpointing_enable(
                     activation_checkpointing_kwargs=ckpt_kwargs
                 )
             elif hasattr(self.model, "gradient_checkpointing_enable"):
-                _disable_use_cache(self.model)
                 self.model.gradient_checkpointing_enable(
                     gradient_checkpointing_kwargs=ckpt_kwargs
                 )

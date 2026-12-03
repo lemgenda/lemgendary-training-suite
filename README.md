@@ -26,6 +26,24 @@
 
 ### [v16.9.263] - 2026-12-03
 
+#### Bug Fixes & Hardening (v16.9.263)
+
+- **[FIX] Disable `use_cache` Before `activation_checkpointing_enable` and
+  `prepare_model_for_kbit_training`**
+  (`models/generic_causal_llm.py`)
+  - **Mechanism**: Moved `_disable_use_cache(self.model)` ahead of
+    `prepare_model_for_kbit_training` and `activation_checkpointing_enable` /
+    `gradient_checkpointing_enable` so `transformers` never sees
+    `use_cache=True` when gradient checkpointing is active.
+- **[FIX] Graceful SIGINT on Notebook User Interrupt**
+  (`training/notebooks/cells/sync.py`)
+  - **Mechanism**: Updated `_INTERRUPT_LINES` in
+    `training/notebooks/cells/sync.py` to send `signal.SIGINT` first (15s
+    timeout) before falling back to `p.terminate()` (5s) and `p.kill()`, so
+    manual notebook interrupts exit with `-2`/`130` and are recognized as
+    `TrainerOutcome.COMPLETED` by `check_trainer_exit` instead of raising
+    `TrainerExitError` on `-9`.
+
 #### Features & Architecture (v16.9.263)
 
 - **[FEAT] Forex Multi-GPU DDP & Zero-Copy Parquet Data Pipeline**

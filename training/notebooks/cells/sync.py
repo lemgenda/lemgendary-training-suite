@@ -116,11 +116,16 @@ _INTERRUPT_LINES = [
         "    print('\\n[TERMINATED] Training interrupted by user. Terminating training "
         "subprocess safely...')\n"
     ),
+    "    import signal\n",
     "    try:\n",
-    "        p.terminate()\n",
-    "        p.wait(timeout=5)\n",
+    "        p.send_signal(signal.SIGINT)\n",
+    "        p.wait(timeout=15)\n",
     "    except subprocess.TimeoutExpired:\n",
-    "        p.kill()\n",
+    "        try:\n",
+    "            p.terminate()\n",
+    "            p.wait(timeout=5)\n",
+    "        except subprocess.TimeoutExpired:\n",
+    "            p.kill()\n",
     "    print('[OK] Subprocess successfully killed. VRAM and CPU are clean.')\n",
 ]
 
