@@ -245,7 +245,16 @@ class ForexDataset(ForexIndexMixin, Dataset):
         other_target_len = TIMEFRAME_LOOKBACK.get(other_tf, 168)
         aligned_row = self._parquet_aligned_row(primary, other_tf)
         if aligned_row is None:
-            return torch.zeros(other_target_len, n_features)
+            z_cache = getattr(self, "_zero_window_cache", None)
+            if z_cache is None:
+                z_cache = {}
+                self._zero_window_cache = z_cache
+            key = (other_target_len, n_features)
+            z = z_cache.get(key)
+            if z is None:
+                z = torch.zeros(other_target_len, n_features)
+                z_cache[key] = z
+            return z
         cache = self.parquet_store.caches[primary[2]]
         other_sample = self._fit_window(cache.get_row_features(aligned_row), other_target_len)
         return safe_from_numpy(other_sample)

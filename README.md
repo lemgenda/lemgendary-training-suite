@@ -34,7 +34,8 @@
     `2048`, switched `preferred_parallel` from `single` to `ddp`, set
     `loader` (`num_workers: 2`, `persistent_workers: true`,
     `prefetch_factor: 4`) to match Kaggle's 4-vCPU budget across 2 DDP ranks,
-    and added `__getitems__` batch-level fetch in `data/forex_dataset.py`.
+    and added `__getitems__` batch-level fetch and `_zero_window_cache` in
+    `data/forex_dataset.py`.
   - **Verification**: `unified_models_v2.yaml` updated;
     `python -m py_compile data/forex_dataset.py` (passed).
 - **[FEAT] Export & Cloud Hub: LLM `onnx/int8` Variation**
