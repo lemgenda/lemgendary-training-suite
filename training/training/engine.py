@@ -744,11 +744,12 @@ def _apply_budget_decision(
 ) -> None:
     """Ask the epoch budget policy whether to continue, extend or stop the run."""
     # Evaluate 4-Pillar Completion Invariant:
-    # 1. Minimum 20 epochs
+    # 1. Minimum 20 epochs (5 for LLM fine-tuning)
     # 2. Top resolution ladder rung (or Fold 6 for forex)
     # 3. 100% data fraction (>= 0.999) during the completed epoch
     # 4. All defined SOTA targets met
-    min_epochs_met = loop.last_epoch_executed >= 20
+    min_epochs = 5 if (ctx.run.model_info or {}).get("category") == "llm" else 20
+    min_epochs_met = loop.last_epoch_executed >= min_epochs
     is_fully_completed = (
         min_epochs_met
         and pillars.ladder_passed

@@ -42,7 +42,8 @@
     `OrderedDict` LRU and single-copy flat Arrow buffer decoding, added O(1)
     alignment tables + `PrecollatedForexBatch` zero-copy collation, and made
     `ForexPredictor` stochastic depth/masking DDP-safe without CUDA syncs.
-  - **Verification**: `py_compile` on all 11 modules; 38 unit tests passed.
+  - **Verification**: `py_compile` on all 11 modules; 38 unit tests passed;
+    set `min_epochs = 5` for LLM models in `training/training/engine.py`.
 - **[FEAT] Export & Cloud Hub: LLM `onnx/int8` Variation**
   (`training/export/llm_exporter.py`, `training/export/onnx_variants.py`,
   `training/export/validation.py`, `training/cloud/variations.py`,
