@@ -56,6 +56,16 @@
 
 #### Pathologies & Remediations (v16.9.263)
 
+- **[PATHOLOGY-NEW] Kaggle `pandas` / `bottleneck` Version Mismatch Warning**
+  (`requirements.txt`)
+  - **Symptom / Recognition**: Kaggle Python 3.12 image emitted `UserWarning:
+    Pandas requires version '1.5.0' or newer of 'bottleneck' (version '1.4.2'
+    currently installed)`.
+  - **Root Cause**: Kaggle's base image ships `bottleneck==1.4.2` alongside
+    `pandas==3.1.2`.
+  - **Remediation**: Pinned `bottleneck>=1.5.0` in `requirements.txt` so
+    notebook bootstrap installs upgrade it automatically.
+  - **Verification**: `requirements.txt` updated.
 - **[PATHOLOGY-NEW] `forex_roots.py` Kaggle Container Misdetected as Colab**
   (`data/forex_roots.py`)
   - **Symptom / Recognition**: `forex_predictor` on Kaggle (`--env kaggle`)
