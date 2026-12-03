@@ -187,7 +187,7 @@ nima_aesthetic_mobile:
     - 3
     - 224
     - 224
-  batch_size: auto
+  batch_size: 128
   learning_rate: 5.0e-05
   loss_fn: emd
   dataset_type: quality
@@ -195,9 +195,9 @@ nima_aesthetic_mobile:
   find_unused_parameters: false
   optimal_key: nima_aesthetic_mobile
   architecture_type: MobileNetV3-Small (Global Composition)
-  description: Aesthetic quality scorer trained on custom standardized LemGendizedQualityDataset, optimized
-    for artistic composition and color harmony with ultra-lightweight MobileNetV3-Small backbone for real-time
-    mobile and edge inference.
+  description: Aesthetic quality scorer trained on custom standardized LemGendizedQualityDataset,
+    optimized for artistic composition and color harmony with ultra-lightweight MobileNetV3-Small
+    backbone for real-time mobile and edge inference.
   datasets:
     - LemGendizedNimaAesthetic
   sota_targets:
@@ -205,10 +205,10 @@ nima_aesthetic_mobile:
     srcc: 0.65
   stabilizers:
     emd_form: nima
-    min_temp: 1.0
-    softmax_temp: 1.0
+    min_temp: 1
+    softmax_temp: 1
     emd_epsilon: 0.0001
-    logit_clamp: 15.0
+    logit_clamp: 15
     use_soft_spearman: true
     soft_spearman_weight: 0.5
     rank_memory_bank_size: 32
@@ -217,8 +217,8 @@ nima_aesthetic_mobile:
     max_rank_weight: 1.5
     min_rank_margin: 0.05
     numerical_sentinel:
-      - -15.0
-      - 15.0
+      - -15
+      - 15
   optimization:
     drift_gate: 0.9
     regression_limit: 8
@@ -232,10 +232,10 @@ nima_aesthetic_mobile:
     res_ladder:
       - 224
     clamp_range:
-      - 15.0
-      - 45.0
+      - 15
+      - 45
     jolt_multiplier: 1.5
-    target_effective_batch: 32
+    target_effective_batch: 128
     min_delta: 0.001
     swa_start_pct: 0.65
   val_resolution: 224
@@ -261,8 +261,8 @@ nima_aesthetic_mobile:
     year: 2018
     venue: IEEE Transactions on Image Processing (TIP)
     link: https://arxiv.org/abs/1709.05424
-    bibtex: "@article{talebi2018nima,\n  title={NIMA: Neural image assessment},\n  author={Talebi, Hossein\
-      \ and Milanfar, Peyman},\n  journal={IEEE TIP},\n  volume={27},\n  number={8},\n  pages={3998--4011},\n\
+    bibtex: "@article{talebi2018nima,\n  title={NIMA: Neural image assessment},\n  author={Talebi,\
+      \ Hossein and Milanfar, Peyman},\n  journal={IEEE TIP},\n  volume={27},\n  number={8},\n  pages={3998--4011},\n\
       \  year={2018}\n}"
   optimizer:
     type: adamw
@@ -304,7 +304,7 @@ nima_aesthetic_efficientnet:
     - 3
     - 224
     - 224
-  batch_size: auto
+  batch_size: 128
   learning_rate: 5.0e-05
   kwargs:
     backbone: efficientnet_v2_s
@@ -315,8 +315,8 @@ nima_aesthetic_efficientnet:
   find_unused_parameters: false
   optimal_key: nima_aesthetic_efficientnet
   architecture_type: EfficientNetV2-S (Global Composition)
-  description: Aesthetic quality scorer trained on custom standardized LemGendizedQualityDataset, optimized
-    for artistic composition and color harmony using EfficientNetV2-S backbone.
+  description: Aesthetic quality scorer trained on custom standardized LemGendizedQualityDataset,
+    optimized for artistic composition and color harmony using EfficientNetV2-S backbone.
   datasets:
     - LemGendizedNimaAesthetic
   sota_targets:
@@ -325,19 +325,19 @@ nima_aesthetic_efficientnet:
   stabilizers:
     emd_form: nima
     min_temp: 0.96
-    softmax_temp: 1.0
+    softmax_temp: 1
     emd_epsilon: 0.0001
-    logit_clamp: 15.0
+    logit_clamp: 15
     use_soft_spearman: true
     soft_spearman_weight: 0.5
     rank_memory_bank_size: 32
     rank_weight: 0.8
     rank_margin: 0.08
-    max_rank_weight: 2.0
+    max_rank_weight: 2
     min_rank_margin: 0.05
     numerical_sentinel:
-      - -15.0
-      - 15.0
+      - -15
+      - 15
   optimization:
     high_fidelity_fraction: 0.7
     enabled: true
@@ -351,10 +351,10 @@ nima_aesthetic_efficientnet:
       - 256
       - 384
     clamp_range:
-      - 15.0
-      - 45.0
+      - 15
+      - 45
     jolt_multiplier: 1.5
-    target_effective_batch: 32
+    target_effective_batch: 128
     min_delta: 0.001
     swa_start_pct: 0.65
   val_resolution: 384
@@ -380,8 +380,8 @@ nima_aesthetic_efficientnet:
     year: 2018
     venue: IEEE Transactions on Image Processing (TIP)
     link: https://arxiv.org/abs/1709.05424
-    bibtex: "@article{talebi2018nima,\n  title={NIMA: Neural image assessment},\n  author={Talebi, Hossein\
-      \ and Milanfar, Peyman},\n  journal={IEEE TIP},\n  volume={27},\n  number={8},\n  pages={3998--4011},\n\
+    bibtex: "@article{talebi2018nima,\n  title={NIMA: Neural image assessment},\n  author={Talebi,\
+      \ Hossein and Milanfar, Peyman},\n  journal={IEEE TIP},\n  volume={27},\n  number={8},\n  pages={3998--4011},\n\
       \  year={2018}\n}"
   optimizer:
     type: adamw
@@ -423,7 +423,7 @@ nima_aesthetic_pro:
     - 3
     - 256
     - 256
-  batch_size: auto
+  batch_size: 128
   learning_rate: 2.0e-05
   kwargs:
     backbone: swin_v2_t
@@ -433,8 +433,8 @@ nima_aesthetic_pro:
   find_unused_parameters: false
   optimal_key: nima_aesthetic_pro
   architecture_type: Swin-v2-T (Global Multi-Scale Attention)
-  description: High-end aesthetic quality scorer using Swin Transformer V2, optimized for high-res global
-    composition.
+  description: High-end aesthetic quality scorer using Swin Transformer V2, optimized for high-res
+    global composition.
   datasets:
     - LemGendizedNimaAesthetic
   sota_targets:
@@ -442,19 +442,19 @@ nima_aesthetic_pro:
     srcc: 0.75
   stabilizers:
     emd_form: nima
-    softmax_temp: 1.0
+    softmax_temp: 1
     emd_epsilon: 0.0001
-    logit_clamp: 15.0
+    logit_clamp: 15
     use_soft_spearman: true
     soft_spearman_weight: 0.5
     rank_memory_bank_size: 32
     rank_weight: 0.2
     rank_margin: 0.05
-    max_rank_weight: 1.0
+    max_rank_weight: 1
     min_rank_margin: 0.05
     numerical_sentinel:
-      - -15.0
-      - 15.0
+      - -15
+      - 15
   optimization:
     high_fidelity_fraction: 0.7
     enabled: true
@@ -468,10 +468,10 @@ nima_aesthetic_pro:
       - 384
       - 512
     clamp_range:
-      - 15.0
-      - 45.0
+      - 15
+      - 45
     jolt_multiplier: 1.5
-    target_effective_batch: 16
+    target_effective_batch: 128
     min_delta: 0.001
     swa_start_pct: 0.65
   val_resolution: 512
@@ -494,15 +494,15 @@ nima_aesthetic_pro:
       - https://lemgenda.hr
   academic_reference:
     title: 'Swin Transformer V2: Using Larger Models and Images'
-    authors: Ze Liu, Han Hu, Yutong Lin, Zhuliang Yao, Zhenda Xie, Yixuan Wei, Jia Ning, Yue Cao, Zheng
-      Zhang, Li Dong, Furu Wei, Baining Guo
+    authors: Ze Liu, Han Hu, Yutong Lin, Zhuliang Yao, Zhenda Xie, Yixuan Wei, Jia Ning, Yue Cao,
+      Zheng Zhang, Li Dong, Furu Wei, Baining Guo
     year: 2022
     venue: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)
     link: https://arxiv.org/abs/2111.09883
     bibtex: "@inproceedings{liu2022swin,\n  title={Swin transformer v2: Using larger models and images},\n\
       \  author={Liu, Ze and Hu, Han and Lin, Yutong and Yao, Zhuliang and Xie, Zhenda and Wei, Yixuan\
-      \ and Ning, Jia and Cao, Yue and Zhang, Zheng and Dong, Li and others},\n  booktitle={CVPR},\n \
-      \ pages={12009--12019},\n  year={2022}\n}"
+      \ and Ning, Jia and Cao, Yue and Zhang, Zheng and Dong, Li and others},\n  booktitle={CVPR},\n\
+      \  pages={12009--12019},\n  year={2022}\n}"
   optimizer:
     type: adamw
     lr: 2.0e-05
@@ -543,7 +543,7 @@ nima_technical:
     - 3
     - 256
     - 256
-  batch_size: auto
+  batch_size: 128
   learning_rate: 5.0e-05
   kwargs:
     backbone: efficientnet_v2_s
@@ -554,26 +554,26 @@ nima_technical:
   find_unused_parameters: false
   optimal_key: nima_technical
   architecture_type: EfficientNetV2-S (Spatial Integrity)
-  description: Technical quality scorer trained on custom standardized LemGendizedQualityDataset, optimized
-    for detecting micro-defects, noise, and artifacts.
+  description: Technical quality scorer trained on custom standardized LemGendizedQualityDataset,
+    optimized for detecting micro-defects, noise, and artifacts.
   datasets:
     - LemGendizedNimaTechnical
   stabilizers:
     emd_form: nima
     min_temp: 0.96
-    softmax_temp: 1.0
+    softmax_temp: 1
     emd_epsilon: 0.0001
-    logit_clamp: 15.0
+    logit_clamp: 15
     use_soft_spearman: true
     soft_spearman_weight: 0.5
     rank_memory_bank_size: 32
     rank_weight: 0.8
     rank_margin: 0.08
-    max_rank_weight: 2.0
+    max_rank_weight: 2
     min_rank_margin: 0.05
     numerical_sentinel:
-      - -15.0
-      - 15.0
+      - -15
+      - 15
   sota_targets:
     plcc: 0.91
     srcc: 0.91
@@ -593,10 +593,10 @@ nima_technical:
       - 384
       - 512
     clamp_range:
-      - 15.0
-      - 50.0
+      - 15
+      - 50
     jolt_multiplier: 1.5
-    target_effective_batch: 24
+    target_effective_batch: 128
     min_delta: 0.0005
     swa_start_pct: 0.75
   val_resolution: 512
@@ -622,8 +622,8 @@ nima_technical:
     year: 2018
     venue: IEEE Transactions on Image Processing (TIP)
     link: https://arxiv.org/abs/1709.05424
-    bibtex: "@article{talebi2018nima,\n  title={NIMA: Neural image assessment},\n  author={Talebi, Hossein\
-      \ and Milanfar, Peyman},\n  journal={IEEE TIP},\n  volume={27},\n  number={8},\n  pages={3998--4011},\n\
+    bibtex: "@article{talebi2018nima,\n  title={NIMA: Neural image assessment},\n  author={Talebi,\
+      \ Hossein and Milanfar, Peyman},\n  journal={IEEE TIP},\n  volume={27},\n  number={8},\n  pages={3998--4011},\n\
       \  year={2018}\n}"
   optimizer:
     type: adamw
@@ -886,10 +886,10 @@ film_restorer:
   optimal_key: film_restorer
   description: Universal image restoration autoencoder
   sota_targets:
-    psnr: 24.0
+    psnr: 24
     ssim: 0.8
     lpips: 0.25
-    fid: 12.0
+    fid: 12
   optimization:
     high_fidelity_fraction: 0.7
     enabled: true
@@ -932,10 +932,10 @@ film_restorer:
     year: 2020
     venue: IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI)
     link: https://arxiv.org/abs/1802.08797
-    bibtex: "@article{zhang2020residual,\n  title={Residual dense network for image restoration},\n  author={Zhang,\
-      \ Yulun and Tian, Yapeng and Kong, Yu and Zhong, Bineng and Fu, Yun},\n  journal={IEEE TPAMI},\n\
-      \  volume={43},\n  number={7},\n  pages={2482--2495},\n  year={2020}\n}"
-  batch_size: auto
+    bibtex: "@article{zhang2020residual,\n  title={Residual dense network for image restoration},\n\
+      \  author={Zhang, Yulun and Tian, Yapeng and Kong, Yu and Zhong, Bineng and Fu, Yun},\n  journal={IEEE\
+      \ TPAMI},\n  volume={43},\n  number={7},\n  pages={2482--2495},\n  year={2020}\n}"
+  batch_size: 32
   optimizer:
     type: adamw
     lr: 0.0001
@@ -994,11 +994,12 @@ codeformer:
     plateau_patience: 12
     cooling_factor: 0.7
     plateau_priority: data
-    jolt_multiplier: 5.0
+    jolt_multiplier: 5
     res_ladder:
       - 512
+    target_effective_batch: 32
   stabilizers:
-    logit_clamp: 15.0
+    logit_clamp: 15
   datasets:
     - LemGendizedCodeFormer
   sota_targets:
@@ -1015,7 +1016,8 @@ codeformer:
   kaggle_metadata:
     slug: codeformer
     title: LemGendary CodeFormer Face Restoration
-    subtitle: Transformer-based blind face restoration network utilizing discrete codebook lookup priors
+    subtitle: Transformer-based blind face restoration network utilizing discrete codebook lookup
+      priors
     is_private: false
     license: CC BY-NC 4.0
     tags:
@@ -1032,10 +1034,10 @@ codeformer:
     year: 2022
     venue: Advances in Neural Information Processing Systems (NeurIPS)
     link: https://arxiv.org/abs/2206.11253
-    bibtex: "@inproceedings{zhou2022codeformer,\n  title={Towards Robust Blind Face Restoration with Codebook\
-      \ Lookup Transformer},\n  author={Zhou, Shangchen and Chan, Kelvin CK and Li, Chongyi and Loy, Chen\
-      \ Change},\n  booktitle={NeurIPS},\n  year={2022}\n}"
-  batch_size: auto
+    bibtex: "@inproceedings{zhou2022codeformer,\n  title={Towards Robust Blind Face Restoration with\
+      \ Codebook Lookup Transformer},\n  author={Zhou, Shangchen and Chan, Kelvin CK and Li, Chongyi\
+      \ and Loy, Chen Change},\n  booktitle={NeurIPS},\n  year={2022}\n}"
+  batch_size: 32
   optimizer:
     type: adamw
     lr: 0.0001
@@ -1901,7 +1903,7 @@ yolov8n:
     - 3
     - 320
     - 320
-  batch_size: 32
+  batch_size: 64
   learning_rate: 0.01
   loss_fn: yolo
   dataset_type:
@@ -1939,6 +1941,7 @@ yolov8n:
     sawtooth_vram_headroom_thresh: 0.6
     batch_min: 1
     batch_max: 512
+    target_effective_batch: 64
   datasets:
     - LemGendizedYoloV8n
   sota_targets:
@@ -2039,11 +2042,12 @@ professional_multitask_restoration:
       - 256
       - 384
       - 512
+    target_effective_batch: 128
   sota_targets:
-    psnr: 32.0
+    psnr: 32
     ssim: 0.93
     lpips: 0.07
-    fid: 12.0
+    fid: 12
   datasets:
     - LemGendizedMultitaskRestorationPro
   val_resolution: 512
@@ -2074,9 +2078,9 @@ professional_multitask_restoration:
     venue: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)
     link: https://arxiv.org/abs/2004.11700
     bibtex: "@inproceedings{li2020all,\n  title={All-in-one image restoration for unknown corruptions},\n\
-      \  author={Li, Boyun and Liu, Xiao and Hu, Peng and Zhou, Zitao and Zhao, Shuangqing and Peng, Xi},\n\
-      \  booktitle={CVPR},\n  pages={2190--2199},\n  year={2020}\n}"
-  batch_size: auto
+      \  author={Li, Boyun and Liu, Xiao and Hu, Peng and Zhou, Zitao and Zhao, Shuangqing and Peng,\
+      \ Xi},\n  booktitle={CVPR},\n  pages={2190--2199},\n  year={2020}\n}"
+  batch_size: 128
   optimizer:
     type: adamw
     lr: 0.0001
@@ -2139,11 +2143,12 @@ ultrazoom:
       - 256
       - 384
       - 512
+    target_effective_batch: 128
   sota_targets:
-    psnr: 34.0
+    psnr: 34
     ssim: 0.95
     lpips: 0.04
-    fid: 10.0
+    fid: 10
   val_resolution: 512
   kaggle_accelerator: gpu-t4x2
   architecture_type: UltraZoomMaster (Sub-Pixel ESPCN Super-Resolution)
@@ -2167,16 +2172,16 @@ ultrazoom:
   academic_reference:
     title: Real-Time Single Image and Video Super-Resolution Using an Efficient Sub-Pixel Convolutional
       Neural Network
-    authors: Wenzhe Shi, Jose Caballero, Ferenc Huszár, Johannes Totz, Andrew P. Aitken, Rob Bishop, Daniel
-      Rueckert, Zehan Wang
+    authors: Wenzhe Shi, Jose Caballero, Ferenc Huszár, Johannes Totz, Andrew P. Aitken, Rob Bishop,
+      Daniel Rueckert, Zehan Wang
     year: 2016
     venue: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)
     link: https://arxiv.org/abs/1609.05158
-    bibtex: "@inproceedings{shi2016real,\n  title={Real-time single image and video super-resolution using\
-      \ an efficient sub-pixel convolutional neural network},\n  author={Shi, Wenzhe and Caballero, Jose\
-      \ and Husz{\\'a}r, Ferenc and Totz, Johannes and Aitken, Andrew P and Bishop, Rob and Rueckert,\
+    bibtex: "@inproceedings{shi2016real,\n  title={Real-time single image and video super-resolution\
+      \ using an efficient sub-pixel convolutional neural network},\n  author={Shi, Wenzhe and Caballero,\
+      \ Jose and Husz{\\'a}r, Ferenc and Totz, Johannes and Aitken, Andrew P and Bishop, Rob and Rueckert,\
       \ Daniel and Wang, Zehan},\n  booktitle={CVPR},\n  pages={1874--1883},\n  year={2016}\n}"
-  batch_size: auto
+  batch_size: 128
   optimizer:
     type: adamw
     lr: 0.0001
@@ -2212,7 +2217,7 @@ universal_nsfw_classification:
   name: LemGendary Universal NSFW Classifier
   class_name: UniversalClassifier
   parameters_m: 20.1839
-  category: enhance
+  category: classification
   filename: UniversalNSFWClassifier
   checkpoint: UniversalNSFWClassifierWeights_FP32.pth
   input_size:
@@ -2249,6 +2254,7 @@ universal_nsfw_classification:
     plateau_priority: data
     res_ladder:
       - 224
+    target_effective_batch: 64
   val_resolution: 224
   kaggle_accelerator: gpu-t4x2
   kwargs:
@@ -2278,7 +2284,7 @@ universal_nsfw_classification:
     bibtex: "@inproceedings{tan2021efficientnetv2,\n  title={Efficientnetv2: Smaller models and faster\
       \ training},\n  author={Tan, Mingxing and Le, Quoc},\n  booktitle={ICML},\n  pages={10096--10106},\n\
       \  year={2021}\n}"
-  batch_size: auto
+  batch_size: 64
   optimizer:
     type: adamw
     lr: 3.0e-05

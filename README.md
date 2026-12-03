@@ -38,7 +38,8 @@
     `per_channel=True`, `use_external_data_format=False`) while keeping
     `onnx/fp16` as true FP16.
   - **Verification**: `python -m py_compile` on all modified export/cloud
-    modules; `tests/unit/test_kaggle_pull.py` (7 passed).
+    modules; `tests/unit/test_kaggle_pull.py` (7 passed); regenerated
+    `ai_helper_lemgend/model_metadata.yaml`.
 - **[FEAT] Telemetry: Column-Aligned Epoch CSV Union-Merger**
   (`training/telemetry/csv_merge.py`)
   - **Mechanism**: Implements `merge_epoch_csv_files()` to union-merge
