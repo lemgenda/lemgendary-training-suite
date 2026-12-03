@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from training.cloud.model_metadata import ModelMetadata, ModelSection, VariationSection
     from training.cloud.variations import (
         ONNX_FP16,
+        ONNX_INT8,
         ONNX_FP32,
         PYTORCH_DEFAULT,
         PYTORCH_FP32,
@@ -70,6 +71,7 @@ _EXPORTS: dict[str, str] = {
     "ModelSection": "model_metadata",
     "VariationSection": "model_metadata",
     "ONNX_FP16": "variations",
+    "ONNX_INT8": "variations",
     "ONNX_FP32": "variations",
     "PYTORCH_DEFAULT": "variations",
     "PYTORCH_FP32": "variations",
@@ -96,6 +98,7 @@ def __dir__() -> list[str]:
 
 __all__ = [
     "ONNX_FP16",
+    "ONNX_INT8",
     "ONNX_FP32",
     "PYTORCH_DEFAULT",
     "PYTORCH_FP32",

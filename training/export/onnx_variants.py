@@ -24,7 +24,7 @@ import onnx
 import torch
 from torch import nn
 
-from training.cloud.variations import ONNX_FP16_SUFFIX, ONNX_FP32_SUFFIX
+from training.cloud.variations import ONNX_FP16_SUFFIX, ONNX_FP32_SUFFIX, ONNX_INT8_SUFFIX
 from training.export.base import EXPORT_ERRORS
 from training.export.common import ExportError, OnnxGraphSpec
 from training.export.dynamo_onnx import (
@@ -62,6 +62,7 @@ class OnnxVariant:
 
 ONNX_FP32_VARIANT = OnnxVariant("onnx_fp32", torch.float32, WeightLayout.SIDECAR, ONNX_FP32_SUFFIX)
 ONNX_FP16_VARIANT = OnnxVariant("onnx_fp16", torch.float16, WeightLayout.EMBEDDED, ONNX_FP16_SUFFIX)
+ONNX_INT8_VARIANT = OnnxVariant("onnx_int8", torch.int8, WeightLayout.EMBEDDED, ONNX_INT8_SUFFIX)
 ONNX_VARIANTS: tuple[OnnxVariant, ...] = (ONNX_FP32_VARIANT, ONNX_FP16_VARIANT)
 
 

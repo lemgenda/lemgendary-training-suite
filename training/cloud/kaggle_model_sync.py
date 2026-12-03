@@ -37,6 +37,7 @@ from training.cloud.variations import (
     ALL_VARIATIONS,
     CHECKPOINTS_DIR,
     ONNX_FP16,
+    ONNX_INT8,
     ONNX_FP32,
     PYTORCH_DEFAULT,
     PYTORCH_FP32,
@@ -85,6 +86,7 @@ _UPLOAD_SUBDIRS = {
     PYTORCH_FP32.key: "pytorch",
     ONNX_FP32.key: "onnx_fp32",
     ONNX_FP16.key: "onnx_fp16",
+    ONNX_INT8.key: "onnx_int8",
 }
 
 

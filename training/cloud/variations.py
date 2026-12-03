@@ -29,6 +29,7 @@ class VariationKey(StrEnum):
     PYTORCH_DEFAULT = "pytorch/default"
     PYTORCH_FP32 = "pytorch/fp32"
     ONNX_FP16 = "onnx/fp16"
+    ONNX_INT8 = "onnx/int8"
     ONNX_FP32 = "onnx/fp32"
 
 
@@ -64,9 +65,10 @@ PYTORCH_FP32 = KaggleVariation(
     VariationKey.PYTORCH_FP32.value, "pytorch", "fp32", "pytorch_fp32", "PyTorch FP32"
 )
 ONNX_FP16 = KaggleVariation(VariationKey.ONNX_FP16.value, "onnx", "fp16", "onnx_fp16", "ONNX FP16")
+ONNX_INT8 = KaggleVariation(VariationKey.ONNX_INT8.value, "onnx", "int8", "onnx_int8", "ONNX INT8")
 ONNX_FP32 = KaggleVariation(VariationKey.ONNX_FP32.value, "onnx", "fp32", "onnx_fp32", "ONNX FP32")
 
-VARIATIONS: tuple[KaggleVariation, ...] = (PYTORCH_DEFAULT, PYTORCH_FP32, ONNX_FP16, ONNX_FP32)
+VARIATIONS: tuple[KaggleVariation, ...] = (PYTORCH_DEFAULT, PYTORCH_FP32, ONNX_FP16, ONNX_INT8, ONNX_FP32)
 VARIATION_BY_KEY: dict[str, KaggleVariation] = {v.key: v for v in VARIATIONS}
 
 
@@ -118,6 +120,8 @@ ONNX_FP32_SUFFIX = "_FP32.onnx"
 """``<Stem>_FP32.onnx``: FP32 ONNX graph; its weights always live in the external sidecar."""
 ONNX_FP16_SUFFIX = ".onnx"
 """``<Stem>.onnx``: FP16 ONNX graph; weights embedded unless they exceed the protobuf limit."""
+ONNX_INT8_SUFFIX = "_INT8.onnx"
+"""``<Stem>_INT8.onnx``: INT8 quantized ONNX graph (LLM models)."""
 ONNX_SIDECAR_SUFFIX = ".data"
 """Appended to an ONNX file name to name its external weights sidecar (``<file>.onnx.data``)."""
 
@@ -137,6 +141,8 @@ def variation_files(variation: KaggleVariation, stem: str) -> list[str]:
         return [f"{stem}{PT_SUFFIX}"]
     if variation is ONNX_FP16:
         return [f"{stem}{ONNX_FP16_SUFFIX}"]
+    if variation is ONNX_INT8:
+        return [f"{stem}{ONNX_INT8_SUFFIX}"]
     if variation is ONNX_FP32:
         fp32_name = f"{stem}{ONNX_FP32_SUFFIX}"
         return [fp32_name, onnx_sidecar_name(fp32_name)]
@@ -147,6 +153,7 @@ STAGED_FOLDERS: dict[str, str] = {
     PYTORCH_FP32.key: "pytorch",
     ONNX_FP32.key: "onnx_fp32",
     ONNX_FP16.key: "onnx_fp16",
+    ONNX_INT8.key: "onnx_int8",
 }
 """Variation key -> ``dist/kaggle`` folder the export stager and recovery sync write to.
 

@@ -30,6 +30,7 @@ from training.cloud.model_metadata import (
 )
 from training.cloud.variations import (
     ONNX_FP16,
+    ONNX_INT8,
     PT_SUFFIX,
     PYTORCH_DEFAULT,
     PYTORCH_FP32,
@@ -391,6 +392,11 @@ class KaggleMetadataService:
                 f"ONNX half-precision (FP16) computational graph ({stem}.onnx) for {spec.name}. "
                 "Engineered for high-throughput, low-latency, and low-VRAM edge inference via ONNX "
                 "Runtime with TensorRT or CUDA Execution Providers."
+            )
+        if variation is ONNX_INT8:
+            return (
+                f"ONNX 8-bit integer quantized (INT8) computational graph ({stem}_INT8.onnx) for "
+                f"{spec.name}. Engineered for compact edge and CPU/GPU inference under 1.6 GB."
             )
         return (
             f"ONNX full-precision (FP32) computational graph ({stem}_FP32.onnx) for {spec.name}. "

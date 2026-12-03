@@ -34,6 +34,7 @@ from training.export.base import (
 from training.export.common import DEFAULT_ONNX_OPSET, ExportError, unwrap_export_model
 from training.export.onnx_variants import (
     ONNX_FP16_VARIANT,
+    ONNX_INT8_VARIANT,
     ONNX_FP32_VARIANT,
     convert_proto_to_fp16,
 )
@@ -234,6 +235,29 @@ def _export_fp16_integrated(fp32_onnx_path: Path, fp16_onnx_path: Path) -> dict[
     return exported
 
 
+def _export_int8_integrated(fp32_onnx_path: Path, int8_onnx_path: Path) -> dict[str, Path]:
+    """Quantize the FP32 ONNX LLM graph to INT8 (per-channel QInt8); {} on failure."""
+    logger.info("Quantizing FP32 ONNX LLM graph to INT8: %s...", int8_onnx_path)
+    if not fp32_onnx_path.exists():
+        logger.error("INT8 ONNX export skipped: FP32 source %s does not exist.", fp32_onnx_path)
+        return {}
+    try:
+        from onnxruntime.quantization import QuantType, quantize_dynamic
+
+        int8_onnx_path.parent.mkdir(parents=True, exist_ok=True)
+        quantize_dynamic(
+            model_input=str(fp32_onnx_path),
+            model_output=str(int8_onnx_path),
+            weight_type=QuantType.QInt8,
+            per_channel=True,
+            use_external_data_format=False,
+        )
+    except EXPORT_ERRORS:
+        logger.exception("INT8 ONNX quantization failed for %s", int8_onnx_path)
+        return {}
+    return {ONNX_INT8_VARIANT.key: int8_onnx_path}
+
+
 def llm_pt_payload(model: nn.Module, model_key: str) -> dict[str, Any]:
     """The LLM ``.pt`` payload: ``model_state`` and ``metadata`` (the suite's dict format).
 
@@ -263,7 +287,7 @@ def export_llm_tri_format(
     target_dir.mkdir(parents=True, exist_ok=True)
 
     dist_dir = target_dir / "dist" / "kaggle"
-    dirs = {name: dist_dir / name for name in ("pytorch", "onnx_fp32", "onnx_fp16")}
+    dirs = {name: dist_dir / name for name in ("pytorch", "onnx_fp32", "onnx_fp16", "onnx_int8")}
     for variation_dir in dirs.values():
         variation_dir.mkdir(parents=True, exist_ok=True)
 
@@ -292,6 +316,11 @@ def export_llm_tri_format(
     # 3. ONNX FP16 with Integrated Weights (.onnx)
     exported_files.update(
         _export_fp16_integrated(fp32_onnx_path, dirs["onnx_fp16"] / f"{binary_stem}.onnx")
+    )
+
+    # 4. ONNX INT8 Quantized (_INT8.onnx)
+    exported_files.update(
+        _export_int8_integrated(fp32_onnx_path, dirs["onnx_int8"] / f"{binary_stem}_INT8.onnx")
     )
 
     return exported_files
