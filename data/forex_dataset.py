@@ -278,8 +278,8 @@ class ForexDataset(ForexIndexMixin, Dataset):
     ):
         """Return the window of ``other_tf`` aligned to a legacy shard row (zeros if absent)."""
         other_target_len = TIMEFRAME_LOOKBACK.get(other_tf, 168)
-        yr_identifier = str(key[2]) if len(key) > 2 else ""
-        candidate_keys = self.legacy_shards.tf_map.get((str(key[0]), other_tf, yr_identifier), [])
+        yr_identifier = key[2] if len(key) > 2 else ""
+        candidate_keys = self.legacy_shards.tf_map.get((key[0], other_tf, yr_identifier), [])
         if not candidate_keys:
             return torch.zeros(other_target_len, n_features)
 
