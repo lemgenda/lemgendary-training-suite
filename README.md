@@ -115,6 +115,17 @@
   - **Remediation**: Unwrapped `base_model.model.model` first and guarded
     `getattr(hidden_out, "last_hidden_state", None)`.
   - **Verification**: `python -m py_compile models/generic_causal_llm.py`
+- **[PATHOLOGY-NEW] `EncodeError` on >2 GB FP16 ONNX Export (`ByteSize`)**
+  (`training/export/onnx_weights.py`)
+  - **Symptom / Recognition**: Exporting `ai_helper_lemgend` in FP16 (~3.09 GB)
+    raised `google.protobuf.message.EncodeError: Failed to serialize proto`
+    inside `save_proto()`.
+  - **Root Cause**: `save_proto()` called `model.ByteSize()` on an in-memory
+    >2 GB `ModelProto` before `uses_sidecar()` could route weights to
+    `.onnx.data`.
+  - **Remediation**: Checked `proto_weight_bytes(model) > PROTOBUF_LIMIT_BYTES`
+    first and caught `EncodeError` around `model.ByteSize()`.
+  - **Verification**: `python -m py_compile training/export/onnx_weights.py`
 
 ### [v16.9.262] - 2026-12-02
 

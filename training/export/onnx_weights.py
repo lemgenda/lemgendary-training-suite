@@ -21,6 +21,7 @@ import shutil
 from enum import Enum
 from pathlib import Path
 
+from google.protobuf.message import EncodeError
 import numpy as np
 import onnx
 from onnx import helper
@@ -99,7 +100,14 @@ def save_proto(model: onnx.ModelProto, onnx_path: Path, layout: WeightLayout) ->
     """
     onnx_path.parent.mkdir(parents=True, exist_ok=True)
     data_path = _clear_sidecar(onnx_path)
-    external = uses_sidecar(layout, max(model.ByteSize(), proto_weight_bytes(model)))
+    weight_bytes = proto_weight_bytes(model)
+    if layout is WeightLayout.SIDECAR or weight_bytes > PROTOBUF_LIMIT_BYTES:
+        external = True
+    else:
+        try:
+            external = uses_sidecar(layout, max(model.ByteSize(), weight_bytes))
+        except EncodeError:
+            external = True
     if external:
         onnx.save_model(
             model,
