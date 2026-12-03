@@ -31,13 +31,13 @@ v2.1 Changes (retained):
 
 from __future__ import annotations
 
-import bisect
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import torch
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, default_collate
 
 from data.forex_index import ForexIndexMixin, ForexSelection, LegacyShardStore, ParquetStore
 from data.forex_roots import discover_shard_roots
@@ -47,6 +47,34 @@ from data.forex_spec import EXTENDED_PAIRS, PAIR_PIP_SCALE, TIMEFRAME_LOOKBACK
 logger = logging.getLogger("lemtrain.data.forex_dataset")
 
 DEFAULT_TIMEFRAMES = [1, 5, 15, 60, 240, 1440]
+_DEFAULT_FEATURES_PER_BAR = 14
+
+
+class PrecollatedForexBatch:
+    """Marker wrapper for a pre-stacked batch produced inside ``ForexDataset.__getitems__``."""
+
+    __slots__ = ("batch",)
+
+    def __init__(
+        self, batch: tuple[dict[int, torch.Tensor], dict[str, torch.Tensor], torch.Tensor]
+    ):
+        self.batch = batch
+
+
+def collate_forex_batch(batch: Any) -> Any:
+    """Zero-copy pass-through for ``PrecollatedForexBatch``; falls back to ``default_collate``."""
+    if isinstance(batch, PrecollatedForexBatch):
+        return batch.batch
+    return default_collate(batch)
+
+
+def _write_window_into(dst: np.ndarray, b: int, src: np.ndarray, target_len: int) -> None:
+    """Copy right-aligned ``src`` into pre-zeroed ``dst[b]`` without intermediate padding arrays."""
+    cur = src.shape[0]
+    if cur >= target_len:
+        dst[b] = src[-target_len:]
+    elif cur > 0:
+        dst[b, target_len - cur :] = src
 
 
 @dataclass(frozen=True)
@@ -89,6 +117,7 @@ class ForexDataset(ForexIndexMixin, Dataset):
         self.legacy_shards = LegacyShardStore()
         self._index = []
         self.all_samples = []
+        self._precollate_batches = False
 
         self.build_index()
 
@@ -223,22 +252,33 @@ class ForexDataset(ForexIndexMixin, Dataset):
         }
         return labels, torch.tensor(p_idx, dtype=torch.long)
 
+    def _get_parquet_align_table(self, yr_name: str, other_tf: int) -> np.ndarray:
+        """Return O(1) ``int32[total_rows]`` mapping any row in ``yr_name`` to ``other_tf`` row."""
+        key = (yr_name, other_tf)
+        existing = self.parquet_store.tf_align_tables.get(key)
+        if existing is not None:
+            return existing
+
+        cache = self.parquet_store.caches[yr_name]
+        table = np.full(cache.total_rows, -1, dtype=np.int32)
+        for (pair_name, prim_tf, y_key), prim_rows in self.parquet_store.tf_rows.items():
+            if y_key != yr_name or len(prim_rows) == 0:
+                continue
+            if prim_tf == other_tf:
+                table[prim_rows] = prim_rows
+            else:
+                align = self._get_parquet_alignment(pair_name, prim_tf, other_tf, yr_name)
+                if align is not None:
+                    other_rows, mapped = align
+                    table[prim_rows] = other_rows[mapped]
+        self.parquet_store.tf_align_tables[key] = table
+        return table
+
     def _parquet_aligned_row(self, primary: tuple, other_tf: int) -> int | None:
         """Return the ``other_tf`` row aligned to a Parquet row, or ``None`` when unaligned."""
-        pair_name, tf, yr_name, row = primary
-        align = self._get_parquet_alignment(pair_name, tf, other_tf, yr_name)
-        if align is None:
-            return None
-
-        other_rows, mapped = align
-        prim_rows = self.parquet_store.tf_rows.get((pair_name, tf, yr_name))
-        if prim_rows is None or len(prim_rows) == 0:
-            return None
-
-        pos = bisect.bisect_left(prim_rows, row)
-        if pos >= len(prim_rows) or int(prim_rows[pos]) != int(row):
-            return None
-        return int(other_rows[int(mapped[pos])])
+        _pair_name, _tf, yr_name, row = primary
+        aligned = int(self._get_parquet_align_table(yr_name, other_tf)[row])
+        return aligned if aligned >= 0 else None
 
     def _parquet_other_window(self, primary: tuple, other_tf: int, n_features: int):
         """Return the window of ``other_tf`` aligned to a Parquet row (zeros when unaligned)."""
@@ -352,17 +392,77 @@ class ForexDataset(ForexIndexMixin, Dataset):
             return self._parquet_item(p_idx, tf, key[1], row)
         return self._legacy_item(p_idx, tf, key, row)
 
+    def _precollated_parquet_batch(self, entries: list[tuple]) -> PrecollatedForexBatch:
+        """Assemble a contiguous pre-stacked batch directly from Parquet caches in one pass."""
+        bsz = len(entries)
+        active_tfs = self.selection.active_timeframes
+        first_yr = entries[0][2][1]
+        first_row = entries[0][3]
+        n_features = int(self.parquet_store.caches[first_yr].get_row_features(first_row).shape[1])
+
+        tf_lens = {tf: TIMEFRAME_LOOKBACK.get(tf, 168) for tf in active_tfs}
+        tf_bufs = {
+            tf: np.zeros((bsz, tf_lens[tf], n_features), dtype=np.float32) for tf in active_tfs
+        }
+        dir_arr = np.empty(bsz, dtype=np.int64)
+        mag_arr = np.empty((bsz, 2), dtype=np.float32)
+        pair_arr = np.empty(bsz, dtype=np.int64)
+
+        caches = self.parquet_store.caches
+        metas = self.parquet_store.meta
+        stress = self.selection.spread_stress_pips
+
+        for b, (p_idx, prim_tf, key, row) in enumerate(entries):
+            yr_name = key[1]
+            cache = caches[yr_name]
+            meta = metas[yr_name]
+            pair_arr[b] = p_idx
+            dir_arr[b] = int(meta["y_dir"][row])
+
+            scale = float(meta["pip_scale"][row])
+            mag_tp = float(meta["tp_pips"][row]) / scale
+            mag_sl = float(meta["sl_pips"][row]) / scale
+            if stress > 0.0:
+                delta = stress / scale
+                mag_tp = max(0.0, mag_tp - delta)
+                mag_sl = mag_sl + delta
+            mag_arr[b, 0] = mag_tp
+            mag_arr[b, 1] = mag_sl
+
+            for t_rung in active_tfs:
+                t_len = tf_lens[t_rung]
+                if t_rung == prim_tf:
+                    _write_window_into(tf_bufs[t_rung], b, cache.get_row_features(row), t_len)
+                else:
+                    aligned = int(self._get_parquet_align_table(yr_name, t_rung)[row])
+                    if aligned >= 0:
+                        _write_window_into(
+                            tf_bufs[t_rung], b, cache.get_row_features(aligned), t_len
+                        )
+
+        tf_tensors = {tf: torch.from_numpy(buf) for tf, buf in tf_bufs.items()}
+        labels = {
+            "direction": torch.from_numpy(dir_arr),
+            "magnitude": torch.from_numpy(mag_arr),
+        }
+        return PrecollatedForexBatch((tf_tensors, labels, torch.from_numpy(pair_arr)))
+
     def __getitems__(self, indices: list[int]):
-        """Batch-level fetch hook used by PyTorch DataLoader to avoid per-item dispatch."""
+        """Batch-level fetch hook; returns a single ``PrecollatedForexBatch`` when enabled."""
         if len(self._index) == 0:
             empty = self[0]
             return [empty for _ in indices]
         idx_list = self._index
+        entries = [idx_list[i] for i in indices]
+        if self._precollate_batches and all(
+            isinstance(e[2], tuple) and len(e[2]) == 2 and e[2][0] == "parquet" for e in entries
+        ):
+            return self._precollated_parquet_batch(entries)
+
         parquet_item = self._parquet_item
         legacy_item = self._legacy_item
         out = []
-        for index in indices:
-            p_idx, tf, key, row = idx_list[index]
+        for p_idx, tf, key, row in entries:
             if isinstance(key, tuple) and len(key) == 2 and key[0] == "parquet":
                 out.append(parquet_item(p_idx, tf, key[1], row))
             else:

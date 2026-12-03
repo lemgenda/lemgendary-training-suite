@@ -30,8 +30,69 @@ Drop-in usage
     sampler.set_epoch(epoch)
 """
 
+import math
+import os
+
 import numpy as np
+import torch.distributed as dist
 from torch.utils.data import Sampler
+
+_TEMPORAL_MICRO_CHUNK = 256
+
+
+def _rank_world() -> tuple[int, int]:
+    """Return ``(rank, world_size)`` from ``torch.distributed`` or ``torchrun`` environment."""
+    if dist.is_available() and dist.is_initialized():
+        return dist.get_rank(), dist.get_world_size()
+    world = int(os.environ.get("WORLD_SIZE", "1"))
+    rank = int(os.environ.get("RANK", "0"))
+    if world > 1 and 0 <= rank < world:
+        return rank, world
+    return 0, 1
+
+
+def _shuffle_within_group(idxs: list[int], rng: np.random.Generator) -> list[int]:
+    """Permute a row group in temporal micro-chunks so aligned M1/M5 row groups stay cached."""
+    n = len(idxs)
+    if n <= 1:
+        return list(idxs)
+    if n <= _TEMPORAL_MICRO_CHUNK:
+        return rng.permutation(idxs).tolist()
+    chunks = [idxs[i : i + _TEMPORAL_MICRO_CHUNK] for i in range(0, n, _TEMPORAL_MICRO_CHUNK)]
+    rng.shuffle(chunks)
+    out: list[int] = []
+    for chunk in chunks:
+        if len(chunk) > 1:
+            out.extend(rng.permutation(chunk).tolist())
+        else:
+            out.extend(chunk)
+    return out
+
+
+def _interleave_worker_streams(stream: list[int], num_workers: int, batch_size: int) -> list[int]:
+    """Interleave ``num_workers`` contiguous sub-streams at ``batch_size`` granularity.
+
+    PyTorch ``DataLoader`` dispatches batch ``b`` to worker ``b % num_workers``. Interleaving
+    ``num_workers`` disjoint segments of ``stream`` by ``batch_size`` ensures each worker reads
+    its own contiguous sequence of row groups without duplicating another worker's cache misses.
+    """
+    if num_workers <= 1 or batch_size <= 0:
+        return stream
+    full_batches_per_worker = len(stream) // (num_workers * batch_size)
+    if full_batches_per_worker <= 1:
+        return stream
+    span = full_batches_per_worker * batch_size
+    sub_streams = [stream[w * span : (w + 1) * span] for w in range(num_workers)]
+    out: list[int] = []
+    for b in range(full_batches_per_worker):
+        start = b * batch_size
+        end = start + batch_size
+        for w in range(num_workers):
+            out.extend(sub_streams[w][start:end])
+    tail_start = num_workers * span
+    if tail_start < len(stream):
+        out.extend(stream[tail_start:])
+    return out
 
 
 def _parquet_meta(dataset) -> dict:
@@ -61,13 +122,16 @@ def _locality_key(parquet_meta: dict, key, row):
 
 class RowGroupAwareSampler(Sampler):
     """
-    Shuffles at the row-group level, sequential within a group.
+    Shuffles at the row-group level with DDP rank sharding and per-worker stream locality.
     """
 
     def __init__(self, dataset, shuffle: bool = True, seed: int = 42):
         self.shuffle = shuffle
         self.seed = seed
         self.epoch = 0
+        self._num_workers = 0
+        self._batch_size = 0
+        self._rank, self._world_size = _rank_world()
 
         # Bucket sample indices by their locality key.
         #   Parquet:     ('parquet', year, row_group_id)
@@ -80,7 +144,7 @@ class RowGroupAwareSampler(Sampler):
         for i, entry in enumerate(index):
             try:
                 _p_idx, _tf, key, row = entry
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 self._flat_order.append(i)
                 continue
 
@@ -90,6 +154,12 @@ class RowGroupAwareSampler(Sampler):
 
         self._group_keys = list(self._groups.keys())
 
+    def configure_workers(self, num_workers: int, batch_size: int) -> None:
+        """Record active DataLoader ``num_workers`` and ``batch_size`` for stream interleaving."""
+        self._num_workers = max(0, num_workers)
+        self._batch_size = max(0, batch_size)
+        self._rank, self._world_size = _rank_world()
+
     @property
     def num_groups(self) -> int:
         """Number of cache-locality groups the sampler shuffles between."""
@@ -98,22 +168,55 @@ class RowGroupAwareSampler(Sampler):
     def set_epoch(self, epoch: int):
         """Reseed shuffling for a new epoch."""
         self.epoch = epoch
+        self._rank, self._world_size = _rank_world()
+
+    def _fit_rank_length(self, stream: list[int], target_len: int) -> list[int]:
+        """Pad or trim ``stream`` to ``target_len`` so every DDP rank runs identical step counts."""
+        if target_len <= 0:
+            return []
+        if len(stream) >= target_len:
+            return stream[:target_len]
+        if not stream:
+            return self._flat_order[:target_len]
+        reps = math.ceil(target_len / len(stream))
+        return (stream * reps)[:target_len]
 
     def __iter__(self):
+        target_len = len(self)
+        if target_len == 0:
+            return
         if not self.shuffle:
-            yield from self._flat_order
+            if self._world_size > 1:
+                base = self._flat_order[self._rank :: self._world_size]
+                yield from self._fit_rank_length(base, target_len)
+            else:
+                yield from self._flat_order
             return
 
         rng = np.random.default_rng(self.seed + self.epoch)
 
         keys = list(self._group_keys)
         rng.shuffle(keys)
+        if self._world_size > 1 and len(keys) >= self._world_size:
+            rank_keys = keys[self._rank :: self._world_size]
+        else:
+            rank_keys = keys
 
-        for k in keys:
-            idxs = self._groups[k]
-            if len(idxs) > 1:
-                idxs = list(rng.permutation(idxs))
-            yield from idxs
+        rank_rng = np.random.default_rng(self.seed + self.epoch * 1009 + self._rank)
+        stream: list[int] = []
+        for k in rank_keys:
+            stream.extend(_shuffle_within_group(self._groups[k], rank_rng))
+
+        if self._world_size > 1:
+            if len(keys) < self._world_size:
+                stream = stream[self._rank :: self._world_size]
+            stream = self._fit_rank_length(stream, target_len)
+
+        stream = _interleave_worker_streams(stream, self._num_workers, self._batch_size)
+        yield from stream
 
     def __len__(self):
-        return len(self._flat_order)
+        total = len(self._flat_order)
+        if total == 0 or self._world_size <= 1:
+            return total
+        return math.ceil(total / self._world_size)

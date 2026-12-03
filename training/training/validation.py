@@ -21,7 +21,7 @@ from training.data.resumable_sampler import resume_start_batch
 from training.hardware.device_memory import is_out_of_memory, release_device_memory
 from training.training.amp import get_autocast_context
 from training.training.context import TrainingContext
-from training.training.epoch import _unpack_batch
+from training.training.epoch import _unpack_batch, invoke_model_forward
 from training.training.step_progress import (
     BatchClock,
     batch_progress_line,
@@ -104,7 +104,7 @@ class _ValidationPass:
                 if isinstance(val_out, dict):
                     return val_out.get("preds", inputs), val_out["loss"]
                 return inputs, val_out
-            preds = ctx.models.model(inputs)
+            preds = invoke_model_forward(ctx, inputs, task_idx)
             if task_idx is not None:
                 return preds, ctx.models.criterion(preds, targets, task_idx)
             return preds, ctx.models.criterion(preds, targets)

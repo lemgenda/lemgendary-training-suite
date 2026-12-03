@@ -176,8 +176,16 @@ def build_train_loader(
 
     if opts.collate_fn is not None:
         kwargs["collate_fn"] = opts.collate_fn
+    elif is_forex:
+        from data.forex_dataset import collate_forex_batch
+
+        if hasattr(dataset, "_precollate_batches"):
+            setattr(dataset, "_precollate_batches", True)
+        kwargs["collate_fn"] = collate_forex_batch
 
     if opts.sampler is not None:
+        if hasattr(opts.sampler, "configure_workers"):
+            opts.sampler.configure_workers(num_workers=workers, batch_size=batch_size)
         kwargs.update(sampler=opts.sampler, batch_size=batch_size, drop_last=opts.drop_last)
     else:
         # Epoch-seeded and resumable; shards across DDP ranks like DistributedSampler.
@@ -225,11 +233,17 @@ def build_val_loader(
     workers = topology.val_num_workers if over.num_workers is None else over.num_workers
     pin = topology.pin_memory if over.pin_memory is None else over.pin_memory
 
+    val_batch_sampler = ResumableBatchSampler(
+        _dataset_len(dataset), batch_size, shuffle=False, drop_last=False
+    )
+    if is_forex:
+        # Forex validation computes chronological trade equity/drawdown across the full fold.
+        val_batch_sampler.rank = 0
+        val_batch_sampler.world_size = 1
+
     kwargs: dict[str, Any] = {
-        # In order, resumable, sharded across DDP ranks like DistributedSampler.
-        "batch_sampler": ResumableBatchSampler(
-            _dataset_len(dataset), batch_size, shuffle=False, drop_last=False
-        ),
+        # In order, resumable, sharded across DDP ranks like DistributedSampler (unsharded for FX).
+        "batch_sampler": val_batch_sampler,
         "num_workers": workers,
         # Validation runs every epoch over a dataset that is never resized, so its workers
         # are kept alive instead of re-spawned (and the dataset re-pickled) each epoch, when
@@ -251,6 +265,12 @@ def build_val_loader(
         kwargs["prefetch_factor"] = _val_prefetch_factor(dataset, opts)
     if opts.collate_fn is not None:
         kwargs["collate_fn"] = opts.collate_fn
+    elif is_forex:
+        from data.forex_dataset import collate_forex_batch
+
+        if hasattr(dataset, "_precollate_batches"):
+            setattr(dataset, "_precollate_batches", True)
+        kwargs["collate_fn"] = collate_forex_batch
 
     logger.info(
         "Building validation DataLoader: batch_size=%d, num_workers=%d, pin_memory=%s",

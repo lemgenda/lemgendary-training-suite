@@ -116,7 +116,8 @@ def _default_val_workers(env: str, num_workers: int, cfg: dict[str, Any]) -> int
     if isinstance(cfg_val, int) and cfg_val >= 0:
         return cfg_val
     if env in {"kaggle", "colab"}:
-        return 2
+        world_size = max(1, int(os.environ.get("WORLD_SIZE", "1")))
+        return 1 if world_size > 1 else 2
     if num_workers == 0:
         return 0
     # Scale validation workers proportionally to avoid stalling evaluation
@@ -146,11 +147,14 @@ def compute_worker_topology(
     available_ram_gb = _available_ram_gb()
     num_threads = _set_cpu_threads(env, cpu_count)
 
+    resolved_dev = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
     # Determine training workers
     if user.train is not None:
         num_workers = user.train
-    elif is_forex:
-        # Time-series datasets stream efficiently from memory/mmap; multi-process adds IPC overhead
+    elif is_forex and (sys.platform in SPAWN_PLATFORMS or resolved_dev.type == "cpu"):
+        # Pathology 24: spawn platforms (Windows/macOS) duplicate heap across workers;
+        # Linux CUDA/XLA forks CoW cleanly and needs workers to decompress Parquet shards.
         num_workers = 0
     else:
         num_workers = _default_train_workers(
@@ -249,6 +253,13 @@ def dataloader_worker_init_fn(worker_id: int) -> None:
     SIGINT and resetting SIGTERM ensures that the main process controls graceful shutdown,
     preventing 'RuntimeError: DataLoader worker exited unexpectedly' and broken pipes.
     """
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("MKL_NUM_THREADS", "1")
+    try:
+        torch.set_num_threads(1)
+    except RuntimeError as exc:
+        logger.debug("DataLoader worker %d could not set torch threads: %s", worker_id, exc)
+
     try:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
     except (ValueError, OSError) as exc:

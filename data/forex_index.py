@@ -12,7 +12,7 @@ import numpy as np
 import pyarrow.parquet as pq
 
 from data.forex_shards import ParquetRowGroupCache, load_shard
-from data.forex_spec import ALIAS_PAIRS, PAIR_INDEX
+from data.forex_spec import ALIAS_PAIRS, PAIR_INDEX, PAIR_PIP_SCALE
 
 logger = logging.getLogger("lemtrain.data.forex_dataset")
 
@@ -163,6 +163,7 @@ class ParquetStore:
     tf_rows: dict[tuple, np.ndarray] = field(default_factory=dict)
     tf_ts: dict[tuple, np.ndarray] = field(default_factory=dict)
     alignment_cache: dict[tuple, Any] = field(default_factory=dict)
+    tf_align_tables: dict[tuple[str, int], np.ndarray] = field(default_factory=dict)
 
 
 def _matching_rows(meta: dict, selection: ForexSelection, yr_name: str):
@@ -248,8 +249,14 @@ class ForexIndexMixin:
         self.parquet_store.caches[yr_name] = cache
         meta_tbl = pq.read_table(p_path, columns=_META_COLUMNS)
         meta = {col: meta_tbl[col].to_numpy() for col in _META_COLUMNS if col != "pair"}
-        meta = {"pair": meta_tbl["pair"].to_numpy(zero_copy_only=False), **meta}
+        pair_col = meta_tbl["pair"].to_numpy(zero_copy_only=False)
+        meta = {"pair": pair_col, **meta}
         meta["rg_of_row"] = cache.row_group_of_rows()
+        unique_pairs, inv = np.unique(pair_col, return_inverse=True)
+        scale_lut = np.array(
+            [PAIR_PIP_SCALE.get(str(p), 1.0) for p in unique_pairs], dtype=np.float32
+        )
+        meta["pip_scale"] = scale_lut[inv]
         self.parquet_store.meta[yr_name] = meta
 
         entries, tf_rows, tf_ts = _matching_rows(meta, self.selection, yr_name)

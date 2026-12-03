@@ -15,13 +15,12 @@ forex_predictor:
   filename: ForexPredictor
   checkpoint: ForexPredictorWeights_FP32.pth
   input_size: null
-  batch_size: 2048
+  batch_size: 512
   learning_rate: 0.0001
   loss_fn: forex_dual
   dataset_type: forex
   preferred_parallel: ddp
   loader:
-    num_workers: 4
     persistent_workers: true
     prefetch_factor: 4
   find_unused_parameters: false

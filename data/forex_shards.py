@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import bisect
+from collections import OrderedDict
 import logging
 import os
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
+import psutil
 import pyarrow.parquet as pq
 import torch
 
@@ -18,6 +19,20 @@ from data.forex_spec import (
 logger = logging.getLogger("lemtrain.data.forex_dataset")
 
 
+def _default_max_cached_groups() -> int:
+    """Scale row-group LRU capacity to host RAM (32 on >=16 GB hosts like Kaggle, else 12)."""
+    try:
+        ram_gb = psutil.virtual_memory().total / (1024**3)
+    except OSError:
+        return 12
+    world_size = max(1, int(os.environ.get("WORLD_SIZE", "1")))
+    if ram_gb >= 24.0:
+        return 32 if world_size <= 1 else 24
+    if ram_gb >= 16.0:
+        return 20 if world_size <= 1 else 16
+    return 12
+
+
 def safe_from_numpy(arr: np.ndarray) -> torch.Tensor:
     """Convert a NumPy array to a writable, C-contiguous float32 PyTorch tensor."""
     if arr.dtype == np.float32 and arr.flags["C_CONTIGUOUS"] and arr.flags["WRITEABLE"]:
@@ -25,36 +40,105 @@ def safe_from_numpy(arr: np.ndarray) -> torch.Tensor:
     return torch.from_numpy(np.array(arr, dtype=np.float32, copy=True))
 
 
+class _DecodedRowGroup:
+    """Flat contiguous float32 buffer + per-row slice metadata for one Parquet row group."""
+
+    __slots__ = ("flat", "offsets", "seq_lens", "n_feats", "fallback_rows")
+
+    def __init__(
+        self,
+        flat: np.ndarray | None,
+        offsets: np.ndarray | None,
+        seq_lens: np.ndarray,
+        n_feats: np.ndarray,
+        fallback_rows: list[np.ndarray] | None = None,
+    ) -> None:
+        self.flat = flat
+        self.offsets = offsets
+        self.seq_lens = seq_lens
+        self.n_feats = n_feats
+        self.fallback_rows = fallback_rows
+
+    def row(self, rg_offset: int) -> np.ndarray:
+        """Return a zero-copy float32 view of ``rg_offset`` with shape ``(seq_len, n_features)``."""
+        if self.fallback_rows is not None:
+            return self.fallback_rows[rg_offset]
+        assert self.flat is not None and self.offsets is not None
+        start = int(self.offsets[rg_offset])
+        end = int(self.offsets[rg_offset + 1])
+        s_len = int(self.seq_lens[rg_offset])
+        n_f = int(self.n_feats[rg_offset])
+        return self.flat[start:end].reshape(s_len, n_f)
+
+
 class ParquetRowGroupCache:
     """
-    Process-safe LRU cache for Parquet row groups.
+    Fork-safe, O(1) LRU cache for Parquet row groups.
 
-    Row groups are decoded to per-row numpy arrays at cache-fill time, not
-    on every access. Under the RowGroupAwareSampler this turns a cache hit
-    from a ~5 ms pyarrow scalar extraction into a ~3 microsecond numpy
-    slice.
+    Opens ``pyarrow.parquet.ParquetFile`` lazily per worker PID (never shared
+    across ``fork()`` and never pickled across ``spawn``), avoiding shared file-
+    descriptor and Arrow thread-pool contention across DataLoader workers.
 
-    Memory: each cached row group holds ~5000 decoded rows. Row sizes vary
-    by timeframe (feature width is fixed at 14, seq_len varies 90..512).
-    Worst case ~5000 * 512 * 14 * 4 bytes ≈ 140 MB per group. With 12
-    groups that's ~1.7 GB peak. On Kaggle (30 GB RAM) this is negligible;
-    on a 4 GB local machine, consider lowering max_cached_groups to 4.
+    Row groups are decoded in a single flat C buffer copy instead of a 5,000-row
+    Python loop, and indexed in O(1) via precomputed ``_rg_of_row`` /
+    ``_rg_offset_of_row`` arrays and an ``OrderedDict`` LRU.
     """
 
-    def __init__(self, parquet_path: str, max_cached_groups: int = 12):
+    def __init__(self, parquet_path: str, max_cached_groups: int | None = None):
         self.parquet_path = parquet_path
-        self.max_cached = max_cached_groups
-        self.pf = pq.ParquetFile(parquet_path)
-        self._cache = {}
-        self._lru_order = []
+        self.max_cached = (
+            max_cached_groups if max_cached_groups is not None else _default_max_cached_groups()
+        )
+        self._pf: pq.ParquetFile | None = None
+        self._pf_pid: int | None = None
+        self._cache: OrderedDict[int, _DecodedRowGroup] = OrderedDict()
 
-        metadata = self.pf.metadata
-        self.rg_starts = []
+        pf = pq.ParquetFile(parquet_path)
+        metadata = pf.metadata
+        num_rgs = pf.num_row_groups
+        self.rg_starts: list[int] = []
+        rg_lengths: list[int] = []
         curr = 0
-        for i in range(self.pf.num_row_groups):
+        for i in range(num_rgs):
+            n_r = metadata.row_group(i).num_rows
             self.rg_starts.append(curr)
-            curr += metadata.row_group(i).num_rows
+            rg_lengths.append(n_r)
+            curr += n_r
         self.total_rows = curr
+
+        # Precompute O(1) row -> (rg_idx, rg_offset) lookup tables (shared CoW across fork).
+        self._rg_of_row = np.empty(self.total_rows, dtype=np.int32)
+        self._rg_offset_of_row = np.empty(self.total_rows, dtype=np.int32)
+        for rg_idx, (rg_start, n_r) in enumerate(zip(self.rg_starts, rg_lengths, strict=False)):
+            rg_end = rg_start + n_r
+            self._rg_of_row[rg_start:rg_end] = rg_idx
+            self._rg_offset_of_row[rg_start:rg_end] = np.arange(n_r, dtype=np.int32)
+        del pf
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Drop unpicklable Arrow reader and transient decoded cache when spawning workers."""
+        state = self.__dict__.copy()
+        state["_pf"] = None
+        state["_pf_pid"] = None
+        state["_cache"] = OrderedDict()
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+
+    def _reader(self) -> pq.ParquetFile:
+        """Return a process-local ParquetFile reader (reopened automatically after fork)."""
+        pid = os.getpid()
+        if self._pf is None or self._pf_pid != pid:
+            self._pf = pq.ParquetFile(self.parquet_path)
+            self._pf_pid = pid
+            self._cache.clear()
+        return self._pf
+
+    @property
+    def pf(self) -> pq.ParquetFile:
+        """Process-local ParquetFile handle."""
+        return self._reader()
 
     @property
     def num_row_groups(self) -> int:
@@ -64,58 +148,71 @@ class ParquetRowGroupCache:
     @property
     def metadata(self):
         """Parquet file metadata."""
-        return self.pf.metadata
+        return self._reader().metadata
 
     def row_group_of_rows(self) -> np.ndarray:
         """Return the row-group number of every row (``RowGroupAwareSampler`` input)."""
-        rg_of_row = np.empty(self.total_rows, dtype=np.int32)
-        for rg_idx in range(self.num_row_groups):
-            rg_start = self.rg_starts[rg_idx]
-            rg_end = (
-                self.rg_starts[rg_idx + 1] if rg_idx + 1 < self.num_row_groups else self.total_rows
-            )
-            rg_of_row[rg_start:rg_end] = rg_idx
-        return rg_of_row
+        return self._rg_of_row
 
-    def _decode_row_group(self, rg_idx: int):
-        """
-        Decode a full row group into a list of numpy arrays, one per row.
-        Runs once per cache miss. Each row is a fresh contiguous numpy
-        buffer, detached from the pyarrow chunked-array machinery, so
-        subsequent reads are pure numpy slicing.
-        """
-        rg_tbl = self.pf.read_row_group(rg_idx, columns=["features", "seq_len", "n_features"])
+    def _decode_row_group(self, rg_idx: int) -> _DecodedRowGroup:
+        """Decode a full row group via single-copy Arrow buffer extraction."""
+        rg_tbl = self._reader().read_row_group(
+            rg_idx, columns=["features", "seq_len", "n_features"]
+        )
         feats = rg_tbl["features"].combine_chunks()
-        seq_lens = rg_tbl["seq_len"].to_numpy()
-        n_feats = rg_tbl["n_features"].to_numpy()
+        seq_lens = np.ascontiguousarray(rg_tbl["seq_len"].to_numpy())
+        n_feats = np.ascontiguousarray(rg_tbl["n_features"].to_numpy())
         num_rows = len(seq_lens)
 
-        decoded = []
+        buffers = feats.buffers()
+        has_flat_buf = (
+            feats.null_count == 0
+            and len(buffers) >= 3
+            and buffers[1] is not None
+            and buffers[2] is not None
+        )
+        if has_flat_buf:
+            off_dtype = np.int64 if feats.type.id == 35 else np.int32  # 35 = large_binary
+            byte_off = feats.offset * np.dtype(off_dtype).itemsize
+            byte_offsets = np.frombuffer(
+                buffers[1], dtype=off_dtype, count=num_rows + 1, offset=byte_off
+            )
+            base_byte = int(byte_offsets[0])
+            total_bytes = int(byte_offsets[-1]) - base_byte
+            float_offsets = np.ascontiguousarray((byte_offsets - base_byte) >> 2, dtype=np.int32)
+            flat = np.frombuffer(
+                buffers[2], dtype=np.float32, count=total_bytes >> 2, offset=base_byte
+            ).copy()
+            return _DecodedRowGroup(
+                flat=flat, offsets=float_offsets, seq_lens=seq_lens, n_feats=n_feats
+            )
+
+        decoded: list[np.ndarray] = []
         append = decoded.append
         for i in range(num_rows):
             buf = feats[i].as_buffer()
             arr = np.frombuffer(buf, dtype=np.float32).reshape(int(seq_lens[i]), int(n_feats[i]))
             append(np.ascontiguousarray(arr))
-        return decoded
+        return _DecodedRowGroup(
+            flat=None, offsets=None, seq_lens=seq_lens, n_feats=n_feats, fallback_rows=decoded
+        )
 
     def get_row_features(self, global_row_idx: int) -> np.ndarray:
-        """Return the decoded feature window for a global row, filling the LRU cache on a miss."""
-        rg_idx = bisect.bisect_right(self.rg_starts, global_row_idx) - 1
-        rg_offset = global_row_idx - self.rg_starts[rg_idx]
+        """Return the decoded feature window for a global row, filling the O(1) LRU on a miss."""
+        rg_idx = int(self._rg_of_row[global_row_idx])
+        rg_offset = int(self._rg_offset_of_row[global_row_idx])
 
-        cached = self._cache.get(rg_idx)
+        cache = self._cache
+        cached = cache.get(rg_idx)
         if cached is None:
             cached = self._decode_row_group(rg_idx)
-            self._cache[rg_idx] = cached
-            self._lru_order.append(rg_idx)
-            if len(self._lru_order) > self.max_cached:
-                evict = self._lru_order.pop(0)
-                self._cache.pop(evict, None)
+            cache[rg_idx] = cached
+            if len(cache) > self.max_cached:
+                cache.popitem(last=False)
         else:
-            self._lru_order.remove(rg_idx)
-            self._lru_order.append(rg_idx)
+            cache.move_to_end(rg_idx)
 
-        return cached[rg_offset]
+        return cached.row(rg_offset)
 
 
 def load_shard(

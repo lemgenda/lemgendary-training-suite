@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import torch
 import yaml
 
 from training.cli_args import (
@@ -333,15 +334,48 @@ def _plan_fold_target(cur: _Curriculum, fold_key: str, current_epoch: int) -> in
     return target_epoch
 
 
+def _preferred_parallel(project_root: str) -> str:
+    """Read ``forex_predictor``'s ``preferred_parallel`` from ``unified_models_v2.yaml``."""
+    cfg_path = os.path.join(project_root, "unified_models_v2.yaml")
+    if not os.path.isfile(cfg_path):
+        return "single"
+    try:
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        return str((data.get(MODEL_KEY) or {}).get("preferred_parallel") or "single")
+    except OSError, yaml.YAMLError:
+        return "single"
+
+
+def _resolve_fold_batch_arg(raw_batch: str, num_gpus: int, use_ddp: bool) -> str:
+    """Under DDP on <=20 GB GPUs (e.g. Kaggle 2x T4), shard global >=1024 CLI batch across GPUs."""
+    if not use_ddp or num_gpus <= 1:
+        return raw_batch
+    try:
+        b_val = int(raw_batch)
+    except TypeError, ValueError:
+        return raw_batch
+    vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
+    if vram_gb < 20.0 and b_val > 512:
+        return str(max(1, b_val // num_gpus))
+    return str(b_val)
+
+
 def _build_fold_command(cur: _Curriculum, fold: int, target_epoch: int) -> list[str]:
-    """Return the ``train.py`` command line for one fold."""
+    """Return the ``train.py`` (or multi-GPU ``launch_ddp.py``) command line for one fold."""
     args = cur.args
-    # 2026: --enable-batch-growth lets the governor raise physical batch
-    # toward VRAM ceiling. Workers default to the env-based count (4 for
-    # Kaggle) — the LRU row-group cache needs them to keep the GPU fed.
+    num_gpus = torch.cuda.device_count() if torch.cuda.is_available() else 0
+    ddp_launcher = os.path.join(cur.paths.project_root, "tools", "launch_ddp.py")
+    use_ddp = (
+        num_gpus > 1
+        and os.path.isfile(ddp_launcher)
+        and _preferred_parallel(cur.paths.project_root) == "ddp"
+    )
+    entry_script = ddp_launcher if use_ddp else cur.paths.train_script
     cmd = [
         sys.executable,
-        cur.paths.train_script,
+        "-u",
+        entry_script,
         "--model",
         MODEL_KEY,
         "--epochs",
@@ -352,7 +386,8 @@ def _build_fold_command(cur: _Curriculum, fold: int, target_epoch: int) -> list[
     ]
 
     if getattr(args, "batch_size", None):
-        cmd.extend(["--batch_size", str(args.batch_size)])
+        b_arg = _resolve_fold_batch_arg(str(args.batch_size), num_gpus, use_ddp)
+        cmd.extend(["--batch_size", b_arg])
 
     if getattr(args, "timeframes", None):
         cmd.append("--timeframes")

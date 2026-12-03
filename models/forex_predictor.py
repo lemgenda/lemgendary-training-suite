@@ -107,21 +107,17 @@ class CausalConv1DBlock(nn.Module):
         """Apply the causal conv block with optional stochastic depth; ``x`` is [B, C, T]."""
         # x: [B, C, T]
         residual = self.shortcut(x)
-        # Stochastic depth: randomly drop entire block during training
-        if (
-            self.training
-            and self.drop_path_rate > 0.0
-            and torch.rand(1).item() < self.drop_path_rate
-        ):
-            return residual
         x = F.pad(x, (self.causal_pad, 0))  # Causal left-pad only
         x = self.conv(x)  # [B, out_channels, T]
         x = self.norm(x.transpose(1, 2)).transpose(1, 2)  # LayerNorm over channels
         x = self.act(x)
         x = self.drop(x)
-        # Scale by survival probability at inference to match expected activation
-        if not self.training and self.drop_path_rate > 0.0:
-            x = x * (1.0 - self.drop_path_rate)
+        if self.training and self.drop_path_rate > 0.0:
+            keep_prob = 1.0 - self.drop_path_rate
+            keep = (
+                torch.rand((x.shape[0], 1, 1), dtype=x.dtype, device=x.device) < keep_prob
+            ).to(x.dtype) / keep_prob
+            x = x * keep
         return x + residual
 
 
@@ -233,13 +229,11 @@ class CrossTimeframeAttention(nn.Module):
                 >= self.tf_dropout
             ).float()
             all_masked = mask.sum(dim=1, keepdim=True) == 0
-            if all_masked.any():
-                rand_idx = torch.randint(
-                    0, tf_feats.shape[1], (tf_feats.shape[0],), device=tf_feats.device
-                )
-                for b in range(tf_feats.shape[0]):
-                    if all_masked[b, 0, 0]:
-                        mask[b, rand_idx[b], 0] = 1.0
+            rand_idx = torch.randint(
+                0, tf_feats.shape[1], (tf_feats.shape[0],), device=tf_feats.device
+            )
+            rescue = F.one_hot(rand_idx, num_classes=tf_feats.shape[1]).unsqueeze(-1).to(mask.dtype)
+            mask = torch.where(all_masked, rescue, mask)
             tf_feats = tf_feats * mask
 
         residual = tf_feats
@@ -600,13 +594,16 @@ class ForexPredictor(nn.Module):
         # new branch stays pair-conditioned like its siblings.
         ref_encoder = next(iter(self.encoders.values()))
         ref_pair_d_model = getattr(ref_encoder, "pair_d_model", self.arch.d_model)
+        pair_d_model = (
+            ref_pair_d_model if isinstance(ref_pair_d_model, int) else self.arch.d_model
+        )
 
         self.encoders[key] = TimeframeEncoder(
             in_features=self.arch.in_features,
             d_model=self.arch.d_model,
             n_layers=self.arch.n_layers,
             dropout=self.arch.dropout,
-            pair_d_model=ref_pair_d_model,
+            pair_d_model=pair_d_model,
         )
         self.active_timeframes.append(new_tf)
 

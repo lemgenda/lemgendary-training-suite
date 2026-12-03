@@ -36,6 +36,14 @@ from training.utils.tensors import to_device
 logger = logging.getLogger("lemtrain.training.epoch")
 
 
+def invoke_model_forward(ctx: TrainingContext, inputs: Any, task_idx: Any) -> Any:
+    """Run ``ctx.models.model`` forwarding ``task_idx`` for pair-conditioned Forex architectures."""
+    raw = ctx.models.raw_model or ctx.models.model
+    if task_idx is not None and getattr(raw, "pair_embed", None) is not None:
+        return ctx.models.model(inputs, task_idx)
+    return ctx.models.model(inputs)
+
+
 def _unpack_batch(batch: Any, device: torch.device) -> tuple[Any, Any, Any]:
     """Unpack batch into inputs, targets, and optional task indicators."""
     if isinstance(batch, (tuple, list)):
@@ -145,7 +153,7 @@ class _TrainingPass:
         if callable(train_step_fn):
             loss_dict = train_step_fn(inputs)
             return loss_dict["loss"] if isinstance(loss_dict, dict) else loss_dict
-        preds = ctx.models.model(inputs)
+        preds = invoke_model_forward(ctx, inputs, task_idx)
         if task_idx is not None:
             return ctx.models.criterion(preds, targets, task_idx)
         return ctx.models.criterion(preds, targets)

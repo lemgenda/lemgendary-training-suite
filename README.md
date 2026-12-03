@@ -28,16 +28,21 @@
 
 #### Features & Architecture (v16.9.263)
 
-- **[FEAT] Config: `forex_predictor` Dual-GPU DDP & Batch 2048**
-  (`unified_models_v2.yaml`)
-  - **Mechanism**: Increased `forex_predictor` `batch_size` from `128` to
-    `2048`, switched `preferred_parallel` from `single` to `ddp`, set
-    `loader` (`num_workers: 4`, `persistent_workers: true`,
-    `prefetch_factor: 4`) to saturate Kaggle's 4 vCPUs,
-    and added `__getitems__` batch-level fetch and `_zero_window_cache` in
-    `data/forex_dataset.py`.
-  - **Verification**: `unified_models_v2.yaml` updated;
-    `python -m py_compile data/forex_dataset.py` (passed).
+- **[FEAT] Forex Multi-GPU DDP & Zero-Copy Parquet Data Pipeline**
+  (`data/forex_shards.py`, `data/forex_index.py`, `data/forex_dataset.py`,
+  `data/forex_sampler.py`, `training/data/loaders.py`,
+  `training/data/workers.py`, `models/forex_predictor.py`,
+  `training/train_forex_curriculum.py`, `training/training/engine.py`,
+  `training/training/epoch.py`, `training/training/validation.py`,
+  `unified_models_v2.yaml`)
+  - **Mechanism**: Enabled `torchrun` DDP in `train_forex_curriculum.py`
+    (`batch_size: 512` per GPU = `1024` global across 2x T4s), added DDP rank
+    sharding + worker-exclusive row-group stream interleaving in
+    `RowGroupAwareSampler`, made `ParquetRowGroupCache` fork-safe with O(1)
+    `OrderedDict` LRU and single-copy flat Arrow buffer decoding, added O(1)
+    alignment tables + `PrecollatedForexBatch` zero-copy collation, and made
+    `ForexPredictor` stochastic depth/masking DDP-safe without CUDA syncs.
+  - **Verification**: `py_compile` on all 11 modules; 38 unit tests passed.
 - **[FEAT] Export & Cloud Hub: LLM `onnx/int8` Variation**
   (`training/export/llm_exporter.py`, `training/export/onnx_variants.py`,
   `training/export/validation.py`, `training/cloud/variations.py`,
@@ -66,6 +71,21 @@
 
 #### Pathologies & Remediations (v16.9.263)
 
+- **[PATHOLOGY-NEW] Kaggle Forex Loader Reset to `num_workers=0` & DP Fallback**
+  (`training/training/engine.py`, `training/data/workers.py`,
+  `training/train_forex_curriculum.py`, `data/forex_shards.py`)
+  - **Symptom / Recognition**: `forex_predictor` on Kaggle 2x T4 capped CPU at
+    `100-200%` (of `400%`) and stalled GPUs at `0%` (`~10 s/it`).
+  - **Root Cause**: `_rebuild_loader_on_directive()` read nonexistent
+    `ctx.models.model_info` instead of `ctx.run.model_info`, resetting
+    `loader` overrides and triggering `is_forex -> num_workers=0`, while
+    `train_forex_curriculum.py` bypassed `launch_ddp.py` (`dp` single-GIL
+    fallback) and `ParquetRowGroupCache` shared `ParquetFile` across `fork()`.
+  - **Remediation**: Read `ctx.run.model_info`, enabled Linux CUDA workers in
+    `workers.py` (preserving Windows `Pathology 24` `num_workers=0`), made
+    `ParquetFile` per-PID lazy, and launched `launch_ddp.py` on multi-GPU.
+  - **Verification**: `tests/unit/test_dynamic_workers.py` and 30-batch
+    local benchmark passed.
 - **[PATHOLOGY-NEW] Notebook Checkpoint Adoption `ENOSPC` Partial Copy**
   (`training/notebooks/cells/model.py`)
   - **Symptom / Recognition**: Copying `progress.pth` into `/kaggle/working`

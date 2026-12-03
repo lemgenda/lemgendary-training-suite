@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 
 import torch
+import torch.distributed as dist
 from torch.utils.data import Sampler
 from torch.utils.data.distributed import DistributedSampler
 
@@ -84,6 +85,20 @@ def _resolve_rebuilt_sampler(raw_sampler: Any, train_ds: Any) -> Sampler[Any] | 
     return None
 
 
+def _resolve_rebuilt_batch(ctx: TrainingContext) -> int:
+    """Resolve micro-batch size for a rebuilt train loader (CLI ``batch_size`` takes priority)."""
+    fallback_batch = loader_batch_size(ctx.data.train_loader, 16)
+    cli_batch = getattr(ctx.run.args, "batch_size", None)
+    if cli_batch is not None and int(cli_batch) > 0:
+        curr_batch = int(cli_batch)
+        ctx.governance.governor.curriculum.current_batch = curr_batch
+        return curr_batch
+    raw_curr_batch = getattr(
+        ctx.governance.governor.curriculum, "current_batch", fallback_batch
+    )
+    return int(raw_curr_batch) if not isinstance(raw_curr_batch, int) else raw_curr_batch
+
+
 def _rebuild_loader_on_directive(ctx: TrainingContext, f_chg: bool, r_chg: bool) -> None:
     """Apply the governor's fraction/resolution/batch to the dataset and rebuild the loader."""
     train_ds = getattr(ctx.data.train_loader, "dataset", None)
@@ -97,18 +112,7 @@ def _rebuild_loader_on_directive(ctx: TrainingContext, f_chg: bool, r_chg: bool)
         )
         if r_chg:
             refit_batch_for_resolution(ctx)
-        fallback_batch = loader_batch_size(ctx.data.train_loader, 16)
-        cli_batch = getattr(ctx.run.args, "batch_size", None)
-        if cli_batch is not None and int(cli_batch) > 0:
-            curr_batch = int(cli_batch)
-            ctx.governance.governor.curriculum.current_batch = curr_batch
-        else:
-            raw_curr_batch = getattr(
-                ctx.governance.governor.curriculum, "current_batch", fallback_batch
-            )
-            curr_batch = (
-                int(raw_curr_batch) if not isinstance(raw_curr_batch, int) else raw_curr_batch
-            )
+        curr_batch = _resolve_rebuilt_batch(ctx)
         raw_acc = getattr(ctx.governance.governor, "current_acc", ctx.data.accumulation_steps)
         ctx.data.accumulation_steps = max(
             1, int(raw_acc) if not isinstance(raw_acc, int) else raw_acc
@@ -116,7 +120,8 @@ def _rebuild_loader_on_directive(ctx: TrainingContext, f_chg: bool, r_chg: bool)
         curr_sampler = _resolve_rebuilt_sampler(
             getattr(ctx.data.train_loader, "sampler", None), train_ds
         )
-        loader_overrides = (getattr(ctx.models, "model_info", None) or {}).get("loader") or {}
+        info = getattr(ctx.run, "model_info", None) or getattr(ctx.models, "model_info", None)
+        loader_overrides = (info or {}).get("loader") or {}
         num_w = (
             ctx.run.args.num_workers
             if hasattr(ctx.run.args, "num_workers") and ctx.run.args.num_workers is not None
@@ -448,7 +453,9 @@ def _format_val_info(score: _EpochScore) -> str:
 
 
 def _print_epoch_summary(ctx: TrainingContext, epoch: int, score: _EpochScore) -> None:
-    """Print the one-line epoch completion summary."""
+    """Print the one-line epoch completion summary (rank 0 only)."""
+    if not is_main_process():
+        return
     sota_star = " [NEW BEST]" if score.is_best else ""
     print(
         f"[EPOCH {epoch}/{ctx.run.total_epochs} COMPLETE] "
@@ -471,7 +478,9 @@ def _snapshot_governor(ctx: TrainingContext) -> _GovernorSnapshot:
 def _record_epoch_telemetry(
     ctx: TrainingContext, epoch: int, score: _EpochScore, snapshot: _GovernorSnapshot
 ) -> None:
-    """Record the epoch in the vault and export history/metrics CSV rows."""
+    """Record the epoch in the vault and export history/metrics CSV rows (rank 0 only)."""
+    if not is_main_process():
+        return
     combined_metrics = score.combined
     lifecycle_manager = ctx.governance.lifecycle_manager
     ctx.governance.vault.record_epoch(
@@ -595,7 +604,9 @@ def _onnx_dummy_shape(ctx: TrainingContext) -> tuple[int, ...]:
 def _save_checkpoints(
     ctx: TrainingContext, epoch: int, score: _EpochScore, best_metrics: dict[str, float]
 ) -> None:
-    """Persist the latest/best checkpoints and vault milestones (post-audit governor state)."""
+    """Persist the latest/best checkpoints and vault milestones (rank 0 only)."""
+    if not is_main_process():
+        return
     raw_model = ctx.models.raw_model if ctx.models.raw_model is not None else ctx.models.model
     checkpoint_payload = progress_payload(
         ctx,
@@ -643,6 +654,8 @@ def maybe_trigger_cloud_sync(ctx: TrainingContext, epoch: int, is_best: bool) ->
     The throttle (``fleet.kaggle_sync_every_epochs`` / ``fleet.kaggle_sync_on_best``) is
     :class:`training.cloud.sync_policy.KaggleSyncPolicy`.
     """
+    if not is_main_process():
+        return
     args = ctx.run.args
     if not (getattr(args, "auto_sync", False) and getattr(args, "env", "local") == "kaggle"):
         return
@@ -792,6 +805,17 @@ def _run_epoch(
         cancel_check=hooks.cancel_check,
         heavy_stride=EPOCH_HEAVY_METRIC_STRIDE,
     )
+    if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
+        loss_t = torch.tensor(
+            [float(train_metrics.get("train_loss", 0.0))],
+            dtype=torch.float64,
+            device=ctx.hardware.device_info.device,
+        )
+        dist.all_reduce(loss_t, op=dist.ReduceOp.AVG)
+        train_metrics = {**train_metrics, "train_loss": float(loss_t.item())}
+        synced = [train_metrics, val_metrics]
+        dist.broadcast_object_list(synced, src=0)
+        train_metrics, val_metrics = synced[0], synced[1]
     score = _score_epoch(ctx, train_metrics, val_metrics)
     score.is_best = score.unmeasured is None and ctx.governance.sota_tracker.record_epoch(
         current_quality=score.current_quality,
