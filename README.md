@@ -28,6 +28,13 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Clean DDP Process Group Teardown Before Post-Training Audit/Sync**
+  (`training/core_loop.py`)
+  - **Mechanism**: Destroyed the DDP process group via
+    `ctx.models.parallel_strategy.cleanup()` before
+    `_conduct_post_training_audit` and rank-0-only export/sync, preventing
+    `rank 0` from hitting an NCCL watchdog timeout (`SIGABRT`) when `rank 1`
+    exits after `session_deadline`.
 - **[FIX] Disable `use_cache` Before `activation_checkpointing_enable` and
   `prepare_model_for_kbit_training`**
   (`models/generic_causal_llm.py`)
