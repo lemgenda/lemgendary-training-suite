@@ -32,8 +32,8 @@
   (`unified_models_v2.yaml`)
   - **Mechanism**: Increased `forex_predictor` `batch_size` from `128` to
     `2048`, switched `preferred_parallel` from `single` to `ddp`, set
-    `loader` (`num_workers: 2`, `persistent_workers: true`,
-    `prefetch_factor: 4`) to match Kaggle's 4-vCPU budget across 2 DDP ranks,
+    `loader` (`num_workers: 4`, `persistent_workers: true`,
+    `prefetch_factor: 4`) to saturate Kaggle's 4 vCPUs,
     and added `__getitems__` batch-level fetch and `_zero_window_cache` in
     `data/forex_dataset.py`.
   - **Verification**: `unified_models_v2.yaml` updated;

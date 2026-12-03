@@ -21,7 +21,7 @@ forex_predictor:
   dataset_type: forex
   preferred_parallel: ddp
   loader:
-    num_workers: 2
+    num_workers: 4
     persistent_workers: true
     prefetch_factor: 4
   find_unused_parameters: false
