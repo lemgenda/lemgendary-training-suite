@@ -55,6 +55,19 @@
 
 #### Pathologies & Remediations (v16.9.263)
 
+- **[PATHOLOGY-NEW] LPIPS Perceptual Loss Non-Finite Input Crash**
+  (`training/losses.py`)
+  - **Symptom / Recognition**: `codeformer` (and any LPIPS-enabled model)
+    crashed with `ValueError: Expected both input arguments to be normalized
+    tensors ... values in range [nan, nan]` when a batch produced `NaN`
+    predictions.
+  - **Root Cause**: `torch.clamp(p_img, 0, 1)` preserves `NaN`s, passing them
+    directly into `torchmetrics` LPIPS instead of letting the training loop's
+    NaN recovery handle the batch.
+  - **Remediation**: Added `torch.isfinite(p_img).all()` /
+    `torch.isfinite(t_img).all()` guard in `_perceptual_loss()` to return
+    `0.0` on non-finite inputs.
+  - **Verification**: `python -m py_compile training/losses.py`
 - **[PATHOLOGY-NEW] Governor `DEEPENING` Resolution Jump Cooldown Starvation**
   (`training/governance/epoch_audit.py`)
   - **Symptom / Recognition**: `upn_v2` remained on `128px` past epoch 100

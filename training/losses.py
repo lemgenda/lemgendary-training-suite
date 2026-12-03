@@ -636,6 +636,8 @@ class CombinedLoss(nn.Module):
         """Compute LPIPS perceptual loss scaled by task weights or default coefficient."""
         if self.perc is None:
             return torch.tensor(0.0, device=p_img.device)
+        if not torch.isfinite(p_img).all() or not torch.isfinite(t_img).all():
+            return torch.tensor(0.0, device=p_img.device, dtype=p_img.dtype)
         p_scaled = torch.clamp(p_img, 0, 1) * 2.0 - 1.0
         t_scaled = torch.clamp(t_img, 0, 1) * 2.0 - 1.0
         raw_lpips = self.perc(p_scaled, t_scaled).view(-1)
