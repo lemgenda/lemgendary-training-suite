@@ -31,10 +31,12 @@
 - **[FEAT] Config: `forex_predictor` Dual-GPU DDP & Batch 2048**
   (`unified_models_v2.yaml`)
   - **Mechanism**: Increased `forex_predictor` `batch_size` from `128` to
-    `2048`, switched `preferred_parallel` from `single` to `ddp`, and set
+    `2048`, switched `preferred_parallel` from `single` to `ddp`, set
     `loader` (`num_workers: 2`, `persistent_workers: true`,
-    `prefetch_factor: 4`) to match Kaggle's 4-vCPU budget across 2 DDP ranks.
-  - **Verification**: `unified_models_v2.yaml` updated.
+    `prefetch_factor: 4`) to match Kaggle's 4-vCPU budget across 2 DDP ranks,
+    and added `__getitems__` batch-level fetch in `data/forex_dataset.py`.
+  - **Verification**: `unified_models_v2.yaml` updated;
+    `python -m py_compile data/forex_dataset.py`.
 - **[FEAT] Export & Cloud Hub: LLM `onnx/int8` Variation**
   (`training/export/llm_exporter.py`, `training/export/onnx_variants.py`,
   `training/export/validation.py`, `training/cloud/variations.py`,

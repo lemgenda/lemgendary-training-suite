@@ -342,3 +342,20 @@ class ForexDataset(ForexIndexMixin, Dataset):
         if isinstance(key, tuple) and len(key) == 2 and key[0] == "parquet":
             return self._parquet_item(p_idx, tf, key[1], row)
         return self._legacy_item(p_idx, tf, key, row)
+
+    def __getitems__(self, indices: list[int]):
+        """Batch-level fetch hook used by PyTorch DataLoader to avoid per-item dispatch."""
+        if len(self._index) == 0:
+            empty = self[0]
+            return [empty for _ in indices]
+        idx_list = self._index
+        parquet_item = self._parquet_item
+        legacy_item = self._legacy_item
+        out = []
+        for index in indices:
+            p_idx, tf, key, row = idx_list[index]
+            if isinstance(key, tuple) and len(key) == 2 and key[0] == "parquet":
+                out.append(parquet_item(p_idx, tf, key[1], row))
+            else:
+                out.append(legacy_item(p_idx, tf, key, row))
+        return out
