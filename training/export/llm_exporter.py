@@ -20,6 +20,7 @@ import gc
 import logging
 import os
 import shutil
+import warnings
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any, cast
@@ -227,7 +228,15 @@ def _export_fp16_integrated(fp32_onnx_path: Path, fp16_onnx_path: Path) -> dict[
         return {}
     try:
         model = onnx.load(str(fp32_onnx_path), load_external_data=True)
-        m16 = convert_proto_to_fp16(model, keep_io_types=True, disable_shape_infer=True)
+        logger.warning(
+            "FP16 conversion will truncate float32 constants with |x| < 1e-7 to +-1e-7 "
+            "(suppressing per-constant onnxconverter_common warnings)."
+        )
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore", category=UserWarning, module=r"onnxconverter_common\.float16"
+            )
+            m16 = convert_proto_to_fp16(model, keep_io_types=True, disable_shape_infer=True)
         del model
         gc.collect()
         data_path = save_proto(m16, fp16_onnx_path, ONNX_FP16_VARIANT.layout)
@@ -327,9 +336,15 @@ def export_llm_tri_format(
     )
 
     # 4. ONNX INT8 Quantized (_INT8.onnx)
-    exported_files.update(
-        _export_int8_integrated(fp32_onnx_path, dirs["onnx_int8"] / f"{binary_stem}_INT8.onnx")
-    )
+    if os.environ.get("KAGGLE_KERNEL_RUN_TYPE") or os.path.exists("/kaggle"):
+        logger.info(
+            "Skipping in-process INT8 ONNX quantization on Kaggle to avoid 30 GB RAM OOM; "
+            "run post-training quantization after train.py exits."
+        )
+    else:
+        exported_files.update(
+            _export_int8_integrated(fp32_onnx_path, dirs["onnx_int8"] / f"{binary_stem}_INT8.onnx")
+        )
 
     if os.environ.get("KAGGLE_KERNEL_RUN_TYPE") or os.path.exists("/kaggle"):
         shutil.rmtree(target_dir / ".export_staging", ignore_errors=True)
