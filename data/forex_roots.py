@@ -45,10 +45,12 @@ def _gdrive_dataset_ids() -> list:
 def _detect_env() -> str:
     """Return ``colab``, ``kaggle`` or the ``ENV`` variable (default ``local``)."""
     env = os.environ.get("ENV", "local")
-    if "colab" in sys.modules or os.path.exists("/content"):
-        env = "colab"
-    elif os.path.exists("/kaggle"):
-        env = "kaggle"
+    if env in ("kaggle", "colab"):
+        return env
+    if os.environ.get("KAGGLE_KERNEL_RUN_TYPE") or os.path.exists("/kaggle"):
+        return "kaggle"
+    if "google.colab" in sys.modules or os.path.exists("/content"):
+        return "colab"
     return env
 
 

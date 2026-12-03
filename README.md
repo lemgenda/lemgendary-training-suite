@@ -56,6 +56,15 @@
 
 #### Pathologies & Remediations (v16.9.263)
 
+- **[PATHOLOGY-NEW] `forex_roots.py` Kaggle Container Misdetected as Colab**
+  (`data/forex_roots.py`)
+  - **Symptom / Recognition**: `forex_predictor` on Kaggle (`--env kaggle`)
+    exited with `[ERROR] Colab requires dataset packages at /content/...`.
+  - **Root Cause**: `_detect_env()` checked `/content` before `/kaggle` and
+    overwrote explicit `ENV=kaggle`.
+  - **Remediation**: Prioritized explicit `ENV` (`kaggle`/`colab`) and
+    `KAGGLE_KERNEL_RUN_TYPE` / `/kaggle` before `google.colab` / `/content`.
+  - **Verification**: `python -m py_compile data/forex_roots.py`
 - **[PATHOLOGY-NEW] LPIPS Perceptual Loss Non-Finite Input Crash**
   (`training/losses.py`)
   - **Symptom / Recognition**: `codeformer` (and any LPIPS-enabled model)
