@@ -82,10 +82,10 @@ def build_optimizer(
     if opt_type == "rmsprop":
         return optim.RMSprop(param_groups, lr=base_lr, eps=eps)
 
-    # Use 8-bit Paged AdamW when bitsandbytes is available and CUDA is active
-    wants_8bit = opt_type in ("paged_adamw_8bit", "adamw_8bit") or (
-        opt_type == "adamw" and torch.cuda.is_available() and config.get("category") == "llm"
-    )
+    # Use 8-bit Paged AdamW only when explicitly requested via optimizer_type.
+    # Standard torch.optim.AdamW avoids bitsandbytes CUDA version mismatches
+    # (e.g. pythonInterface.cpp:578 on Kaggle CUDA 13.4) for LoRA adapters.
+    wants_8bit = opt_type in ("paged_adamw_8bit", "adamw_8bit")
     paged_factory = paged_adamw_8bit() if wants_8bit else None
     if paged_factory is not None:
         try:

@@ -89,6 +89,18 @@
     gated `[VERDICT]` on `status == "completed"`.
   - **Verification**: `tests/unit/test_epoch_budget.py`,
     `tests/unit/test_pathology_audit.py`
+- **[PATHOLOGY-NEW] `bitsandbytes` `PagedAdamW8bit` CUDA 13.4 Crash on LLM**
+  (`training/training/optimizer.py`)
+  - **Symptom / Recognition**: `ai_helper_lemgend` on Kaggle T4x2 (CUDA 13.4)
+    crashed at Batch 36 with
+    `Error invalid argument at line 578 in file /src/csrc/pythonInterface.cpp`.
+  - **Root Cause**: `build_optimizer()` forced `PagedAdamW8bit` for all
+    `category == "llm"` CUDA runs even when `optimizer_type` was `"adamw"`,
+    hitting a `bitsandbytes` CUDA 13.2/13.4 binary mismatch.
+  - **Remediation**: Restricted `PagedAdamW8bit` to explicit
+    `paged_adamw_8bit` / `adamw_8bit` configs so default `adamw` uses
+    `torch.optim.AdamW`.
+  - **Verification**: `python -m py_compile training/training/optimizer.py`
 
 ### [v16.9.262] - 2026-12-02
 
