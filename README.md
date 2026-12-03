@@ -47,11 +47,9 @@
   (`training/export/llm_exporter.py`, `training/export/onnx_variants.py`,
   `training/export/validation.py`, `training/cloud/variations.py`,
   `training/cloud/kaggle_model_sync.py`, `training/cloud/metadata_generator.py`)
-  - **Mechanism**: Added `VariationKey.ONNX_INT8` (`onnx/int8`, `_INT8.onnx`)
-    and `ONNX_INT8_VARIANT` for LLM models, quantizing the FP32 ONNX graph
-    via `onnxruntime.quantization.quantize_dynamic` (`QuantType.QInt8`,
-    `per_channel=True`, `use_external_data_format=False`) while keeping
-    `onnx/fp16` as true FP16.
+  - **Remediation**: Kept `ONNX_INT8` in `VARIATION_BY_KEY` (for explicit
+    `--variation onnx/int8` on LLMs) while restricting `VARIATIONS` /
+    `selected_variations("all")` to the 4 standard variations.
   - **Verification**: `python -m py_compile` on all modified export/cloud
     modules; `tests/unit/test_kaggle_pull.py` (7 passed); regenerated
     `ai_helper_lemgend/model_metadata.yaml`.

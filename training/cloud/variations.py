@@ -72,16 +72,22 @@ VARIATIONS: tuple[KaggleVariation, ...] = (
     PYTORCH_DEFAULT,
     PYTORCH_FP32,
     ONNX_FP16,
+    ONNX_FP32,
+)
+ALL_KNOWN_VARIATIONS: tuple[KaggleVariation, ...] = (
+    PYTORCH_DEFAULT,
+    PYTORCH_FP32,
+    ONNX_FP16,
     ONNX_INT8,
     ONNX_FP32,
 )
-VARIATION_BY_KEY: dict[str, KaggleVariation] = {v.key: v for v in VARIATIONS}
+VARIATION_BY_KEY: dict[str, KaggleVariation] = {v.key: v for v in ALL_KNOWN_VARIATIONS}
 
 
 def selected_variations(choice: str) -> list[str]:
     """Variation keys selected by ``choice`` (``"all"`` or one key); ValueError otherwise."""
     if choice == ALL_VARIATIONS:
-        return list(VARIATION_BY_KEY)
+        return [v.key for v in VARIATIONS]
     if choice not in VARIATION_BY_KEY:
         raise ValueError(
             f"Unknown variation '{choice}'. Allowed: {[ALL_VARIATIONS, *VARIATION_BY_KEY]}"
