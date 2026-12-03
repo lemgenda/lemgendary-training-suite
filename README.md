@@ -104,6 +104,17 @@
     `torch.optim.AdamW`, and skipped incompatible 8-bit optimizer states in
     `restore_optimizer_state()`.
   - **Verification**: `python -m py_compile training/training/optimizer.py`
+- **[PATHOLOGY-NEW] `eval_step` `CausalLMOutputWithPast` AttributeError**
+  (`models/generic_causal_llm.py`)
+  - **Symptom / Recognition**: Validation after Epoch 1 raised
+    `AttributeError: 'CausalLMOutputWithPast' object has no attribute`
+    `'last_hidden_state'`.
+  - **Root Cause**: `eval_step()` accessed `self.model.model` on
+    `PeftModelForCausalLM`, returning `Qwen2ForCausalLM` instead of the inner
+    `Qwen2Model` decoder.
+  - **Remediation**: Unwrapped `base_model.model.model` first and guarded
+    `getattr(hidden_out, "last_hidden_state", None)`.
+  - **Verification**: `python -m py_compile models/generic_causal_llm.py`
 
 ### [v16.9.262] - 2026-12-02
 

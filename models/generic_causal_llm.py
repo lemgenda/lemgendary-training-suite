@@ -380,8 +380,11 @@ class GenericCausalLLM(nn.Module):
             and eval_labels is not None
             and not (hasattr(self, "embed") and hasattr(self, "lm_head"))
         ):
-            base_decoder: Any = getattr(self.model, "model", None) or getattr(
-                getattr(self.model, "base_model", None), "model", None
+            inner_lm: Any = getattr(getattr(self.model, "base_model", None), "model", None)
+            base_decoder: Any = (
+                getattr(inner_lm, "model", None)
+                if inner_lm is not None
+                else getattr(self.model, "model", None)
             )
             lm_head = self.model.get_output_embeddings()
             if isinstance(base_decoder, nn.Module) and lm_head is not None:
@@ -391,13 +394,15 @@ class GenericCausalLLM(nn.Module):
                     attention_mask=batch.get("attention_mask"),
                     return_dict=True,
                 )
-                loss, pred_ids = chunked_eval_loss_and_preds(
-                    hidden_out.last_hidden_state,
-                    lm_head,
-                    eval_labels,
-                    chunk_size=self._chunk_cfg["chunk_size"],
-                )
-                return {"loss": loss, "preds": pred_ids}
+                last_hidden = getattr(hidden_out, "last_hidden_state", None)
+                if last_hidden is not None:
+                    loss, pred_ids = chunked_eval_loss_and_preds(
+                        last_hidden,
+                        lm_head,
+                        eval_labels,
+                        chunk_size=self._chunk_cfg["chunk_size"],
+                    )
+                    return {"loss": loss, "preds": pred_ids}
 
         out = self.train_step(batch)
         return {
