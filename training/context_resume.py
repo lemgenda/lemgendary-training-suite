@@ -163,6 +163,21 @@ def restore_optimizer_state(train: TrainState, opt_state: dict) -> None:
             "Migrated legacy decay/no-decay optimizer state to %d backbone/head groups.",
             len(train.optimizer.param_groups),
         )
+    saved_state = migrated.get("state")
+    if isinstance(train.optimizer, (torch.optim.Adam, torch.optim.AdamW)) and isinstance(
+        saved_state, dict
+    ):
+        for entry in saved_state.values():
+            if (
+                isinstance(entry, dict)
+                and entry
+                and ("exp_avg" not in entry or "exp_avg_sq" not in entry)
+            ):
+                logger.warning(
+                    "Checkpoint optimizer state lacks Adam/AdamW moments (e.g. legacy 8-bit "
+                    "bitsandbytes state); keeping fresh optimizer state (weights are restored)."
+                )
+                return
     try:
         train.optimizer.load_state_dict(migrated)
     except STATE_RESTORE_ERRORS as opt_err:
