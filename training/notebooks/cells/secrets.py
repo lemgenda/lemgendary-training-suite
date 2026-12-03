@@ -20,7 +20,7 @@ from .base import make_code_cell
 
 KAGGLE_TOKEN_SECRET = "KAGGLE_API_TOKEN"
 """Secret holding the Kaggle API token (``KGAT_...``)."""
-PAT_SECRETS: tuple[str, ...] = ("SUITE_PAT",)
+PAT_SECRETS: tuple[str, ...] = ("SUITE_PAT", "HF_TOKEN")
 """GitHub token secrets; SUITE_PAT is needed to clone the private repositories."""
 SECRET_NAMES: tuple[str, ...] = (*PAT_SECRETS, KAGGLE_TOKEN_SECRET)
 

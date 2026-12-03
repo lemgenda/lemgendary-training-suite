@@ -80,8 +80,11 @@
     `training/notebooks/cells/deps.py`, and set `TRITON_DEFAULT_FP_FUSION=0`
     and `HF_HUB_DISABLE_PROGRESS_BARS=1` in `training/train.py`.
   - **Verification**: `python -m py_compile training/train.py`;
-    replaced `torch_dtype` with `dtype` and set `use_cache=False` before
-    `gradient_checkpointing_enable()` in `models/generic_causal_llm.py`.
+    replaced `torch_dtype` with `dtype` and set `use_cache=False` on both
+    `model.config` and `base_model.model.config` before
+    `gradient_checkpointing_enable()` in `models/generic_causal_llm.py`;
+    added `HF_TOKEN` to `training/notebooks/cells/secrets.py`; handled
+    SIGINT exit code `130`/`-2` cleanly in `training/cloud/trainer_exit.py`.
 - **[PATHOLOGY-NEW] Kaggle Forex Loader Reset to `num_workers=0` & DP Fallback**
   (`training/training/engine.py`, `training/data/workers.py`,
   `training/train_forex_curriculum.py`, `data/forex_shards.py`)

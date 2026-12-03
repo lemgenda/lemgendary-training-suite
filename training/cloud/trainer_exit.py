@@ -59,6 +59,9 @@ def check_trainer_exit(returncode: int, model_dir: Path) -> TrainerOutcome:
         TrainerExitError: ``returncode`` is not :data:`TRAINER_OK_EXIT_CODE`; carries the
             resume refusal text when the trainer recorded one.
     """
+    if returncode in (130, -2):
+        logger.info("Trainer interrupted by user (SIGINT, exit code %d).", returncode)
+        return TrainerOutcome.COMPLETED
     if returncode != TRAINER_OK_EXIT_CODE:
         refusal = ResumeRefusalRecord.in_folder(model_dir).read()
         logger.error("Trainer exited with code %d (resume refusal: %s)", returncode, refusal)

@@ -95,6 +95,14 @@ class LoraSettings:
     use_rslora: bool = False
 
 
+def _disable_use_cache(model: Any) -> None:
+    """Set ``use_cache=False`` on ``model.config`` and ``base_model.model.config``."""
+    base_m = getattr(getattr(model, "base_model", None), "model", None)
+    for cfg in (getattr(model, "config", None), getattr(base_m, "config", None)):
+        if cfg is not None and hasattr(cfg, "use_cache"):
+            cfg.use_cache = False
+
+
 class GenericCausalLLM(nn.Module):
     """Universal Causal Language Model fine-tuning backbone wrapper."""
 
@@ -179,8 +187,7 @@ class GenericCausalLLM(nn.Module):
                         activation_checkpointing_kwargs=ckpt_kwargs
                     )
                 elif hasattr(self.model, "gradient_checkpointing_enable"):
-                    if hasattr(self.model, "config") and hasattr(self.model.config, "use_cache"):
-                        self.model.config.use_cache = False
+                    _disable_use_cache(self.model)
                     self.model.gradient_checkpointing_enable(
                         gradient_checkpointing_kwargs=ckpt_kwargs
                     )
@@ -249,8 +256,7 @@ class GenericCausalLLM(nn.Module):
                     activation_checkpointing_kwargs=ckpt_kwargs
                 )
             elif hasattr(self.model, "gradient_checkpointing_enable"):
-                if hasattr(self.model, "config") and hasattr(self.model.config, "use_cache"):
-                    self.model.config.use_cache = False
+                _disable_use_cache(self.model)
                 self.model.gradient_checkpointing_enable(
                     gradient_checkpointing_kwargs=ckpt_kwargs
                 )
