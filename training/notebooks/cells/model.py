@@ -185,6 +185,7 @@ _RECOVERY_HELPERS = [
 
 _METRICS_LINES = [
     "\n",
+    "shutil.rmtree(os.path.join(model_hub_dir, '.export_staging'), ignore_errors=True)\n",
     "_adopt_candidates()\n",
     "_csv_dirs = []\n",
     "for _, _src in adopted.values():\n",

@@ -97,7 +97,8 @@
   - **Root Cause**: `_adopt_candidates()` called `shutil.copy2(src, dst)`
     without cleaning up partial `dst` files on `OSError`.
   - **Remediation**: Wrapped `shutil.copy2` in `try ... except OSError` to
-    delete partial `dst` and skip gracefully.
+    delete partial `dst` and skip gracefully, and cleared leftover
+    `.export_staging` before `_adopt_candidates()`.
   - **Verification**: `python -m py_compile training/notebooks/cells/model.py`
 - **[PATHOLOGY-NEW] Mid-Epoch OOM Throttling Repeatedly Resetting Batch Size**
   (`training/training/epoch.py`)
