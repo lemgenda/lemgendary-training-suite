@@ -16,6 +16,7 @@ root cause is removed by using the symbolic exporter.
 from __future__ import annotations
 
 import contextlib
+import gc
 import logging
 from collections.abc import Callable, Generator
 from pathlib import Path
@@ -225,7 +226,11 @@ def _export_fp16_integrated(fp32_onnx_path: Path, fp16_onnx_path: Path) -> dict[
     try:
         model = onnx.load(str(fp32_onnx_path), load_external_data=True)
         m16 = convert_proto_to_fp16(model, keep_io_types=True, disable_shape_infer=True)
+        del model
+        gc.collect()
         data_path = save_proto(m16, fp16_onnx_path, ONNX_FP16_VARIANT.layout)
+        del m16
+        gc.collect()
     except EXPORT_ERRORS:
         logger.exception("FP16 ONNX conversion failed for %s", fp16_onnx_path)
         return {}
@@ -252,6 +257,7 @@ def _export_int8_integrated(fp32_onnx_path: Path, int8_onnx_path: Path) -> dict[
             per_channel=True,
             use_external_data_format=False,
         )
+        gc.collect()
     except EXPORT_ERRORS:
         logger.exception("INT8 ONNX quantization failed for %s", int8_onnx_path)
         return {}

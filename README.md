@@ -62,6 +62,25 @@
 
 #### Pathologies & Remediations (v16.9.263)
 
+- **[PATHOLOGY-NEW] LLM `quantize_dynamic` Kaggle RAM OOM (SIGKILL -9)**
+  (`training/export/llm_exporter.py`)
+  - **Symptom / Recognition**: `ai_helper_lemgend` exited with `-9` during
+    INT8 ONNX quantization on Kaggle's 30 GB RAM container.
+  - **Root Cause**: `ModelProto` and FP16 conversion buffers remained in RAM
+    while `quantize_dynamic` loaded the 6 GB FP32 ONNX graph.
+  - **Remediation**: Freed intermediate `model`/`m16` protos and called
+    `gc.collect()` between FP16 conversion, `save_proto`, and
+    `quantize_dynamic`.
+  - **Verification**: `python -m py_compile training/export/llm_exporter.py`
+- **[PATHOLOGY-NEW] CLI `--batch_size` Overwritten on Checkpoint Resume**
+  (`training/training/engine.py`)
+  - **Symptom / Recognition**: Passing `--batch_size 2048` on resume still
+    ran with the checkpoint's restored `current_batch=128`.
+  - **Root Cause**: `rebuild_train_loader` read `curriculum.current_batch`
+    without checking an explicit CLI `args.batch_size`.
+  - **Remediation**: Applied explicit `ctx.run.args.batch_size` to
+    `governor.curriculum.current_batch` before rebuilding the train loader.
+  - **Verification**: `python -m py_compile training/training/engine.py`
 - **[PATHOLOGY-NEW] Kaggle `pandas` / `bottleneck` Version Mismatch Warning**
   (`requirements.txt`)
   - **Symptom / Recognition**: Kaggle Python 3.12 image emitted `UserWarning:

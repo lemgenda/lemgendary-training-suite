@@ -98,10 +98,17 @@ def _rebuild_loader_on_directive(ctx: TrainingContext, f_chg: bool, r_chg: bool)
         if r_chg:
             refit_batch_for_resolution(ctx)
         fallback_batch = loader_batch_size(ctx.data.train_loader, 16)
-        raw_curr_batch = getattr(
-            ctx.governance.governor.curriculum, "current_batch", fallback_batch
-        )
-        curr_batch = int(raw_curr_batch) if not isinstance(raw_curr_batch, int) else raw_curr_batch
+        cli_batch = getattr(ctx.run.args, "batch_size", None)
+        if cli_batch is not None and int(cli_batch) > 0:
+            curr_batch = int(cli_batch)
+            ctx.governance.governor.curriculum.current_batch = curr_batch
+        else:
+            raw_curr_batch = getattr(
+                ctx.governance.governor.curriculum, "current_batch", fallback_batch
+            )
+            curr_batch = (
+                int(raw_curr_batch) if not isinstance(raw_curr_batch, int) else raw_curr_batch
+            )
         raw_acc = getattr(ctx.governance.governor, "current_acc", ctx.data.accumulation_steps)
         ctx.data.accumulation_steps = max(
             1, int(raw_acc) if not isinstance(raw_acc, int) else raw_acc
