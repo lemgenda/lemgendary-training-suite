@@ -62,6 +62,17 @@
 
 #### Pathologies & Remediations (v16.9.263)
 
+- **[PATHOLOGY-NEW] Mid-Epoch OOM Throttling Repeatedly Resetting Batch Size**
+  (`training/training/epoch.py`)
+  - **Symptom / Recognition**: Repeated VRAM OOMs in the same epoch logged
+    `batch size reduced 2048 -> 1024` on every OOM batch while `accumulation`
+    doubled (`2 -> 4 -> 8 -> 16 -> 32`).
+  - **Root Cause**: `relieve_oom()` passed `train_loader.batch_size` back into
+    `handle_oom(current_batch=curr_b)`, overwriting the already-throttled
+    `curriculum.current_batch`.
+  - **Remediation**: Only pass `current_batch=curr_b` to `handle_oom()` when
+    `curriculum.current_batch <= 0`.
+  - **Verification**: `python -m py_compile training/training/epoch.py`
 - **[PATHOLOGY-NEW] LLM `quantize_dynamic` Kaggle RAM OOM (SIGKILL -9)**
   (`training/export/llm_exporter.py`)
   - **Symptom / Recognition**: `ai_helper_lemgend` exited with `-9` during

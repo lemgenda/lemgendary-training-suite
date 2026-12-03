@@ -196,7 +196,11 @@ class _TrainingPass:
             ctx.models.optimizer.zero_grad(set_to_none=True)
         if hasattr(ctx.governance.governor, "handle_oom"):
             curr_b = getattr(ctx.data.train_loader, "batch_size", 16) or 16
-            _, new_acc = ctx.governance.governor.handle_oom(current_batch=curr_b)
+            curriculum = getattr(ctx.governance.governor, "curriculum", None)
+            gov_b = getattr(curriculum, "current_batch", 0)
+            _, new_acc = ctx.governance.governor.handle_oom(
+                current_batch=curr_b if gov_b <= 0 else None
+            )
             ctx.data.accumulation_steps = new_acc
         else:
             release_device_memory("train OOM relief")
