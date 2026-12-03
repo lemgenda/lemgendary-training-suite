@@ -4,6 +4,9 @@ import importlib.util
 import os
 import sys
 
+os.environ.setdefault("TRITON_DEFAULT_FP_FUSION", "0")
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+
 # --- Hyper-Verbose Path Defense (2026 Specialization) ---
 script_dir = os.path.dirname(os.path.abspath(__file__))
 workspace_root = os.path.dirname(script_dir)

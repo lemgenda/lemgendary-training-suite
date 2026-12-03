@@ -71,6 +71,17 @@
 
 #### Pathologies & Remediations (v16.9.263)
 
+- **[PATHOLOGY-NEW] Kaggle `torchao` & `TRITON_DEFAULT_FP_FUSION` Warnings**
+  (`requirements.txt`, `training/train.py`)
+  - **Symptom / Recognition**: LLM training on Kaggle emitted `peft`
+    `torchao 0.10.0 < 0.16.0` and Triton `TRITON_DEFAULT_FP_FUSION is unset`
+    warnings.
+  - **Root Cause**: Kaggle's base image ships `torchao==0.10.0` and Triton 3.9
+    without `TRITON_DEFAULT_FP_FUSION` configured.
+  - **Remediation**: Pinned `torchao>=0.16.0` in `requirements.txt` and set
+    `TRITON_DEFAULT_FP_FUSION=0` and `HF_HUB_DISABLE_PROGRESS_BARS=1` in
+    `training/train.py`.
+  - **Verification**: `python -m py_compile training/train.py`
 - **[PATHOLOGY-NEW] Kaggle Forex Loader Reset to `num_workers=0` & DP Fallback**
   (`training/training/engine.py`, `training/data/workers.py`,
   `training/train_forex_curriculum.py`, `data/forex_shards.py`)
