@@ -76,9 +76,10 @@
     warnings.
   - **Root Cause**: Kaggle's base image ships `torchao==0.10.0` and Triton 3.9
     without `TRITON_DEFAULT_FP_FUSION` configured.
-  - **Remediation**: Pinned `torchao>=0.16.0` in `requirements.txt` and set
-    `TRITON_DEFAULT_FP_FUSION=0` and `HF_HUB_DISABLE_PROGRESS_BARS=1` in
-    `training/train.py`.
+  - **Remediation**: Pinned `torchao>=0.16.0` in `requirements.txt`,
+    uninstalled incompatible `torchao` in `training/notebooks/cells/deps.py`,
+    and set `TRITON_DEFAULT_FP_FUSION=0` and `HF_HUB_DISABLE_PROGRESS_BARS=1`
+    in `training/train.py`.
   - **Verification**: `python -m py_compile training/train.py`
 - **[PATHOLOGY-NEW] Kaggle Forex Loader Reset to `num_workers=0` & DP Fallback**
   (`training/training/engine.py`, `training/data/workers.py`,
