@@ -30,8 +30,8 @@
 
 - **[FEAT] Export & Cloud Hub: LLM `onnx/int8` Variation**
   (`training/export/llm_exporter.py`, `training/export/onnx_variants.py`,
-  `training/cloud/variations.py`, `training/cloud/kaggle_model_sync.py`,
-  `training/cloud/metadata_generator.py`)
+  `training/export/validation.py`, `training/cloud/variations.py`,
+  `training/cloud/kaggle_model_sync.py`, `training/cloud/metadata_generator.py`)
   - **Mechanism**: Added `VariationKey.ONNX_INT8` (`onnx/int8`, `_INT8.onnx`)
     and `ONNX_INT8_VARIANT` for LLM models, quantizing the FP32 ONNX graph
     via `onnxruntime.quantization.quantize_dynamic` (`QuantType.QInt8`,

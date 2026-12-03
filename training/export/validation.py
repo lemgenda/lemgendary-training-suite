@@ -19,6 +19,8 @@ from typing import ClassVar
 from training.cloud.variations import (
     ONNX_FP16,
     ONNX_FP16_SUFFIX,
+    ONNX_INT8,
+    ONNX_INT8_SUFFIX,
     ONNX_FP32,
     ONNX_FP32_SUFFIX,
     PT_SUFFIX,
@@ -100,6 +102,7 @@ class StrictIsolationValidator:
         PYTORCH_FP32.key: {".pt"},
         ONNX_FP32.key: {".onnx", ".data"},
         ONNX_FP16.key: {".onnx"},
+        ONNX_INT8.key: {".onnx"},
     }
 
     def __init__(self, spec: ModelSpecification | None = None) -> None:
@@ -286,6 +289,42 @@ class StrictIsolationValidator:
 
         return report
 
+    def validate_onnx_int8_variation(
+        self,
+        variation_dir: Path,
+        expected_stem: str = "",
+    ) -> VariationValidationReport:
+        """Audit onnx/int8 variation directory (strictly self-contained *_INT8.onnx)."""
+        report = VariationValidationReport(variation=ONNX_INT8.key, directory=variation_dir)
+        if not variation_dir.exists():
+            report.is_valid = False
+            report.errors.append(f"Directory does not exist: {variation_dir}")
+            return report
+
+        onnx_files: list[Path] = []
+        for f in variation_dir.iterdir():
+            if not f.is_file():
+                continue
+            if f.suffix == ".onnx":
+                onnx_files.append(f)
+            else:
+                report.is_valid = False
+                report.errors.append(
+                    f"Foreign file detected in onnx/int8 variation: '{f.name}'. "
+                    "Only *.onnx allowed."
+                )
+
+        if not onnx_files:
+            report.is_valid = False
+            report.errors.append("No .onnx file found in onnx/int8 variation directory.")
+        elif len(onnx_files) > 1:
+            report.is_valid = False
+            report.errors.append(
+                f"Multiple .onnx files found in onnx/int8 variation: {[f.name for f in onnx_files]}"
+            )
+        _warn_unexpected_names(report, onnx_files, f"{expected_stem}{ONNX_INT8_SUFFIX}")
+        return report
+
     def validate_variation(
         self,
         variation_key: str,
@@ -302,6 +341,8 @@ class StrictIsolationValidator:
             return self.validate_onnx_fp32_variation(variation_dir, expected_stem)
         if variation_key == ONNX_FP16.key:
             return self.validate_onnx_fp16_variation(variation_dir, expected_stem)
+        if variation_key == ONNX_INT8.key:
+            return self.validate_onnx_int8_variation(variation_dir, expected_stem)
         rep = VariationValidationReport(
             variation=variation_key, directory=variation_dir, is_valid=False
         )
