@@ -83,7 +83,8 @@
     fallback) and `ParquetRowGroupCache` shared `ParquetFile` across `fork()`.
   - **Remediation**: Read `ctx.run.model_info`, enabled Linux CUDA workers in
     `workers.py` (preserving Windows `Pathology 24` `num_workers=0`), made
-    `ParquetFile` per-PID lazy, and launched `launch_ddp.py` on multi-GPU.
+    `ParquetFile` per-PID lazy, capped DDP `ParquetRowGroupCache` to 8
+    groups/worker on 30 GB hosts, and launched `launch_ddp.py` on multi-GPU.
   - **Verification**: `tests/unit/test_dynamic_workers.py` and 30-batch
     local benchmark passed; parenthesized `except (OSError, yaml.YAMLError):`
     and `except (TypeError, ValueError):` in

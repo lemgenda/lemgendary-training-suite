@@ -27,9 +27,9 @@ def _default_max_cached_groups() -> int:
         return 12
     world_size = max(1, int(os.environ.get("WORLD_SIZE", "1")))
     if ram_gb >= 24.0:
-        return 32 if world_size <= 1 else 24
+        return 24 if world_size <= 1 else 8
     if ram_gb >= 16.0:
-        return 20 if world_size <= 1 else 16
+        return 16 if world_size <= 1 else 6
     return 12
 
 
