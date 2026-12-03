@@ -31,8 +31,9 @@
 - **[FEAT] Config: `forex_predictor` Dual-GPU DDP & Batch 2048**
   (`unified_models_v2.yaml`)
   - **Mechanism**: Increased `forex_predictor` `batch_size` from `128` to
-    `2048` and switched `preferred_parallel` from `single` to `ddp` to
-    eliminate CPU DataLoader bottlenecks and utilize both Kaggle T4 GPUs.
+    `2048`, switched `preferred_parallel` from `single` to `ddp`, and set
+    `loader` (`num_workers: 2`, `persistent_workers: true`,
+    `prefetch_factor: 4`) to match Kaggle's 4-vCPU budget across 2 DDP ranks.
   - **Verification**: `unified_models_v2.yaml` updated.
 - **[FEAT] Export & Cloud Hub: LLM `onnx/int8` Variation**
   (`training/export/llm_exporter.py`, `training/export/onnx_variants.py`,
