@@ -147,7 +147,7 @@ class GenericCausalLLM(nn.Module):
             model_dtype = _resolve_llm_dtype(is_tpu)
             model_kwargs: dict[str, Any] = {
                 "quantization_config": _quant_config(transformers, effective_4bit, model_dtype),
-                "torch_dtype": model_dtype,
+                "dtype": model_dtype,
                 "trust_remote_code": True,
                 "low_cpu_mem_usage": True,
             }
@@ -179,6 +179,8 @@ class GenericCausalLLM(nn.Module):
                         activation_checkpointing_kwargs=ckpt_kwargs
                     )
                 elif hasattr(self.model, "gradient_checkpointing_enable"):
+                    if hasattr(self.model, "config") and hasattr(self.model.config, "use_cache"):
+                        self.model.config.use_cache = False
                     self.model.gradient_checkpointing_enable(
                         gradient_checkpointing_kwargs=ckpt_kwargs
                     )
@@ -247,6 +249,8 @@ class GenericCausalLLM(nn.Module):
                     activation_checkpointing_kwargs=ckpt_kwargs
                 )
             elif hasattr(self.model, "gradient_checkpointing_enable"):
+                if hasattr(self.model, "config") and hasattr(self.model.config, "use_cache"):
+                    self.model.config.use_cache = False
                 self.model.gradient_checkpointing_enable(
                     gradient_checkpointing_kwargs=ckpt_kwargs
                 )

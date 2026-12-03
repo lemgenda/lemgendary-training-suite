@@ -80,7 +80,9 @@
     uninstalled incompatible `torchao` in `training/notebooks/cells/deps.py`,
     and set `TRITON_DEFAULT_FP_FUSION=0` and `HF_HUB_DISABLE_PROGRESS_BARS=1`
     in `training/train.py`.
-  - **Verification**: `python -m py_compile training/train.py`
+  - **Verification**: `python -m py_compile training/train.py`;
+    replaced `torch_dtype` with `dtype` and set `use_cache=False` before
+    `gradient_checkpointing_enable()` in `models/generic_causal_llm.py`.
 - **[PATHOLOGY-NEW] Kaggle Forex Loader Reset to `num_workers=0` & DP Fallback**
   (`training/training/engine.py`, `training/data/workers.py`,
   `training/train_forex_curriculum.py`, `data/forex_shards.py`)
