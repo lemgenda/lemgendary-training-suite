@@ -87,7 +87,8 @@
   - **Verification**: `tests/unit/test_dynamic_workers.py` and 30-batch
     local benchmark passed; parenthesized `except (OSError, yaml.YAMLError):`
     and `except (TypeError, ValueError):` in
-    `training/train_forex_curriculum.py` for Python 3.12/3.13.
+    `training/train_forex_curriculum.py` and `data/forex_sampler.py` for
+    Python 3.12/3.13.
 - **[PATHOLOGY-NEW] Notebook Checkpoint Adoption `ENOSPC` Partial Copy**
   (`training/notebooks/cells/model.py`)
   - **Symptom / Recognition**: Copying `progress.pth` into `/kaggle/working`

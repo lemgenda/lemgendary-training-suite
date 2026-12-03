@@ -144,7 +144,7 @@ class RowGroupAwareSampler(Sampler):
         for i, entry in enumerate(index):
             try:
                 _p_idx, _tf, key, row = entry
-            except ValueError, TypeError:
+            except (ValueError, TypeError):
                 self._flat_order.append(i)
                 continue
 
