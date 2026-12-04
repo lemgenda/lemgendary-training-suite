@@ -28,6 +28,13 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Preserve VRAM Batch Clamp on Rebuild & Catch OOM in `_unpack_batch`**
+  (`training/training/engine.py`, `training/training/epoch.py`)
+  - **Mechanism**: Capped `_resolve_rebuilt_batch` against the governor's
+    clamped `current_batch` so `apply_due_settings` never undoes
+    `[RESUME CLAMP]` on 4 GB GPUs, and moved `_unpack_batch` (`to_device`)
+    inside the OOM `try/except` in `train_one_epoch` so host-to-GPU transfer
+    OOMs are intercepted by `run.relieve_oom`.
 - **[FEAT] Generic `onnxruntime-genai` INT8 CPU Export for All LLM Models**
   (`training/export/llm_exporter.py`)
   - **Mechanism**: Added `_export_genai_int8` in `export_llm_tri_format` to

@@ -340,8 +340,8 @@ def train_one_epoch(
         if cancel_check is not None and cancel_check():
             raise InterruptedError("Training cancelled by user request.")
 
-        unpacked = _unpack_batch(batch, ctx.hardware.device_info.device)
         try:
+            unpacked = _unpack_batch(batch, ctx.hardware.device_info.device)
             raw_loss, grad_norm = run.step(unpacked, batch_idx)
         except (torch.OutOfMemoryError, RuntimeError) as oom_err:
             if not is_out_of_memory(oom_err):
