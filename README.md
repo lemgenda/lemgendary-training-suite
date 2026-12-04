@@ -44,9 +44,10 @@
     converter range before conversion (called from `convert_proto_to_fp16`),
     replacing the `warnings.filterwarnings` block (forbidden by `AGENTS.md`).
     `+-inf` mask fills become `+-(1e4 - ulp)` in the FP16 copy only.
-  - **INT8 pre-processing**: `quant_pre_process` (shape inference, external
-    data, optimizer skipped for the 2 GB limit) now runs before
-    `quantize_dynamic`; temporary files are always deleted.
+  - **INT8 pre-processing**: `quant_pre_process` (with `skip_optimization=True`
+    and `skip_symbolic_shape=True` to avoid ORT's `_infer_Range` crash on Qwen
+    graphs, external data) now runs before `quantize_dynamic`; temporary files
+    are always deleted.
   - **Reverted** the earlier `BNB_CUDA_VERSION=132` default: `bitsandbytes`
     logs a louder override warning when it is set, so it was not a fix.
 - **[FEAT] Include `onnx/int8` in Kaggle Push & Pull for LLM Models**

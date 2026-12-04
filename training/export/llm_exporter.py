@@ -292,6 +292,7 @@ def _quant_pre_process(fp32_onnx_path: Path, work_dir: Path) -> Path:
         input_model=str(fp32_onnx_path),
         output_model_path=str(pre_path),
         skip_optimization=True,
+        skip_symbolic_shape=True,
         auto_merge=True,
         save_as_external_data=True,
         all_tensors_to_one_file=True,
