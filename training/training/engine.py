@@ -318,16 +318,11 @@ def _deadline_summary(
 
 
 def _deadline_before_epoch(ctx: TrainingContext) -> bool:
-    """Whether the session deadline passed before an epoch starts (agreed by all ranks)."""
+    """Whether the session deadline passed before an epoch starts."""
     deadline = ctx.state.session_deadline
     if deadline is None:
         return False
-    expired = bool(deadline.expired())
-    if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
-        decision = [expired]
-        dist.broadcast_object_list(decision, src=0)
-        expired = bool(decision[0])
-    return expired
+    return bool(deadline.expired())
 
 
 def _resumed_val_train_metrics(ctx: TrainingContext, epoch: int) -> dict[str, float]:
