@@ -59,7 +59,7 @@ from training.training.context import TrainingContext
 from training.training.epoch import train_one_epoch
 from training.training.lr_scaling import scale_learning_rates
 from training.training.settings_switch import apply_due_settings
-from training.training.step_progress import any_rank, is_main_process, progress_payload
+from training.training.step_progress import is_main_process, progress_payload
 from training.training.summary import TrainingSummary
 from training.training.swa import attach_swa
 from training.training.validation import EPOCH_HEAVY_METRIC_STRIDE, validate_one_epoch
@@ -322,7 +322,12 @@ def _deadline_before_epoch(ctx: TrainingContext) -> bool:
     deadline = ctx.state.session_deadline
     if deadline is None:
         return False
-    return any_rank(deadline.expired(), ctx.hardware.device_info.device)
+    expired = bool(deadline.expired())
+    if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
+        decision = [expired]
+        dist.broadcast_object_list(decision, src=0)
+        expired = bool(decision[0])
+    return expired
 
 
 def _resumed_val_train_metrics(ctx: TrainingContext, epoch: int) -> dict[str, float]:

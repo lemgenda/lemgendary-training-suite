@@ -33,6 +33,12 @@
   - **Mechanism**: Moved `is_quantized` detection before `merge_and_unload()`
     so 4-bit/8-bit quantized `PeftModel`s go straight to FP32 reconstruction,
     eliminating the `peft` 4-bit merge `UserWarning` and fallback warning.
+- **[FIX] Broadcast Rank-0 Deadline Decision in `_deadline_before_epoch`**
+  (`training/training/engine.py`)
+  - **Mechanism**: Replaced `any_rank` (`dist.all_reduce(..., MAX)`) in
+    `_deadline_before_epoch` with `dist.broadcast_object_list([expired], src=0)`
+    so DDP ranks agree on rank 0's exact boolean deadline check without
+    spurious `all_reduce` collisions triggering false `session_deadline` stops.
 - **[FIX] Root-Cause Removal of LLM Export Warnings**
   (`training/export/llm_exporter.py`, `training/export/fp16_range.py`,
   `training/export/onnx_variants.py`, `models/generic_causal_llm.py`)
