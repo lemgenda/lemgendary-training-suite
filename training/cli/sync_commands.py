@@ -415,7 +415,7 @@ def sync_pull(
     start_time = time.time()
     pinned_version = _parse_version(opts.version)
     sync_mgr = KaggleModelSyncManager(username=opts.username)
-    vars_to_pull = selected_variations(opts.variation)
+    vars_to_pull = selected_variations(opts.variation, include_int8=sync_mgr.is_llm(model))
     ver_suffix = f" (version {pinned_version})" if pinned_version is not None else ""
     typer.echo(
         f"[START] Pulling {len(vars_to_pull)} variation(s) for '{model}'{ver_suffix} "

@@ -84,15 +84,16 @@ ALL_KNOWN_VARIATIONS: tuple[KaggleVariation, ...] = (
 VARIATION_BY_KEY: dict[str, KaggleVariation] = {v.key: v for v in ALL_KNOWN_VARIATIONS}
 
 
-def selected_variations(choice: str) -> list[str]:
+def selected_variations(choice: str, *, include_int8: bool = False) -> list[str]:
     """Variation keys selected by ``choice`` (``"all"`` or one key); ValueError otherwise."""
     if choice == ALL_VARIATIONS:
-        return [v.key for v in VARIATIONS]
+        pool = ALL_KNOWN_VARIATIONS if include_int8 else VARIATIONS
+        return [v.key for v in pool]
     if choice not in VARIATION_BY_KEY:
         raise ValueError(
             f"Unknown variation '{choice}'. Allowed: {[ALL_VARIATIONS, *VARIATION_BY_KEY]}"
         )
-    return [str(choice)]
+    return [choice]
 
 
 CHECKPOINTS_DIR = "checkpoints"

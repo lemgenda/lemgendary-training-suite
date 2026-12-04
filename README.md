@@ -28,6 +28,12 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FEAT] Include `onnx/int8` in Kaggle Push & Pull for LLM Models**
+  (`training/cloud/variations.py`, `training/cloud/kaggle_model_sync.py`,
+  `training/server/job_kaggle_sync.py`, `training/cli/sync_commands.py`)
+  - **Mechanism**: Added `include_int8: bool = False` to
+    `selected_variations` and `KaggleModelSyncManager.is_llm(model_key)` so
+    `onnx/int8` is always included when pushing or pulling `llm` models.
 - **[FIX] Print `[DEADLINE-INIT]` Diagnostics in `session_deadline`**
   (`training/cloud/session_deadline.py`)
   - **Mechanism**: Added `print("[DEADLINE-INIT] ...", flush=True)` in

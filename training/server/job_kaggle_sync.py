@@ -360,7 +360,7 @@ class KaggleSyncJobsMixin:
         """Download all 4 model variations from Kaggle Models Hub with live telemetry."""
         variation = params.get("variation", "all")
         sync_mgr = KaggleModelSyncManager(username=params.get("username"))
-        vars_to_pull = selected_variations(variation)
+        vars_to_pull = selected_variations(variation, include_int8=sync_mgr.is_llm(model_key))
         run = _PullRun(
             job_id, sync_mgr, model_key, params.get("force_download", False), len(vars_to_pull)
         )

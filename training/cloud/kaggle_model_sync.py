@@ -569,6 +569,11 @@ class KaggleModelSyncManager:
             return {"status": "validated_dry_run", "model": metadata.model.slug}
         return self.api_sync_service.sync_metadata(metadata)
 
+    def is_llm(self, model_key: str) -> bool:
+        """True when ``model_key`` is an LLM model (which includes ``onnx/int8``)."""
+        spec = self.registry.get_model(model_key)
+        return str(getattr(spec, "category", "")).lower() == "llm"
+
     def push_model(
         self,
         model_key: str,
@@ -589,7 +594,7 @@ class KaggleModelSyncManager:
            version), skipping payloads unchanged since the last upload (K-MDL-5) unless force=True;
         4. sync model and instance metadata again (instances created by step 3).
         """
-        variations = selected_variations(variation)
+        variations = selected_variations(variation, include_int8=self.is_llm(model_key))
         self.ensure_model_metadata(model_key, force_refresh=True)
         if not dry_run:
             staged = self.staging_service.stage_variations(
