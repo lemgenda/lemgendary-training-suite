@@ -28,6 +28,13 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Use `spawn` Multiprocessing Context for DDP DataLoaders**
+  (`training/data/loaders.py`)
+  - **Mechanism**: Set `multiprocessing_context="spawn"` in `build_train_loader`
+    and `build_val_loader` when `torch.distributed.is_initialized()` and
+    `num_workers > 0`, preventing mid-run `DataLoader` rebuilds from forking an
+    active NCCL context and deadlocking both DDP ranks (`WorkNCCL` 1800s
+    timeout).
 - **[FIX] Skip `merge_and_unload` on Quantized Models in `llm_exporter.py`**
   (`training/export/llm_exporter.py`)
   - **Mechanism**: Moved `is_quantized` detection before `merge_and_unload()`
