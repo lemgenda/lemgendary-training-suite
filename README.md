@@ -28,6 +28,12 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FEAT] Generic `onnxruntime-genai` INT8 CPU Export for All LLM Models**
+  (`training/export/llm_exporter.py`)
+  - **Mechanism**: Added `_export_genai_int8` in `export_llm_tri_format` to
+    automatically build a native KV-cache `onnxruntime-genai` INT8 CPU bundle
+    under `dist/genai_int8/` for any `category: llm` model using its
+    `base_model_name` and the isolated `AILemGend\.venv` subprocess.
 - **[FIX] Parenthesize Multi-Exception `except` Clause for Python 3.13**
   (`training/training/engine.py`)
   - **Mechanism**: Changed `except InterruptedError, KeyboardInterrupt:`

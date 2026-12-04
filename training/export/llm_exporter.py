@@ -368,6 +368,77 @@ def _quant_pre_process(fp32_onnx_path: Path, work_dir: Path) -> Path:
     return pre_path
 
 
+def _export_genai_int8(
+    onnx_module: nn.Module, base_model_name: str | None, out_dir: Path
+) -> dict[str, Path]:
+    """Build an onnxruntime-genai INT8 CPU bundle (native KV-cache) via ``AILemGend\\.venv``."""
+    opt_py = _optimum_python_executable()
+    if opt_py is None or not hasattr(onnx_module, "save_pretrained") or not base_model_name:
+        return {}
+
+    import subprocess
+    import tempfile
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    logger.info("Building onnxruntime-genai INT8 CPU bundle in %s...", out_dir)
+    with tempfile.TemporaryDirectory(prefix="lem_genai_hf_") as tmp_hf:
+        cast(Any, onnx_module).save_pretrained(tmp_hf)
+        prep_script = (
+            "import json, sys; from pathlib import Path; "
+            "from transformers import AutoConfig, AutoTokenizer; "
+            "base_id, hf_dir = sys.argv[1], Path(sys.argv[2]); "
+            "AutoConfig.from_pretrained(base_id, local_files_only=True).save_pretrained(hf_dir); "
+            "cfg_p = hf_dir / 'config.json'; "
+            "cfg = json.loads(cfg_p.read_text(encoding='utf-8')); "
+            "cfg['rope_scaling'] = cfg.get('rope_scaling') or {'rope_type': 'default'}; "
+            "cfg_p.write_text(json.dumps(cfg, indent=2), encoding='utf-8'); "
+            "AutoTokenizer.from_pretrained(base_id, local_files_only=True).save_pretrained(hf_dir)"
+        )
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        prep = subprocess.run(
+            [str(opt_py), "-c", prep_script, base_model_name, tmp_hf],
+            check=False,
+            capture_output=True,
+            text=True,
+            creationflags=flags,
+        )
+        if prep.returncode != 0:
+            logger.warning(
+                "GenAI config/tokenizer prep failed (rc=%d): %s",
+                prep.returncode,
+                (prep.stderr or prep.stdout).strip()[-400:],
+            )
+            return {}
+        build = subprocess.run(
+            [
+                str(opt_py),
+                "-m",
+                "onnxruntime_genai.models.builder",
+                "-i",
+                tmp_hf,
+                "-o",
+                str(out_dir),
+                "-p",
+                "int8",
+                "-e",
+                "cpu",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            creationflags=flags,
+        )
+        if build.returncode != 0:
+            logger.warning(
+                "onnxruntime-genai INT8 build failed (rc=%d): %s",
+                build.returncode,
+                (build.stderr or build.stdout).strip()[-400:],
+            )
+            return {}
+    genai_onnx = out_dir / "model.onnx"
+    return {"genai_int8": genai_onnx} if genai_onnx.exists() else {}
+
+
 def _remove_pre_process_files(work_dir: Path) -> None:
     """Delete the temporary pre-processed graph so it never lands in the variation dir."""
     for leftover in work_dir.glob(f"{_PRE_PROCESS_STEM}*"):
@@ -451,6 +522,11 @@ def export_llm_tri_format(
     else:
         exported_files.update(
             _export_int8_integrated(fp32_onnx_path, dirs["onnx_int8"] / f"{binary_stem}_INT8.onnx")
+        )
+        raw_base = getattr(model_to_export, "base_model_name", None)
+        base_model_name = raw_base if isinstance(raw_base, str) else None
+        exported_files.update(
+            _export_genai_int8(onnx_module, base_model_name, target_dir / "dist" / "genai_int8")
         )
 
     if os.environ.get("KAGGLE_KERNEL_RUN_TYPE") or os.path.exists("/kaggle"):
