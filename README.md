@@ -28,12 +28,18 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
-- **[FEAT] Export LLM ONNX Graphs via Optimum-ONNX (`use_cache=True`)**
+- **[FIX] Parenthesize Multi-Exception `except` Clause for Python 3.13**
+  (`training/training/engine.py`)
+  - **Mechanism**: Changed `except InterruptedError, KeyboardInterrupt:`
+    (Python 3.14 PEP 758 syntax) to
+    `except (InterruptedError, KeyboardInterrupt):` for Python 3.13 on Kaggle.
+- **[FEAT] Export LLM ONNX Graphs via Isolated `AILemGend\.venv` Optimum-ONNX**
   (`training/export/llm_exporter.py`)
-  - **Mechanism**: Added `_export_fp32_optimum` using
-    `ORTModelForCausalLM.from_pretrained(..., export=True, use_cache=True)` as
-    the primary FP32 ONNX exporter for LLMs so `position_ids` and KV-cache
-    (`past_key_values`) are preserved across FP32, FP16, and INT8 exports.
+  - **Mechanism**: Updated `_export_fp32_optimum` to invoke
+    `AILemGend\.venv` (`ORTModelForCausalLM.from_pretrained(..., export=True,
+    use_cache=True)`) as a subprocess, preserving `position_ids` and KV-cache
+    without downgrading `transformers` / `huggingface-hub` in
+    `lemgendary-training-suite\.venv`.
 - **[FIX] Skip No-Op `train_loader` Rebuild at 100% Fraction in `engine.py`**
   (`training/training/engine.py`, `training/data/loaders.py`)
   - **Mechanism**: Skipped `rebuild_train_loader` in

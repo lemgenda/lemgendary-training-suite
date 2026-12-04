@@ -173,32 +173,57 @@ def _prepare_unquantized_llm(model: nn.Module) -> nn.Module:
     return target
 
 
+def _optimum_python_executable() -> Path | None:
+    """Locate the isolated ``AILemGend`` venv Python for Optimum-ONNX export, if present."""
+    workspace_root = Path(__file__).resolve().parents[3]
+    for rel in ("AILemGend/.venv/Scripts/python.exe", "AILemGend/.venv/bin/python"):
+        candidate = workspace_root / rel
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def _export_fp32_optimum(model: nn.Module, fp32_onnx_path: Path) -> dict[str, Path] | None:
     """Export FP32 ONNX with KV-cache and position_ids via Optimum-ONNX; None if unavailable."""
-    import importlib
-
-    try:
-        optimum_ort: Any = importlib.import_module("optimum.onnxruntime")
-        ort_cls = optimum_ort.ORTModelForCausalLM
-    except (ImportError, AttributeError):
-        return None
     if not hasattr(model, "save_pretrained"):
         return None
 
+    import subprocess
     import tempfile
 
+    opt_py = _optimum_python_executable()
+    if opt_py is None:
+        return None
+
     logger.info(
-        "Exporting FP32 ONNX LLM graph to %s via Optimum-ONNX (use_cache=True)...",
+        "Exporting FP32 ONNX LLM graph to %s via Optimum-ONNX (%s, use_cache=True)...",
         fp32_onnx_path,
+        opt_py,
     )
     fp32_onnx_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="lem_optimum_hf_") as tmp_hf:
         with tempfile.TemporaryDirectory(prefix="lem_optimum_onnx_") as tmp_onnx:
             cast(Any, model).save_pretrained(tmp_hf)
-            ort_model = ort_cls.from_pretrained(tmp_hf, export=True, use_cache=True)
-            ort_model.save_pretrained(tmp_onnx)
-            del ort_model
-            gc.collect()
+            script = (
+                "import sys; "
+                "from optimum.onnxruntime import ORTModelForCausalLM; "
+                "m = ORTModelForCausalLM.from_pretrained("
+                "sys.argv[1], export=True, use_cache=True); "
+                "m.save_pretrained(sys.argv[2])"
+            )
+            proc = subprocess.run(
+                [str(opt_py), "-c", script, tmp_hf, tmp_onnx],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            if proc.returncode != 0:
+                logger.warning(
+                    "Optimum-ONNX subprocess export failed (rc=%d): %s",
+                    proc.returncode,
+                    (proc.stderr or proc.stdout).strip()[-500:],
+                )
+                return None
             src_onnx = Path(tmp_onnx) / "model.onnx"
             if not src_onnx.exists():
                 return None

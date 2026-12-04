@@ -678,7 +678,7 @@ def _notify_epoch_end(epoch: int, score: _EpochScore, hooks: _Hooks) -> bool:
         return False
     try:
         hooks.on_epoch_end(epoch, score.combined)
-    except InterruptedError, KeyboardInterrupt:
+    except (InterruptedError, KeyboardInterrupt):
         print(f"[CANCEL] Epoch {epoch} interrupted by cancellation callback.", flush=True)
         return True
     except EPOCH_CALLBACK_ERRORS:
