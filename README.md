@@ -28,6 +28,11 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Print `[DEADLINE-INIT]` Diagnostics in `session_deadline`**
+  (`training/cloud/session_deadline.py`)
+  - **Mechanism**: Added `print("[DEADLINE-INIT] ...", flush=True)` in
+    `session_deadline()` so `limit_hours`, `margin_minutes`, `start`, and
+    `remaining` are always visible in Kaggle stdout.
 - **[FIX] Guard Against Stale `LEMGENDARY_SESSION_START` in `session_deadline`**
   (`training/cloud/session_deadline.py`)
   - **Mechanism**: Reset `start = clock()` with a warning if

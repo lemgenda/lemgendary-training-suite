@@ -225,10 +225,17 @@ def session_deadline(
         )
         start = clock()
         stop_at = start + settings.limit_hours * 3600 - settings.margin_minutes * 60
+    remaining_min = (stop_at - clock()) / 60
+    print(
+        f"[DEADLINE-INIT] {platform_name}: remaining={remaining_min:.1f}m "
+        f"(limit={settings.limit_hours:.2f}h, margin={settings.margin_minutes:.0f}m, "
+        f"start={start:.0f}, now={clock():.0f})",
+        flush=True,
+    )
     logger.info(
         "%s session deadline in %.1f min (limit %.1f h, margin %.0f min)",
         platform_name,
-        (stop_at - clock()) / 60,
+        remaining_min,
         settings.limit_hours,
         settings.margin_minutes,
     )
