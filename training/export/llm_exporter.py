@@ -216,6 +216,7 @@ def _export_fp32_optimum(model: nn.Module, fp32_onnx_path: Path) -> dict[str, Pa
                 check=False,
                 capture_output=True,
                 text=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if proc.returncode != 0:
                 logger.warning(
