@@ -20,7 +20,6 @@ import gc
 import logging
 import os
 import shutil
-import warnings
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any, cast
@@ -145,9 +144,14 @@ def _prepare_unquantized_llm(model: nn.Module) -> nn.Module:
     inner_model = getattr(raw, "model", None)
     target = inner_model if isinstance(inner_model, nn.Module) else raw
 
-    # If it is a PeftModel, merge and unload LoRA adapters into clean base model
+    # Detect if parameters are quantized (e.g. bitsandbytes Params4bit) before merging
+    is_quantized = any(
+        "Params4bit" in type(p).__name__ or "Int8" in type(p).__name__ for p in raw.parameters()
+    )
+
+    # If it is an unquantized PeftModel, merge and unload LoRA adapters into clean base model
     merge_fn: Callable[[], nn.Module] | None = getattr(cast(Any, target), "merge_and_unload", None)
-    if callable(merge_fn):
+    if not is_quantized and callable(merge_fn):
         try:
             logger.info(
                 "Merging PeftModel adapters into unquantized base module for ONNX export..."
@@ -161,10 +165,6 @@ def _prepare_unquantized_llm(model: nn.Module) -> nn.Module:
                 "Could not merge_and_unload directly (%s); attempting reconstruction.", exc
             )
 
-    # Detect if parameters are quantized (e.g. bitsandbytes Params4bit)
-    is_quantized = any(
-        "Params4bit" in type(p).__name__ or "Int8" in type(p).__name__ for p in raw.parameters()
-    )
     if is_quantized:
         rebuilt = _rebuild_unquantized(raw)
         if rebuilt is not None:
@@ -186,9 +186,12 @@ def _export_fp32_with_sidecar(
     dummy_attention_mask = torch.ones((2, 16), dtype=torch.long, device=device)
     batch_dim = torch.export.Dim("batch", min=1, max=_MAX_EXPORT_BATCH)
     seq_dim = torch.export.Dim("sequence", min=1, max=max_seq_length)
+    # attention_mask shares the batch/sequence symbols of input_ids; naming them twice makes
+    # the ONNX exporter warn that the second names are unused. Dim.AUTO lets torch.export
+    # infer the equality from the graph, so each axis is named exactly once.
     dynamic_shapes = {
         "input_ids": {0: batch_dim, 1: seq_dim},
-        "attention_mask": {0: batch_dim, 1: seq_dim},
+        "attention_mask": {0: torch.export.Dim.AUTO, 1: torch.export.Dim.AUTO},
     }
     try:
         with _kv_cache_disabled(model), torch.no_grad():
@@ -228,15 +231,7 @@ def _export_fp16_integrated(fp32_onnx_path: Path, fp16_onnx_path: Path) -> dict[
         return {}
     try:
         model = onnx.load(str(fp32_onnx_path), load_external_data=True)
-        logger.warning(
-            "FP16 conversion will truncate float32 constants with |x| < 1e-7 to +-1e-7 "
-            "(suppressing per-constant onnxconverter_common warnings)."
-        )
-        with warnings.catch_warnings():
-            warnings.filterwarnings(
-                "ignore", category=UserWarning, module=r"onnxconverter_common\.float16"
-            )
-            m16 = convert_proto_to_fp16(model, keep_io_types=True, disable_shape_infer=True)
+        m16 = convert_proto_to_fp16(model, keep_io_types=True, disable_shape_infer=True)
         del model
         gc.collect()
         data_path = save_proto(m16, fp16_onnx_path, ONNX_FP16_VARIANT.layout)
@@ -261,8 +256,9 @@ def _export_int8_integrated(fp32_onnx_path: Path, int8_onnx_path: Path) -> dict[
         from onnxruntime.quantization import QuantType, quantize_dynamic
 
         int8_onnx_path.parent.mkdir(parents=True, exist_ok=True)
+        source = _quant_pre_process(fp32_onnx_path, int8_onnx_path.parent)
         quantize_dynamic(
-            model_input=str(fp32_onnx_path),
+            model_input=str(source),
             model_output=str(int8_onnx_path),
             weight_type=QuantType.QInt8,
             per_channel=True,
@@ -272,7 +268,42 @@ def _export_int8_integrated(fp32_onnx_path: Path, int8_onnx_path: Path) -> dict[
     except EXPORT_ERRORS:
         logger.exception("INT8 ONNX quantization failed for %s", int8_onnx_path)
         return {}
+    finally:
+        _remove_pre_process_files(int8_onnx_path.parent)
     return {ONNX_INT8_VARIANT.key: int8_onnx_path}
+
+
+_PRE_PROCESS_STEM = ".int8_preprocessed"
+"""Temporary file stem of the quantization pre-processed FP32 graph (and its data)."""
+
+
+def _quant_pre_process(fp32_onnx_path: Path, work_dir: Path) -> Path:
+    """Run ORT quantization pre-processing (shape inference) on the FP32 graph.
+
+    ``quantize_dynamic`` needs inferred shapes to pick per-channel axes and tags the result
+    with ``onnx.quant.pre_process``; without it ORT warns and quantizes blind. The ORT graph
+    optimizer is skipped: it cannot serialize graphs above the 2 GB protobuf limit. Weights
+    go to one external data file, since the FP32 LLM exceeds that limit.
+    """
+    from onnxruntime.quantization.shape_inference import quant_pre_process
+
+    pre_path = work_dir / f"{_PRE_PROCESS_STEM}.onnx"
+    quant_pre_process(
+        input_model=str(fp32_onnx_path),
+        output_model_path=str(pre_path),
+        skip_optimization=True,
+        auto_merge=True,
+        save_as_external_data=True,
+        all_tensors_to_one_file=True,
+        external_data_location=f"{_PRE_PROCESS_STEM}.onnx.data",
+    )
+    return pre_path
+
+
+def _remove_pre_process_files(work_dir: Path) -> None:
+    """Delete the temporary pre-processed graph so it never lands in the variation dir."""
+    for leftover in work_dir.glob(f"{_PRE_PROCESS_STEM}*"):
+        leftover.unlink(missing_ok=True)
 
 
 def llm_pt_payload(model: nn.Module, model_key: str) -> dict[str, Any]:

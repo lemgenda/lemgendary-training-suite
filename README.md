@@ -28,6 +28,27 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Skip `merge_and_unload` on Quantized Models in `llm_exporter.py`**
+  (`training/export/llm_exporter.py`)
+  - **Mechanism**: Moved `is_quantized` detection before `merge_and_unload()`
+    so 4-bit/8-bit quantized `PeftModel`s go straight to FP32 reconstruction,
+    eliminating the `peft` 4-bit merge `UserWarning` and fallback warning.
+- **[FIX] Root-Cause Removal of LLM Export Warnings**
+  (`training/export/llm_exporter.py`, `training/export/fp16_range.py`,
+  `training/export/onnx_variants.py`, `models/generic_causal_llm.py`)
+  - **ONNX axis rename**: `attention_mask` reused the `batch`/`sequence`
+    `Dim` objects of `input_ids`, so the exporter saw each name twice. It
+    now uses `Dim.AUTO`; `torch.export` infers the equality and both inputs
+    still export as `[batch, sequence]`.
+  - **FP16 truncation**: new `fp16_range.py` clamps FP32 constants into the
+    converter range before conversion (called from `convert_proto_to_fp16`),
+    replacing the `warnings.filterwarnings` block (forbidden by `AGENTS.md`).
+    `+-inf` mask fills become `+-(1e4 - ulp)` in the FP16 copy only.
+  - **INT8 pre-processing**: `quant_pre_process` (shape inference, external
+    data, optimizer skipped for the 2 GB limit) now runs before
+    `quantize_dynamic`; temporary files are always deleted.
+  - **Reverted** the earlier `BNB_CUDA_VERSION=132` default: `bitsandbytes`
+    logs a louder override warning when it is set, so it was not a fix.
 - **[FEAT] Include `onnx/int8` in Kaggle Push & Pull for LLM Models**
   (`training/cloud/variations.py`, `training/cloud/kaggle_model_sync.py`,
   `training/server/job_kaggle_sync.py`, `training/cli/sync_commands.py`)

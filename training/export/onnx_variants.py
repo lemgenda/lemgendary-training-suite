@@ -27,6 +27,7 @@ from torch import nn
 from training.cloud.variations import ONNX_FP16_SUFFIX, ONNX_FP32_SUFFIX, ONNX_INT8_SUFFIX
 from training.export.base import EXPORT_ERRORS
 from training.export.common import ExportError, OnnxGraphSpec
+from training.export.fp16_range import clamp_model_for_fp16
 from training.export.dynamo_onnx import (
     VerifiedProgram,
     _cpu_session,
@@ -34,6 +35,7 @@ from training.export.dynamo_onnx import (
     capture_program,
     flatten_outputs,
 )
+from training.export.fp16_range import clamp_model_for_fp16
 from training.export.onnx_weights import WeightLayout, save_program
 from training.export.precision import reduced_precision_copy
 from training.utils.lazy_imports import load_onnx_float16
@@ -80,6 +82,7 @@ def convert_proto_to_fp16(
     the 2 GB protobuf limit.
     """
     float16: Any = load_onnx_float16()
+    clamp_model_for_fp16(model)
     return float16.convert_float_to_float16(
         model, keep_io_types=keep_io_types, disable_shape_infer=disable_shape_infer
     )
