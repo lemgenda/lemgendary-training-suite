@@ -40,17 +40,27 @@ def risk_multiple(take_profit: float, stop_loss: float, won: bool) -> float | No
     return float(take_profit) / float(stop_loss) if won else -1.0
 
 
-def equity_curve(r_multiples: Sequence[float], risk: float = DEFAULT_RISK_PER_TRADE) -> np.ndarray:
+def equity_curve(
+    r_multiples: Sequence[float] | np.ndarray, risk: float = DEFAULT_RISK_PER_TRADE
+) -> np.ndarray:
     """Compounded equity after each trade, starting from 1.0 (the start is element 0)."""
     returns = 1.0 + risk * np.asarray(r_multiples, dtype=np.float64)
     return np.concatenate(([1.0], np.cumprod(np.maximum(returns, 0.0))))
 
 
-def max_drawdown_pct(r_multiples: Sequence[float], risk: float = DEFAULT_RISK_PER_TRADE) -> float:
+def max_drawdown_pct(
+    r_multiples: Sequence[float] | np.ndarray, risk: float = DEFAULT_RISK_PER_TRADE
+) -> float:
     """Largest peak-to-trough fall of the equity curve, in percent of the peak."""
-    curve = equity_curve(r_multiples, risk)
-    peaks = np.maximum.accumulate(curve)
-    return float(np.max((peaks - curve) / peaks) * 100.0)
+    returns = np.maximum(1.0 + risk * np.asarray(r_multiples, dtype=np.float64), 0.0)
+    if returns.size == 0:
+        return 0.0
+    if np.any(returns == 0.0):
+        return 100.0
+    log_curve = np.concatenate(([0.0], np.cumsum(np.log(returns))))
+    log_peaks = np.maximum.accumulate(log_curve)
+    drawdowns = 1.0 - np.exp(log_curve - log_peaks)
+    return float(np.max(drawdowns) * 100.0)
 
 
 @dataclass(frozen=True)

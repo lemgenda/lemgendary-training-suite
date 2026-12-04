@@ -28,6 +28,17 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Guard Against Stale `LEMGENDARY_SESSION_START` in `session_deadline`**
+  (`training/cloud/session_deadline.py`)
+  - **Mechanism**: Reset `start = clock()` with a warning if
+    `LEMGENDARY_SESSION_START` produces a `stop_at` already in the past at
+    trainer startup, preventing premature `session_deadline` stops.
+- **[FIX] Log-Space Max Drawdown Calculation in `forex_equity.py`**
+  (`training/training/forex_equity.py`)
+  - **Mechanism**: Replaced `np.cumprod` + `(peaks - curve) / peaks` in
+    `max_drawdown_pct` with log-space `np.cumsum(np.log(returns))` and
+    `1.0 - np.exp(log_curve - log_peaks)`, eliminating `float64` overflow and
+    `inf - inf` `RuntimeWarning`s over millions of simulated trades.
 - **[FIX] Proceed with KaggleHub Upload on 403 Metadata Sync**
   (`training/cloud/kaggle_model_sync.py`)
   - **Mechanism**: `_prepare_model_page` now logs a warning and continues with

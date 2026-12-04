@@ -216,6 +216,15 @@ def session_deadline(
         logger.warning("Ignoring malformed %s=%r; using now", SESSION_START_ENV, raw_start)
         start = clock()
     stop_at = start + settings.limit_hours * 3600 - settings.margin_minutes * 60
+    if stop_at <= clock():
+        logger.warning(
+            "Stale %s=%.0f (already past %.1fh limit); resetting session start to now.",
+            SESSION_START_ENV,
+            start,
+            settings.limit_hours,
+        )
+        start = clock()
+        stop_at = start + settings.limit_hours * 3600 - settings.margin_minutes * 60
     logger.info(
         "%s session deadline in %.1f min (limit %.1f h, margin %.0f min)",
         platform_name,
