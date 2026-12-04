@@ -629,6 +629,15 @@ def _conduct_post_training_audit(
     print(audit_report, flush=True)
 
 
+def _sync_cloud_if_enabled(ctx: Any, summary: Any, args: Any) -> None:
+    """Push checkpoints to KaggleHub when running on Kaggle without ``--skip_sync``."""
+    if args.env == "kaggle" and not getattr(args, "skip_sync", False):
+        try:
+            trigger_cloud_sync(ctx.model_name, summary.final_epoch, ctx.run.config)
+        except _ARTEFACT_ERRORS as sync_err:
+            logger.warning("Cloud sync failed: %s", sync_err)
+
+
 def main(raw_args: list[str] | None = None) -> None:
     """Primary execution entry point for LemGendary Model Training Suite."""
     parser = build_cli_parser()
@@ -666,7 +675,9 @@ def main(raw_args: list[str] | None = None) -> None:
         _conduct_post_training_audit(ctx, summary)
 
         if summary.status == DEADLINE_STATUS:
-            # Progress is saved and synced; the next session resumes it. No release export.
+            # Progress is saved; sync to KaggleHub before returning so the next
+            # session can resume from the latest checkpoint.
+            _sync_cloud_if_enabled(ctx, summary, args)
             return
 
         # Post-training export
@@ -699,11 +710,7 @@ def main(raw_args: list[str] | None = None) -> None:
             logger.warning("Notebook generation failed: %s", nb_err)
 
         # Final cloud synchronization
-        if args.env == "kaggle" and not getattr(args, "skip_sync", False):
-            try:
-                trigger_cloud_sync(ctx.model_name, summary.final_epoch, ctx.run.config)
-            except _ARTEFACT_ERRORS as sync_err:
-                logger.warning("Final cloud sync failed: %s", sync_err)
+        _sync_cloud_if_enabled(ctx, summary, args)
 
     finally:
         # Always clean up parallel strategy (destroys DDP process group if active).

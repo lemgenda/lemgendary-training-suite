@@ -28,6 +28,11 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Trigger KaggleHub Sync on `session_deadline` Exit**
+  (`training/core_loop.py`)
+  - **Mechanism**: Called `trigger_cloud_sync` before returning on
+    `DEADLINE_STATUS` in `core_loop.py` so deadline stops always push the
+    latest checkpoints to KaggleHub instead of skipping final sync.
 - **[FIX] Clean DDP Process Group Teardown Before Post-Training Audit/Sync**
   (`training/core_loop.py`)
   - **Mechanism**: Destroyed the DDP process group via
