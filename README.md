@@ -28,6 +28,12 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FEAT] Export LLM ONNX Graphs via Optimum-ONNX (`use_cache=True`)**
+  (`training/export/llm_exporter.py`)
+  - **Mechanism**: Added `_export_fp32_optimum` using
+    `ORTModelForCausalLM.from_pretrained(..., export=True, use_cache=True)` as
+    the primary FP32 ONNX exporter for LLMs so `position_ids` and KV-cache
+    (`past_key_values`) are preserved across FP32, FP16, and INT8 exports.
 - **[FIX] Use `spawn` Multiprocessing Context for DDP DataLoaders**
   (`training/data/loaders.py`)
   - **Mechanism**: Set `multiprocessing_context="spawn"` in `build_train_loader`
