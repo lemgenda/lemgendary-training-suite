@@ -110,7 +110,7 @@ forex_predictor:
       - 240
       - 1440
     jolt_multiplier: 1.15
-    target_effective_batch: 64
+    target_effective_batch: 1024
     min_delta: 0.002
     swa_start_pct: 0.7
   val_resolution: null

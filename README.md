@@ -33,6 +33,7 @@
   - **Mechanism**: Moved `is_quantized` detection before `merge_and_unload()`
     so 4-bit/8-bit quantized `PeftModel`s go straight to FP32 reconstruction,
     eliminating the `peft` 4-bit merge `UserWarning` and fallback warning.
+- **[FIX] set batch size for forex.**
 - **[FIX] Remove Collective Call from `_deadline_before_epoch`**
   (`training/training/engine.py`)
   - **Mechanism**: Removed `dist.broadcast_object_list` / `any_rank` from
