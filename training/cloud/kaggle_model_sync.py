@@ -649,6 +649,15 @@ class KaggleModelSyncManager:
         if page.get("model") is not None:
             return True
         reasons = "; ".join(page.get("errors") or ["unknown error"])
+        if "403" in reasons or "Forbidden" in reasons or "models.create" in reasons:
+            logger.warning(
+                "Model page metadata sync returned 403/Forbidden for %s; "
+                "proceeding with KaggleHub variation upload anyway: %s",
+                model_key,
+                reasons,
+            )
+            result.metadata_sync_result = page
+            return True
         message = f"Model page metadata sync failed; nothing uploaded: {reasons}"
         logger.error("%s (model=%s)", message, model_key)
         result.success = False

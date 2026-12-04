@@ -28,6 +28,11 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Proceed with KaggleHub Upload on 403 Metadata Sync**
+  (`training/cloud/kaggle_model_sync.py`)
+  - **Mechanism**: `_prepare_model_page` now logs a warning and continues with
+    `kagglehub.model_upload` when `UpdateModel`/`CreateModel` returns `403`
+    (`KGAT_` token restriction), instead of aborting the release publish.
 - **[FIX] Clean User Interrupt Handling for DDP & Curriculum Launchers**
   (`training/cloud/trainer_exit.py`, `training/notebooks/cells/sync.py`)
   - **Mechanism**: Added `_user_interrupted` tracking in `sync.py` and
