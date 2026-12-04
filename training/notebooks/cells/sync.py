@@ -112,6 +112,7 @@ def build_continuous_sync_cell(meta: ModelNotebookMeta) -> dict[str, Any]:
 
 _INTERRUPT_LINES = [
     "except KeyboardInterrupt:\n",
+    "    _user_interrupted = True\n",
     (
         "    print('\\n[TERMINATED] Training interrupted by user. Terminating training "
         "subprocess safely...')\n"
@@ -131,6 +132,7 @@ _INTERRUPT_LINES = [
 
 
 TRAINER_STREAM_LINES = [
+    "_user_interrupted = False\n",
     "p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n",
     "try:\n",
     "    import io\n",
@@ -183,7 +185,7 @@ def _exit_gate_lines(meta: ModelNotebookMeta, target: str) -> list[str]:
         "TrainerOutcome = trainer_exit.TrainerOutcome\n",
         "trainer_outcome = check_trainer_exit(p.wait(), Path(\n",
         f"    {model_dir!r}\n",
-        "))\n",
+        "), interrupted=_user_interrupted)\n",
         "if trainer_outcome is TrainerOutcome.DEADLINE_STOP:\n",
         (
             "    print('[DEADLINE] Training stopped at the session deadline; progress is "

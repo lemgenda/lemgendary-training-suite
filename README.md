@@ -28,6 +28,12 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Clean User Interrupt Handling for DDP & Curriculum Launchers**
+  (`training/cloud/trainer_exit.py`, `training/notebooks/cells/sync.py`)
+  - **Mechanism**: Added `_user_interrupted` tracking in `sync.py` and
+    `interrupted: bool = False` in `check_trainer_exit`, so `torchrun` DDP
+    and curriculum launchers that turn `SIGINT` into exit code `1` still exit
+    cleanly on manual notebook interrupts.
 - **[FIX] Trigger KaggleHub Sync on `session_deadline` Exit**
   (`training/core_loop.py`)
   - **Mechanism**: Called `trigger_cloud_sync` before returning on
