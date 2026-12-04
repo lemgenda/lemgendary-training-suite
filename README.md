@@ -34,13 +34,13 @@
     `ORTModelForCausalLM.from_pretrained(..., export=True, use_cache=True)` as
     the primary FP32 ONNX exporter for LLMs so `position_ids` and KV-cache
     (`past_key_values`) are preserved across FP32, FP16, and INT8 exports.
-- **[FIX] Use `spawn` Multiprocessing Context for DDP DataLoaders**
-  (`training/data/loaders.py`)
-  - **Mechanism**: Set `multiprocessing_context="spawn"` in `build_train_loader`
-    and `build_val_loader` when `torch.distributed.is_initialized()` and
-    `num_workers > 0`, preventing mid-run `DataLoader` rebuilds from forking an
-    active NCCL context and deadlocking both DDP ranks (`WorkNCCL` 1800s
-    timeout).
+- **[FIX] Skip No-Op `train_loader` Rebuild at 100% Fraction in `engine.py`**
+  (`training/training/engine.py`, `training/data/loaders.py`)
+  - **Mechanism**: Skipped `rebuild_train_loader` in
+    `_rebuild_loader_on_directive` when `r_chg` is False, `batch_size` is
+    unchanged, and `fraction >= 1.0`, avoiding mid-run DataLoader worker
+    re-spawning under DDP; reverted `multiprocessing_context="spawn"` in
+    `loaders.py` to avoid duplicating 28.6 GiB RAM across 8 workers on Kaggle.
 - **[FIX] Skip `merge_and_unload` on Quantized Models in `llm_exporter.py`**
   (`training/export/llm_exporter.py`)
   - **Mechanism**: Moved `is_quantized` detection before `merge_and_unload()`

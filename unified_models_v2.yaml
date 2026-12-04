@@ -15,7 +15,7 @@ forex_predictor:
   filename: ForexPredictor
   checkpoint: ForexPredictorWeights_FP32.pth
   input_size: null
-  batch_size: 512
+  batch_size: 1024
   learning_rate: 0.0001
   loss_fn: forex_dual
   dataset_type: forex
@@ -110,7 +110,7 @@ forex_predictor:
       - 240
       - 1440
     jolt_multiplier: 1.15
-    target_effective_batch: 1024
+    target_effective_batch: 2048
     min_delta: 0.002
     swa_start_pct: 0.7
   val_resolution: null

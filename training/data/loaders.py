@@ -197,8 +197,6 @@ def build_train_loader(
 
     if workers > 0:
         kwargs["prefetch_factor"] = over.prefetch_factor or topology.prefetch_factor or 4
-        if torch.distributed.is_available() and torch.distributed.is_initialized():
-            kwargs["multiprocessing_context"] = "spawn"
 
     logger.debug(
         "Building training DataLoader: batch_size=%d, num_workers=%d, pin_memory=%s, persistent=%s",
@@ -273,9 +271,6 @@ def build_val_loader(
         if hasattr(dataset, "_precollate_batches"):
             setattr(dataset, "_precollate_batches", True)
         kwargs["collate_fn"] = collate_forex_batch
-
-    if workers > 0 and torch.distributed.is_available() and torch.distributed.is_initialized():
-        kwargs["multiprocessing_context"] = "spawn"
 
     logger.info(
         "Building validation DataLoader: batch_size=%d, num_workers=%d, pin_memory=%s",

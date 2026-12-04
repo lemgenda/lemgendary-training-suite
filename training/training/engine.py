@@ -93,9 +93,7 @@ def _resolve_rebuilt_batch(ctx: TrainingContext) -> int:
         curr_batch = int(cli_batch)
         ctx.governance.governor.curriculum.current_batch = curr_batch
         return curr_batch
-    raw_curr_batch = getattr(
-        ctx.governance.governor.curriculum, "current_batch", fallback_batch
-    )
+    raw_curr_batch = getattr(ctx.governance.governor.curriculum, "current_batch", fallback_batch)
     return int(raw_curr_batch) if not isinstance(raw_curr_batch, int) else raw_curr_batch
 
 
@@ -117,6 +115,9 @@ def _rebuild_loader_on_directive(ctx: TrainingContext, f_chg: bool, r_chg: bool)
         ctx.data.accumulation_steps = max(
             1, int(raw_acc) if not isinstance(raw_acc, int) else raw_acc
         )
+        old_batch = getattr(ctx.data.train_loader, "batch_size", None)
+        if not r_chg and old_batch == curr_batch and float(new_frac or 1.0) >= 1.0:
+            return
         curr_sampler = _resolve_rebuilt_sampler(
             getattr(ctx.data.train_loader, "sampler", None), train_ds
         )
@@ -322,7 +323,7 @@ def _deadline_before_epoch(ctx: TrainingContext) -> bool:
     deadline = ctx.state.session_deadline
     if deadline is None:
         return False
-    return bool(deadline.expired())
+    return deadline.expired()
 
 
 def _resumed_val_train_metrics(ctx: TrainingContext, epoch: int) -> dict[str, float]:
@@ -677,7 +678,7 @@ def _notify_epoch_end(epoch: int, score: _EpochScore, hooks: _Hooks) -> bool:
         return False
     try:
         hooks.on_epoch_end(epoch, score.combined)
-    except (InterruptedError, KeyboardInterrupt):
+    except InterruptedError, KeyboardInterrupt:
         print(f"[CANCEL] Epoch {epoch} interrupted by cancellation callback.", flush=True)
         return True
     except EPOCH_CALLBACK_ERRORS:
