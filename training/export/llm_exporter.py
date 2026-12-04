@@ -206,10 +206,9 @@ def _export_fp32_optimum(model: nn.Module, fp32_onnx_path: Path) -> dict[str, Pa
             cast(Any, model).save_pretrained(tmp_hf)
             script = (
                 "import sys; "
-                "from optimum.onnxruntime import ORTModelForCausalLM; "
-                "m = ORTModelForCausalLM.from_pretrained("
-                "sys.argv[1], export=True, use_cache=True); "
-                "m.save_pretrained(sys.argv[2])"
+                "from optimum.exporters.onnx import main_export; "
+                "main_export(sys.argv[1], output=sys.argv[2], "
+                "task='text-generation-with-past', no_post_process=True)"
             )
             proc = subprocess.run(
                 [str(opt_py), "-c", script, tmp_hf, tmp_onnx],

@@ -36,10 +36,11 @@
 - **[FEAT] Export LLM ONNX Graphs via Isolated `AILemGend\.venv` Optimum-ONNX**
   (`training/export/llm_exporter.py`)
   - **Mechanism**: Updated `_export_fp32_optimum` to invoke
-    `AILemGend\.venv` (`ORTModelForCausalLM.from_pretrained(..., export=True,
-    use_cache=True)`) as a hidden (`CREATE_NO_WINDOW`) subprocess, preserving
-    `position_ids` and KV-cache without downgrading `transformers` /
-    `huggingface-hub` in `lemgendary-training-suite\.venv`.
+    `AILemGend\.venv` (`main_export(..., task='text-generation-with-past',
+    no_post_process=True)`) as a hidden (`CREATE_NO_WINDOW`) subprocess,
+    preserving `position_ids` and KV-cache without hitting Optimum's 2 GB
+    post-processor limit or downgrading `transformers` in
+    `lemgendary-training-suite\.venv`.
 - **[FIX] Skip No-Op `train_loader` Rebuild at 100% Fraction in `engine.py`**
   (`training/training/engine.py`, `training/data/loaders.py`)
   - **Mechanism**: Skipped `rebuild_train_loader` in
