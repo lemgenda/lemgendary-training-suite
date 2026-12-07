@@ -28,6 +28,11 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Synchronize DDP Ranks After Rank-0 Checkpointing (`engine.py`)**
+  (`training/training/engine.py`)
+  - **Mechanism**: Added `dist.barrier()` after `maybe_trigger_cloud_sync` in
+    `_run_epoch` so non-zero ranks wait for rank 0 to finish `save_latest`,
+    `save_best`, and vault checkpointing before entering the next epoch.
 - **[FIX] Preserve VRAM Batch Clamp on Rebuild & Catch OOM in `_unpack_batch`**
   (`training/training/engine.py`, `training/training/epoch.py`)
   - **Mechanism**: Capped `_resolve_rebuilt_batch` against the governor's

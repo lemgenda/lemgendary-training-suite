@@ -853,6 +853,8 @@ def _run_epoch(
     _save_checkpoints(ctx, epoch, score, loop.best_metrics)
     # 9. Cloud sync trigger if configured
     maybe_trigger_cloud_sync(ctx, epoch, score.is_best)
+    if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
+        dist.barrier()
     # 10. External telemetry callback
     if _notify_epoch_end(epoch, score, hooks):
         return _cancelled_summary(ctx, loop, epoch)
