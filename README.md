@@ -28,6 +28,12 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[PERF] Tune `mirnet_exposure` DDP Loader & Batch Config**
+  (`unified_models_v2.yaml`)
+  - **Mechanism**: Set `batch_size: 8` and `loader: {num_workers: 2,
+    persistent_workers: true, pin_memory: true, prefetch_factor: 4}` on
+    `mirnet_exposure` to reduce CPU WebDataset decode contention on 4-vCPU
+    Kaggle T4x2 nodes.
 - **[FIX] Pass `device_ids=[dev.index]` to `dist.barrier()` in `engine.py`**
   (`training/training/engine.py`)
   - **Mechanism**: Bound `dist.barrier(device_ids=[dev.index])` to the rank's
