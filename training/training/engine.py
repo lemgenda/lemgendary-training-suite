@@ -610,6 +610,7 @@ def _save_checkpoints(
     """Persist the latest/best checkpoints and vault milestones (rank 0 only)."""
     if not is_main_process():
         return
+    print(f"[CKPT] Epoch {epoch}: preparing payload...", flush=True)
     raw_model = ctx.models.raw_model if ctx.models.raw_model is not None else ctx.models.model
     checkpoint_payload = progress_payload(
         ctx,
