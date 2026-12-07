@@ -854,7 +854,11 @@ def _run_epoch(
     # 9. Cloud sync trigger if configured
     maybe_trigger_cloud_sync(ctx, epoch, score.is_best)
     if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
-        dist.barrier()
+        dev = ctx.hardware.device_info.device
+        if dev.type == "cuda" and dev.index is not None:
+            dist.barrier(device_ids=[dev.index])
+        else:
+            dist.barrier()
     # 10. External telemetry callback
     if _notify_epoch_end(epoch, score, hooks):
         return _cancelled_summary(ctx, loop, epoch)

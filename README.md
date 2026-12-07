@@ -28,6 +28,11 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Pass `device_ids=[dev.index]` to `dist.barrier()` in `engine.py`**
+  (`training/training/engine.py`)
+  - **Mechanism**: Bound `dist.barrier(device_ids=[dev.index])` to the rank's
+    CUDA device on multi-GPU Kaggle T4 nodes, preventing NCCL `WorkNCCL` 1800s
+    watchdog timeouts after epoch checkpointing.
 - **[FIX] Synchronize DDP Ranks After Rank-0 Checkpointing (`engine.py`)**
   (`training/training/engine.py`)
   - **Mechanism**: Added `dist.barrier()` after `maybe_trigger_cloud_sync` in
