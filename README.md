@@ -28,6 +28,12 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[FIX] Run `progress_payload` (`rng_payload`) Across All DDP Ranks**
+  (`training/training/engine.py`)
+  - **Mechanism**: Moved `if not is_main_process(): return` in
+    `_save_checkpoints` to run *after* `progress_payload(...)` so all DDP ranks
+    participate in the `rng_payload()` collective instead of rank 0 hanging in
+    `rng_payload()` while rank 1 waits in `dist.barrier()`.
 - **[DIAG] Add Epoch-End Checkpoint & DDP Barrier Trace Prints (`engine.py`)**
   (`training/training/engine.py`)
   - **Mechanism**: Added `flush=True` `[CKPT]` and `[DDP]` milestone prints

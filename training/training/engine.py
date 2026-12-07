@@ -608,10 +608,10 @@ def _save_checkpoints(
     ctx: TrainingContext, epoch: int, score: _EpochScore, best_metrics: dict[str, float]
 ) -> None:
     """Persist the latest/best checkpoints and vault milestones (rank 0 only)."""
-    if not is_main_process():
-        return
-    print(f"[CKPT] Epoch {epoch}: preparing payload...", flush=True)
+    if is_main_process():
+        print(f"[CKPT] Epoch {epoch}: preparing payload...", flush=True)
     raw_model = ctx.models.raw_model if ctx.models.raw_model is not None else ctx.models.model
+    # progress_payload() calls rng_payload(), which is a DDP collective across all ranks.
     checkpoint_payload = progress_payload(
         ctx,
         epoch,
@@ -622,6 +622,8 @@ def _save_checkpoints(
             "current_metrics": score.combined,
         },
     )
+    if not is_main_process():
+        return
 
     lifecycle_manager = ctx.governance.lifecycle_manager
     if lifecycle_manager is None:
