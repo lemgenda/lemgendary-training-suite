@@ -630,8 +630,10 @@ def _save_checkpoints(
             ctx.governance.vault.export_csv(ctx.run.paths.history_csv_path)
         return
 
+    print(f"[CKPT] Epoch {epoch}: saving latest.pth...", flush=True)
     lifecycle_manager.save_latest(epoch=epoch, payload=checkpoint_payload)
     if score.is_best:
+        print(f"[CKPT] Epoch {epoch}: saving best.pth + ONNX export...", flush=True)
         # Prepare dummy input for ONNX export
         dummy_input = torch.randn(*_onnx_dummy_shape(ctx), device=ctx.hardware.device_info.device)
         lifecycle_manager.save_best(
@@ -644,6 +646,7 @@ def _save_checkpoints(
     # Check and save vault milestones (an unmeasured epoch has none to offer)
     if score.unmeasured is not None:
         return
+    print(f"[CKPT] Epoch {epoch}: checking vault milestones...", flush=True)
     lifecycle_manager.check_and_save_vault(
         epoch=epoch,
         metrics=score.combined,
@@ -854,11 +857,15 @@ def _run_epoch(
     # 9. Cloud sync trigger if configured
     maybe_trigger_cloud_sync(ctx, epoch, score.is_best)
     if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
+        if is_main_process():
+            print(f"[DDP] Epoch {epoch}: rank 0 entering post-checkpoint barrier...", flush=True)
         dev = ctx.hardware.device_info.device
         if dev.type == "cuda" and dev.index is not None:
             dist.barrier(device_ids=[dev.index])
         else:
             dist.barrier()
+        if is_main_process():
+            print(f"[DDP] Epoch {epoch}: barrier cleared.", flush=True)
     # 10. External telemetry callback
     if _notify_epoch_end(epoch, score, hooks):
         return _cancelled_summary(ctx, loop, epoch)

@@ -28,6 +28,11 @@
 
 #### Bug Fixes & Hardening (v16.9.263)
 
+- **[DIAG] Add Epoch-End Checkpoint & DDP Barrier Trace Prints (`engine.py`)**
+  (`training/training/engine.py`)
+  - **Mechanism**: Added `flush=True` `[CKPT]` and `[DDP]` milestone prints
+    around `save_latest`, `save_best`, `check_and_save_vault`, and
+    `dist.barrier` to pinpoint any rank-0 stall on Kaggle.
 - **[PERF] Tune `mirnet_exposure` DDP Loader & Batch Config**
   (`unified_models_v2.yaml`)
   - **Mechanism**: Set `batch_size: 8` and `loader: {num_workers: 2,
