@@ -30,6 +30,7 @@ class VariationKey(StrEnum):
     PYTORCH_FP32 = "pytorch/fp32"
     ONNX_FP16 = "onnx/fp16"
     ONNX_INT8 = "onnx/int8"
+    ONNX_GENAI = "onnx/genai"
     ONNX_FP32 = "onnx/fp32"
 
 
@@ -66,6 +67,9 @@ PYTORCH_FP32 = KaggleVariation(
 )
 ONNX_FP16 = KaggleVariation(VariationKey.ONNX_FP16.value, "onnx", "fp16", "onnx_fp16", "ONNX FP16")
 ONNX_INT8 = KaggleVariation(VariationKey.ONNX_INT8.value, "onnx", "int8", "onnx_int8", "ONNX INT8")
+ONNX_GENAI = KaggleVariation(
+    VariationKey.ONNX_GENAI.value, "onnx", "genai", "onnx_genai", "ONNX GenAI"
+)
 ONNX_FP32 = KaggleVariation(VariationKey.ONNX_FP32.value, "onnx", "fp32", "onnx_fp32", "ONNX FP32")
 
 VARIATIONS: tuple[KaggleVariation, ...] = (
@@ -79,6 +83,7 @@ ALL_KNOWN_VARIATIONS: tuple[KaggleVariation, ...] = (
     PYTORCH_FP32,
     ONNX_FP16,
     ONNX_INT8,
+    ONNX_GENAI,
     ONNX_FP32,
 )
 VARIATION_BY_KEY: dict[str, KaggleVariation] = {v.key: v for v in ALL_KNOWN_VARIATIONS}

@@ -37,8 +37,9 @@ from training.cloud.variations import (
     ALL_VARIATIONS,
     CHECKPOINTS_DIR,
     ONNX_FP16,
-    ONNX_INT8,
     ONNX_FP32,
+    ONNX_GENAI,
+    ONNX_INT8,
     PYTORCH_DEFAULT,
     PYTORCH_FP32,
     VARIATION_BY_KEY,
@@ -46,14 +47,14 @@ from training.cloud.variations import (
     is_default_payload_file,
     selected_variations,
 )
-from training.telemetry.csv_merge import merge_epoch_csv_files
-from training.utils.model_payload import checkpoint_epoch
 from training.cloud.version_notes import ReleaseFacts, build_version_notes, release_facts
 from training.ecosystem import kaggle_owner
 from training.export.validation import IsolationReport, StrictIsolationValidator
 from training.registry import get_model_registry
+from training.telemetry.csv_merge import merge_epoch_csv_files
 from training.utils.lazy_imports import load_variation_staging
 from training.utils.logging import install_force_tty
+from training.utils.model_payload import checkpoint_epoch
 from training.utils.paths import get_models_hub_root
 
 logger = logging.getLogger("lemtrain.cloud.kaggle_model_sync")
@@ -87,6 +88,7 @@ _UPLOAD_SUBDIRS = {
     ONNX_FP32.key: "onnx_fp32",
     ONNX_FP16.key: "onnx_fp16",
     ONNX_INT8.key: "onnx_int8",
+    ONNX_GENAI.key: "onnx_genai",
 }
 
 

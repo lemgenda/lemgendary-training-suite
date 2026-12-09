@@ -24,6 +24,21 @@
 - **Verified Models**: 24+ production architectures, multi-platform execution
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
+<!-- markdownlint-disable MD024 -->
+### [v16.9.264] - 2026-12-09
+
+#### Features & Architecture
+
+- **[FEAT] Kaggle Hub: ONNX GenAI Variation Sync**
+  (`training/cloud/kaggle_model_sync.py`)
+  - **Mechanism**: Added `ONNX_GENAI` (`onnx/genai`) to `VariationKey` and
+    `ALL_KNOWN_VARIATIONS` in `training/cloud/variations.py`, and mapped
+    `get_variation_dir()` to `dist/model_genai` for push and pull.
+  - **Control Planes**: CLI `lemtrain kaggle push` / `lemtrain kaggle pull`
+  - **Invariants & Config**: Included when `selected_variations("all",
+    include_int8=True)` is invoked for LLM models.
+  - **Status**: `ACTIVE`
+
 ### [v16.9.263] - 2026-12-03
 
 #### Bug Fixes & Hardening (v16.9.263)
@@ -500,13 +515,13 @@
     with zero warnings, and automated column-count validation across all 23
     model repositories.
 
-### v16.9.261 - Package Version Synchronization
+### [v16.9.261]
 
 - **Dependency Manifest Synchronization (`requirements.txt`)**:
   - Updated pinned package versions in `requirements.txt` to match the
     canonical environment resolver output.
 
-### v16.9.260 - Intra-Epoch Checkpoint Cadence & Gradient Accumulation Tuning
+### [v16.9.260]
 
 - **Extended Checkpoint Cadence (`training/checkpoint/lifecycle_manager.py`,
   `training/core_loop.py`)**:
@@ -521,7 +536,7 @@
     `mirnet_exposure` and `mirnet_lowlight` manifolds, reducing multi-GPU DDP
     all-reduce gradient sync overhead when per-device batch is VRAM-clamped.
 
-### v16.9.259 - Kaggle Hub Pull 403 Fast-Fail & Credential Pinning
+### [v16.9.259]
 
 - **Non-Retryable 403 Fast-Fail (`training/cloud/kaggle_model_sync.py`)**:
   - `_download_with_retries` now intercepts HTTP 403 responses from GCS
@@ -540,7 +555,7 @@
 - **Roadmap**:
   [training_suite_refactoring_roadmap.md](../lemgendary-docs/roadmaps/training_suite_refactoring_roadmap.md)
 
-### v16.9.258 - Live Kaggle SSE Stream Monitoring & TTY Bytes Compatibility
+### [v16.9.258]
 
 - **Real-Time Live SSE Stream Integration (`training/cloud/kernel_watch.py`)**:
   - Upgraded `KernelWatcher` to stream live execution logs directly from
@@ -553,7 +568,7 @@
     streams with automatic encoding/decoding fallback for Click and Typer
     `CliRunner` test buffer isolation.
 
-### v16.9.257 - Checkpoint Line-Break Governance & All-Time Best Audit
+### [v16.9.257]
 
 - **Terminal Stream & ForceTTY Carriage-Return Line Isolation
   (`training/utils/logging.py`, `training/cloud/kaggle_model_sync.py`)**:
@@ -574,7 +589,7 @@
     normal completion halts the run.
   - Correctly evaluates status against registered `sota_targets` for all models.
 
-### v16.9.256 - GUI Model Stats Effective Batch & Refused Settings
+### [v16.9.256]
 
 - **GUI Model Catalog (`training/server/routes/gui_schemas.py`,
   `gui_model_stats.py`)**:
@@ -592,7 +607,7 @@
     next epoch boundary while the Sawtooth VRAM Governor auto-accumulates on
     OOM.
 
-### v16.9.255 - Ecosystem Snapshot & Documentation Alignment
+### [v16.9.255]
 
 - **Server State Isolation (`training/server/state.py`, `tests/conftest.py`)**:
   Added `LEMGENDARY_TRAIN_STATE_DIR` support in `ServerState` and isolated
@@ -606,14 +621,14 @@
   `lemgendary-env-manager/ecosystem/ecosystem.json`
   (`8000`/`8150`/`8200` ports and canonical project metadata).
 
-### v16.9.254 - Package Version Synchronization
+### [v16.9.254]
 
 - Upgraded package(s) for the lemgendary-training-suite.
 
 - **Manifest Updates (`requirements.txt`)**: Synchronized `typer==0.29.3`,
   `ultralytics==8.4.219`, `boto3==1.44.12`, and `botocore==1.44.12`.
 
-### v16.9.253 - RetinaFace DDP Configuration & Kaggle Sync Resilience
+### [v16.9.253]
 
 - **RetinaFace DDP Parameter Optimization (`unified_models_v2.yaml`)**:
   Configured `find_unused_parameters: false` for RetinaFace to silence PyTorch
@@ -622,12 +637,12 @@
   Permit 403 Forbidden / permission-restricted model page updates to log a
   warning and continue uploading variation weights directly without halting.
 
-### v16.9.252 - Dataset Compiler Port Migration Alignment
+### [v16.9.252]
 
 - **Ecosystem Port Alignment (`training/ecosystem.json`)**: Synchronized
   dataset compiler service definition port from 8100 to 8150.
 
-### v16.9.251 - S3 AWS SDK Pinning & Regression Guard
+### [v16.9.251]
 
 - **Modern AWS SDK Dependency Pins (`requirements.txt`)**: Explicitly pinned
   `boto3==1.44.11`, `botocore==1.44.11`, `jmespath==1.1.0`, and `six==1.17.0`
@@ -641,7 +656,7 @@
   (`tests/regression/test_training_and_export_regression.py`)**: Upgraded ONNX
   export to `dynamic_shapes` syntax, eliminating PyTorch 2.15 dynamo warnings.
 
-### v16.9.250 - Declarative DDP find_unused_parameters Configuration
+### [v16.9.250]
 
 - **Declarative DDP Reduction Configuration (`unified_models_v2.yaml`)**:
   Configured explicit `find_unused_parameters` on all 23 production models:
@@ -655,13 +670,13 @@
   Passed `model_info` into parallel strategies and resolved configuration
   precedence (`config` -> `model_info` -> model key heuristic).
 
-### v16.9.249 - DDP Typing and Linter Alignment
+### [v16.9.249]
 
 - **Toolchain Typing and Lint Diagnostics Alignment
   (`training/parallel/ddp.py`)**:
   Resolved Pyrefly device_id assignment and Ruff SIM102/SIM103 constructs.
 
-### v16.9.248 - Multi-Process DDP Graph Continuity & Head Param Sync
+### [v16.9.248]
 
 - **Version, OpenAPI & Unit Test Alignment (`pyproject.toml`, `openapi.json`,
   `tests/`)**: Synchronized `pyproject.toml` and regenerated `openapi.json` to
@@ -687,7 +702,7 @@
   Aligned `kornia==0.9.2` and `transformers==5.24.1` with centralized ecosystem
   manifests.
 
-### v16.9.247 - Python 3.14.10 & Permissive Ecosystem Modernization
+### [v16.9.247]
 
 - **Python 3.14.10 Runtime LTS Alignment**:
   Transitioned target runtime to Python `3.14.10` (supported through October
@@ -715,7 +730,7 @@
   `tests/regression/test_training_and_export_regression.py`.
   Configured `pyrefly.toml` search paths for IDE static analysis parity.
 
-### v16.9.246 - Cloud Sync Hardening, ONNX Canary & Relative Manifest
+### [v16.9.246]
 
 - **Cloud CUDA 13.4 Torch Build & Notebook Synthesis
   (`training/notebooks/torch_build.py`)**:
@@ -754,7 +769,7 @@
   model uploads by setting `disable=True` on the upload progress bar,
   ensuring clean non-TTY stdout/stderr logging.
 
-### v16.9.245 - LLM Export Routing, Kaggle Root & Optimizer Merging
+### [v16.9.245]
 
 - Upgraded package(s) for the lemgendary-training-suite.
 
@@ -797,7 +812,7 @@
   fixing
   Pyright optional-narrowing warnings.
 
-### v16.9.244 - Fast Model Stats Aggregation & Resumption Optimization
+### [v16.9.244]
 
 - **Shard-Level Offset Skipping & Resumption Fast-Forwarding**: In
   `training/data/containers/webdataset.py` and
@@ -836,7 +851,7 @@
   added `_resolve_instruction_max_length()` in `training/context_data.py`, and
   aligned `DEFAULT_MAX_SEQ_LENGTH = 2048` in `training/export/llm_exporter.py`.
 
-### v16.9.243 - ONNX FP16 Canary Rejection & Multi-Task Numerical Stability
+### [v16.9.243]
 
 - **Canary Rejection on Non-Finite Export**: Hardened `verify_canary()` in
   `training/export/onnx_variants.py` to raise
@@ -850,7 +865,7 @@
 - **Canary Unit Tests**: Added regression tests in `tests/unit/test_export.py`
   validating that canary detection properly rejects non-finite FP16 models.
 
-### v16.9.242 - Kaggle Model Hub Metadata Sync & Title Constraint Enforcement
+### [v16.9.242]
 
 - **Kaggle 50-Character Model Title Validation**: Added validation constraint
   in `training/cloud/model_metadata.py` checking `len(model.title) <= 50`,
@@ -869,7 +884,7 @@
   invoked it during `push_model` to ensure `model_metadata.yaml` and
   `model-metadata.json` are always updated from registry specs before upload.
 
-### v16.9.241 - ParseNet Missing-Mask WebDataset Resilience & Zero-Loss Guard
+### [v16.9.241]
 
 - **Registry & Config Studio Backend (`training/config/suite_config_schema.py`,
   `training/config/presets_schema.py`, `training/config/yaml_patcher.py`,
@@ -899,7 +914,7 @@
   assert resilient fallback, target shape, `IGNORE_TARGET` values, and warning
   logs on maskless samples.
 
-### v16.9.240 - Prompt 29 & Prompt 30 CLI and API Audit & Hardening
+### [v16.9.240]
 
 - **Single-Repo Cloud Training Notebooks & Self-Contained Ecosystem**:
   Refactored Kaggle and Google Colab notebook builders (`repo.py`, `deps.py`,
@@ -933,7 +948,7 @@
   their HTML companion twins in `lemgendary-docs/papers/`. Verified with
   `scripts/audit_docs.py` with 0 findings.
 
-### v16.9.240 - Prompt 25 Local / Kaggle / Colab Cloud Training Pipelines
+### [v16.9.240]
 
 - **Execution Matrix Standardization**: Formalized and documented the
   execution matrix mapping all model families (Vision, YOLO, Forex, LLM)
@@ -953,7 +968,7 @@
   preflight alerts, disk checks, hardware warnings, and Colab deadline
   computation.
 
-### v16.9.239 - Prompt 24 Model Export Pipelines & Verification
+### [v16.9.239]
 
 - **Tri-Format Model Export Standardization**: Hardened universal
   tri-format export (`[Stem].pt` PyTorch FP32, `[Stem]_FP32.onnx` +
@@ -973,7 +988,7 @@
   parity against PyTorch, cryptographic manifest consistency, and
   family-specific tolerance resolution.
 
-### v16.9.238 - Prompt 23 Vault Checkpoints Utilization & Consistency Validation
+### [v16.9.238]
 
 - **Vault Checkpoint Enumeration & Storage**: Formally established the vault
   contract
@@ -999,7 +1014,7 @@
   full end-to-end save -> upload -> download to fresh container -> resume
   workflows.
 
-### v16.9.237 - Checkpoint Save/Resume Modernization & Bit Reproducibility
+### [v16.9.237]
 
 - **Universal Checkpoint Format Versioning**: Attached
   `checkpoint_format_version`
@@ -1019,7 +1034,7 @@
   validating format versioning, migration error handling, and bit-reproducible
   kill-and-resume loss continuity.
 
-### v16.9.236 - Prompt 21 Standardized Metrics & History Recording Pipelines
+### [v16.9.236]
 
 - **Canonical Telemetry Schemas**: Defined canonical schemas in
   `training/telemetry/schemas.py` for step-level telemetry (`metrics.csv`) and
@@ -1037,7 +1052,7 @@
 - **Unit & Regression Testing**: Added `tests/unit/test_telemetry_recording.py`
   validating atomic append, in-place upsert, and schema validation.
 
-### v16.9.235 - Prompt 20 Unified Model Configuration Standardization
+### [v16.9.235]
 
 - **Canonical JSON Schema & Validator**: Added
   `training/config/model_schema.json`
@@ -1057,7 +1072,7 @@
   valid parses, missing keys, invalid enums, invalid bounds, and full registry
   instantiation.
 
-### v16.9.234 - Prompt 19 YOLO Model Training Improvements
+### [v16.9.234]
 
 - **Adaptive Mosaic & Mixup Close-Up Schedule**: Integrated automatic
   close_mosaic scheduling into `training/governance/yolo_run.py`, disabling
@@ -1076,7 +1091,7 @@
   and `ClassAPMetrics` to cleanly manage detection loss components and class
   average precision metrics under strict S.O.L.I.D. separation of concerns.
 
-### v16.9.233 - Prompt 18 FOREX Predictor Model Training Improvements
+### [v16.9.233]
 
 - **Purged & Embargoed Cross-Validation**: Implemented
   `training/data/forex_cv.py` providing `PurgedWalkForwardCV` and
@@ -1095,7 +1110,7 @@
   measure
   ECE, MCE, and Brier score, ensuring confidence probability alignment.
 
-### v16.9.232 - Prompt 17 Visual & WebDataset Manifold Improvements
+### [v16.9.232]
 
 - **Exponential Moving Average (ModelEMA)**: Implemented
   `training/training/ema.py` tracking shadow parameter moving averages with
@@ -1114,7 +1129,7 @@
   `training/training/image_throughput.py` measuring images/sec, step latency,
   and VRAM consumption to isolate decode and prefetch bottlenecks.
 
-### v16.9.231 - Prompt 16 LLM Pipeline Improvements: Packing, WSD, MFU & FSDP
+### [v16.9.231]
 
 - **Sequence Packing Engine**: Implemented `training/data/packed_dataset.py`
   with 2D block-diagonal causal attention masks and position ID resets,
@@ -1133,7 +1148,7 @@
 - **Gradient Checkpointing Toggles**: Added non-reentrant gradient checkpointing
   support for full fine-tuning runs in `GenericCausalLLM`.
 
-### v16.9.230 - Training Pathology Audit: Polarity Shield & Target Audit
+### [v16.9.230]
 
 - **Post-Training Target Audit (Pathology 16)**: Added
   `training/target_audit.py` which audits achieved metrics against canonical
@@ -1153,7 +1168,7 @@
 - **Lower-Is-Better Metric Catalog**: Registered `emd` in
   `LOWER_IS_BETTER_METRICS` within `training/governance/metrics.py`.
 
-### v16.9.229 - Audit: Lazy Export Imports, Fixture & Golden Repairs
+### [v16.9.229]
 
 - **Lazy `training.export`**: the package is now a PEP 562 lazy facade and the
   export pipeline (`ExportPlan`, `export_all`) lives in
@@ -1195,7 +1210,7 @@
     `lemtrain notebooks list|generate`.
 - **Version**: `pyproject.toml` brought in line with the README.
 
-### v16.9.228 - Classification Manifold Guard & High-Precision Telemetry
+### [v16.9.228]
 
 - **Learning Rate Telemetry Precision**: Formatted learning rate metrics with
   6-decimal precision (`{v:.6f}`) in `epoch_callback` across training progress
@@ -1205,7 +1220,7 @@
   classification loss handling when evaluating batches lacking valid class
   labels, ensuring proper diagnostic logging while averting `NaN` divergence.
 
-### v16.9.227 - SUITE_PAT Exclusivity & Notebook Cell Hardening
+### [v16.9.227]
 
 - **SUITE_PAT Exclusivity & Deprecation of GITHUB_PAT**: Standardized GitHub
   access token resolution on `SUITE_PAT` loaded from `github-primary` in
@@ -1221,7 +1236,7 @@
   `test_kaggle_secrets_cleanup.py` to verify `SUITE_PAT` resolution and verify
   clear deprecation behavior for legacy `GITHUB_PAT`. All tests pass cleanly.
 
-### v16.9.226 - Kaggle Cloud TPU v5e-8 & Dual-Regime LLM Training Optimizations
+### [v16.9.226]
 
 - **Line Length Pre-Flight Guard (`.githooks/pre-commit`)**: Synchronized
   standard ecosystem pre-commit hook to run sub-50ms staged line length
@@ -1245,7 +1260,7 @@
   `val_metrics.py`, and static-shape `pad_to_max_length` collation in
   `instruction_dataset.py` to prevent XLA JIT recompilation thrashing.
 
-### v16.9.225 - All-Variations Best Checkpoint Cloud Sync & Dataset Indexing
+### [v16.9.225]
 
 - **Kaggle Model Hub Multi-Variation Sync**: Automatic push of all four
   production model variations (pytorch/default, pytorch/fp32, onnx/fp16,
@@ -1258,7 +1273,7 @@
   `training/export/mql5_features.py` for MetaTrader 5 Strategy Tester, and
   upgraded `boto3`/`botocore` to `1.44.3` in `requirements.txt`.
 
-### v16.9.224 - Strided Epoch Validation & Resume Clock Alignment
+### [v16.9.224]
 
 - **Validation Optimization**: Strided evaluation for LPIPS and FID metrics
   during per-epoch validation (`EPOCH_HEAVY_METRIC_STRIDE = 4`), running heavy
@@ -1272,7 +1287,7 @@
 - **Inference Suite**: Hardened MT5 live pipeline wrapper with optional
   pandas test skipping.
 
-### v16.9.223 - Export Parity And Release Files In The Run Log
+### [v16.9.223]
 
 - **Bug**: Kaggle run 6 of `upn_v2` (v16.9.222) exported `.pt`, ONNX FP32
   and ONNX FP16 at the end of epoch 2, but the log showed only `[EXPORT]
@@ -1288,7 +1303,7 @@
 - Tests: the parity line for passed, failed and skipped probes; a verified
   export prints it; the export summary for written and empty exports.
 
-### v16.9.222 - Export Probe Compares Outputs On The CPU
+### [v16.9.222]
 
 - **Bug**: Kaggle run 5 of `upn_v2` (v16.9.221) finished epoch 1 and saved
   `best.pth`, but both ONNX release exports failed with `Expected all tensors
@@ -1302,7 +1317,7 @@
   differing outputs still fail, and with a GPU a CUDA model exports with a
   verified probe.
 
-### v16.9.221 - Registry Parameter Counts Measured From The Code
+### [v16.9.221]
 
 - **Bug**: `parameters_m` in `unified_models_v2.yaml` was not measured:
   `retinaface` said 27.2 M for a 935,663-parameter network, `upn_v2` 88.5 M
@@ -1321,7 +1336,7 @@
 - Tests: each registry `parameters_m` equals the instantiated model's count;
   the push help names the registry's model count.
 
-### v16.9.220 - Decode Warnings Name The Sample Key And Shard
+### [v16.9.220]
 
 - **Bug**: Kaggle run 4 of `upn_v2` warned `Image decode failed for
   LemGendizedUpnV2[1147997]` and `[1156981]`, naming only the loader index,
@@ -1338,7 +1353,7 @@
 - Tests: an undecodable image member is reported with its key, member, size,
   head bytes and shard.
 
-### v16.9.219 - Trainer Lines Appear Once In The Kaggle Log
+### [v16.9.219]
 
 - **Bug**: Kaggle run 4 of `upn_v2` (v16.9.217) printed every trainer line
   twice, 0.2 s apart, with identical content (the same `BytesIO` address in
@@ -1354,7 +1369,7 @@
   that record once in the cell output and never on the raw file descriptors;
   Kaggle and Colab cells both use the piped launch.
 
-### v16.9.218 - Shard Scan Probes The Largest Shard
+### [v16.9.218]
 
 - **Bug**: Kaggle run 4 of `upn_v2` (v16.9.217) indexed the 270 train shards on
   one thread in 906.6 s (15 minutes, down from 48). The latency probe scanned
@@ -1367,7 +1382,7 @@
 - Tests: the probe is the largest shard, and the thread count follows the
   probe's time per header.
 
-### v16.9.217 - Notebook Sync Skips Read-Only Manifold Folders
+### [v16.9.217]
 
 - **Bug**: every training process logged `Failed syncing manifold notebook ...
   [Errno 30] Read-only file system` for each generated notebook, because the
@@ -1378,7 +1393,7 @@
 - Tests: writable folders get the notebooks, a read-only folder and an `EROFS`
   write give one info record and no warnings.
 
-### v16.9.216 - Dataset Discovery Loads Each Manifold Once
+### [v16.9.216]
 
 - **Bug**: on Kaggle the data cell links alias names (`UpnV2`,
   `LemGendizedUpnV2`) to the attached folder, and the `...KaggleReady` name
@@ -1391,7 +1406,7 @@
 - Tests: symlink aliases plus the KaggleReady name give one reader, two
   spellings of one folder count once, distinct manifolds are all loaded.
 
-### v16.9.215 - Fast WebDataset Open: Shipped Shard Index And One Shared Scan
+### [v16.9.215]
 
 - **Bug**: Kaggle run 3 of `upn_v2` spent 48 minutes opening the train split
   (1,349,715 samples, 270 shards on `/kaggle/input`) and trained 0 steps.
@@ -1422,7 +1437,7 @@
   with other headers rescanned, only missing shards scanned, two concurrent
   readers scan each shard once, cache folder fallback.
 
-### v16.9.214 - The lemtrain Console Script Finds The tools Package
+### [v16.9.214]
 
 - **Bug**: the installed `lemtrain` script failed with
   `ModuleNotFoundError: No module named 'tools'` when started outside the
@@ -1435,7 +1450,7 @@
 - Tests: every top-level suite package matches an include pattern, and the
   installed `lemtrain --help` exits 0 from an unrelated folder.
 
-### v16.9.213 - Cloud Notebooks Install The cu126 Torch Build
+### [v16.9.213]
 
 - **Live run finding**: the dependency cell named the `cu126` index, but
   the manifest it installs (the env-manager `requirements-training.txt`)
@@ -1460,7 +1475,7 @@
   pins from the build index only and the manifest without the torch family
   under the build constraints.
 
-### v16.9.212 - Notebook Cells Run Torch Code In A Fresh Interpreter
+### [v16.9.212]
 
 - **Live run finding**: the kernel process of a Kaggle or Colab notebook
   imported the preinstalled torch in the hardware sentinel, before the
@@ -1486,7 +1501,7 @@
   is torch-free, the epoch probe and release CLI exit codes, and the
   publish cell against a stub checkout.
 
-### v16.9.211 - Trainer Exit Gate No Longer Imports Torchvision
+### [v16.9.211]
 
 - **Live run finding**: the private test kernel stopped cleanly at its
   session deadline (`[DEADLINE]`, `session_deadline.json`), but the exit
@@ -1506,7 +1521,7 @@
   `models.factory` nor `training.export`; every `training.cloud` export
   still resolves.
 
-### v16.9.210 - Kaggle Launches Choose The Clone Ref And Session Window
+### [v16.9.210]
 
 - **Clone ref**: a Kaggle kernel always cloned the suite and the env-manager
   at `main`, so a test of fix-branch code ran old code (a private test kernel
@@ -1542,7 +1557,7 @@
   launch path, and the generated clone helper run against a local git
   repository at a branch, a commit SHA and `main`.
 
-### v16.9.209 - No Silent Error Swallowing In Notebook Cells And Helpers
+### [v16.9.209]
 
 - **Colab background Drive sync**: the worker caught `Exception` and passed, so
   an unmounted Drive or a full quota stopped checkpoint backups without a
@@ -1569,7 +1584,7 @@
   the Kaggle and Colab training notebooks (image, Forex and RetinaFace
   models) and fails on an untyped `except` or a handler that only passes.
 
-### v16.9.208 - RetinaFace Measures Box IoU, AP And Landmark NME
+### [v16.9.208]
 
 - **The RetinaFace `map_*` values were not a metric.** The validation score was
   `1 - |sigmoid(conf) - target|`, but the model already applies the sigmoid,
@@ -1615,7 +1630,7 @@
   plus confidence ranking, face-less images, box-only labels, the snapshot,
   the registry keys, the score scheme and the CSV layout.
 
-### v16.9.207 - RetinaFace Box Range Check After The Label Rebuild
+### [v16.9.207]
 
 - The LemGendizedRetinaFace labels were rebuilt from the SFHQ 110-point
   landmarks: one face per image with a tight WIDER-style box (median
@@ -1639,7 +1654,7 @@
   every image now holds exactly one face. Treat earlier `map_*` values and
   checkpoints' best scores as a different task.
 
-### v16.9.206 - Training Notebooks Stop On A Failed Trainer
+### [v16.9.206]
 
 - The generated Kaggle and Colab training cell ignored the trainer's exit
   code, so a failed, interrupted or refused training (the `resume_refusal.json`
@@ -1668,14 +1683,14 @@
   deadline stop, completion) and checks that the gate sits in the training
   cell before the publish cell.
 
-### v16.9.205 - Ruff Format Pass
+### [v16.9.205]
 
 - `ruff format` applied to the nine files that `ruff format --check`
   flagged: `data/json_labels.py`, `models/encoder.py`,
   `training/fid_reeval/ledger.py`, `training/governance/metrics.py` and five
   unit test modules. Formatting only; no behaviour change.
 
-### v16.9.204 - Imports No Longer Load The Kaggle Package
+### [v16.9.204]
 
 - The `kaggle` package authenticates when it is imported and printed its
   "Authentication required" sign-in help without credentials. The chain was
@@ -1688,7 +1703,7 @@
   `training.cloud.kaggle_api_sync` in a fresh interpreter each and checks
   that `kaggle` is not in `sys.modules`.
 
-### v16.9.203 - Class Ids Stay Below The Ignore Target
+### [v16.9.203]
 
 - Unlabeled classification samples carry `IGNORE_TARGET` (255), the
   cross-entropy `ignore_index`, so a real class id must stay below it. Setup
@@ -1702,7 +1717,7 @@
   label or folder, a `classes.txt` or `dataset_info.yaml` position) instead of
   silently skipping the sample as unlabeled.
 
-### v16.9.202 - Kaggle Jobs Report The Resume Refusal Text
+### [v16.9.202]
 
 - A resume refused because frozen run settings changed now writes
   `resume_refusal.json` into `LemGendaryModels/<model>` (new
@@ -1716,7 +1731,7 @@
   records, whatever status the kernel ended with. A failed kernel without a
   record keeps the `Kaggle kernel ended with status ...` error.
 
-### v16.9.201 - YOLOv8n Trains From WebDataset Shards
+### [v16.9.201]
 
 - New `data/yolo_shard_cache.py` materialises an Ultralytics dataset from a
   manifold's shards (`shards/<split>/`, or a flat `shards/` as train) under
@@ -1735,7 +1750,7 @@
   cache's `data.yaml` for a sharded manifold; loose image folders keep the
   previous config.
 
-### v16.9.200 - Shard Labels Read Only From JSON
+### [v16.9.200]
 
 - The datasets compiler writes every shard label as `<key>.json`; the training
   decoders now read labels only from that document. `WebDatasetReader` has no
@@ -1757,13 +1772,13 @@
 - Loose image folders (directory mode, `DirectoryReader`) keep their
   `labels/<name>.txt` files; only shard samples changed.
 
-### v16.9.199 - Ruff Clean Test Suite
+### [v16.9.199]
 
 - `tests/test_vram_safety_governor.py` calls the governor's rung hook with
   `operator.methodcaller` (ruff B009 flagged `getattr` with a constant name);
   `tests/unit/test_fid_reeval.py` imports sorted (ruff I001) and formatted.
 
-### v16.9.198 - Kaggle Launches Forward --override-frozen
+### [v16.9.198]
 
 - New `training/notebooks/launch_options.py` `LaunchOptions` (default: no
   switch). `build_training_cell`, `training_cells` and
@@ -1780,7 +1795,7 @@
 - `openapi.json` regenerated (`python -m tools.export_openapi`).
 - Tests: `tests/unit/test_override_frozen_launch.py`.
 
-### v16.9.197 - DirectML Discovery Through torch_directml
+### [v16.9.197]
 
 - `training/hardware/discovery.py` `dml_device_info` (was `_dml_device_info`)
   read `torch.dml`, which torch-directml never defines, and built
@@ -1796,7 +1811,7 @@
   device and names, unavailable adapter, missing or broken backend, auto
   discovery).
 
-### v16.9.196 - Usage Snippets Import What Exists
+### [v16.9.196]
 
 - The restoration model-card snippet imported `models.factory.create_model`,
   which does not exist; it and the quality snippet (which built
@@ -1807,7 +1822,7 @@
 - Tests: `tests/unit/test_usage_snippet_imports.py` parses every model-card
   and Kaggle variation snippet and checks that each import resolves.
 
-### v16.9.195 - ONNX Files Carry Their Model Metadata
+### [v16.9.195]
 
 - New `training/export/onnx_metadata.py`: `PyTorchModelExporter` stamps both
   ONNX release variants (`metadata_props`, finalizer of `OnnxVariantWriter`)
@@ -1818,7 +1833,7 @@
   stays referenced; foreign metadata entries are kept.
 - Tests: `tests/unit/test_onnx_metadata.py`.
 
-### v16.9.194 - Unlabeled Classification Samples Are Ignored
+### [v16.9.194]
 
 - A classification sample whose label names no class (no label file or
   metadata label, no class folder, an unknown folder name) trained as class
@@ -1830,7 +1845,7 @@
   the running count at 1, 2, 4, 8, ... (per data-loading process).
 - Tests: `tests/unit/test_unlabeled_classification.py`.
 
-### v16.9.193 - One Image Preprocessing per Model
+### [v16.9.193]
 
 - New `training/registry/preprocessing.py` is the single reader of a model's
   image preprocessing: the registry `preprocessing.normalization` (`unit` or
@@ -1851,7 +1866,7 @@
   override, typed errors, generated input code equal to the validation
   transform, cells and card per model).
 
-### v16.9.192 - MQL5 EA Computes the Model's Input Features
+### [v16.9.192]
 
 - New `data/mt5_feature_spec.py` is the one feature specification: the 14
   column names in model order, the indicator windows (RSI 14, MACD 12/26/9,
@@ -1883,7 +1898,7 @@
   `BuildFeatures` row and compare it with `compute_indicators` +
   `normalize_ohlcv` on the same closed bars exported from the terminal.
 
-### v16.9.191 - Shared Single-Shard Dataset Test Fixture
+### [v16.9.191]
 
 - `tests/fixtures/webdataset.py` `single_shard_config` (new) writes one
   WebDataset shard for a dataset and returns the config that serves it;
@@ -1891,7 +1906,7 @@
   `tests/unit/test_nsfw_classifier_classes.py` duplicated that code (pylint
   duplicate-code, env-manager validate lint gate).
 
-### v16.9.190 - Score Scheme Object, EMD Form in the Resume State
+### [v16.9.190]
 
 - Lint fix for v16.9.184 and v16.9.186 (env-manager validate gate):
   `CheckpointLifecycleManager` takes one `score_scheme`
@@ -1904,7 +1919,7 @@
   for checkpoints without a run-settings record.
 - Tests: `tests/unit/test_nima_temperature_emd.py` (resume state field).
 
-### v16.9.189 - Universal NSFW Classifier Builds 5 Classes
+### [v16.9.189]
 
 - `universal_nsfw_classification` declared no class count, so the factory
   built `UniversalClassifier` with its default 2-logit head while the docs
@@ -1932,7 +1947,7 @@
   logits, reader validation, label ids 0..4 and names, out-of-range ids,
   model card, `.pt` metadata).
 
-### v16.9.188 - DirectML Free Memory from the DXGI Budget (R4-C6)
+### [v16.9.188]
 
 - DirectML free memory is read, not assumed. New module
   `training/hardware/dxgi_memory.py` calls
@@ -1956,7 +1971,7 @@
   structural check of the real query on Windows); `test_device_memory.py`
   updated.
 
-### v16.9.187 - Resume Finishes the Epoch, New Settings Apply Next (R4-C5)
+### [v16.9.187]
 
 - Owner decision: a paused run finishes the current epoch on the settings
   it trained with, and the next epoch picks up the configured ones. New
@@ -2000,7 +2015,7 @@
 - Tests: `tests/unit/test_run_settings.py`; `test_locality_resume.py` and
   `test_cli.py` updated. `openapi.json` regenerated.
 
-### v16.9.186 - NIMA Trains at Temperature 1 with the Paper EMD (R4-C4)
+### [v16.9.186]
 
 - Quality (NIMA) models train at temperature 1 under a fixed logit soft cap
   (15): `build_thermal` / `build_runtime` give them `PinnedThermalState`
@@ -2030,7 +2045,7 @@
 - Model card: the stability line names the EMD form and temperature 1.
 - Tests: `tests/unit/test_nima_temperature_emd.py`.
 
-### v16.9.185 - MT5 Artefact Loads in ONNX 1.17, MQL5 EA (R4-C1)
+### [v16.9.185]
 
 - MetaTrader 5 (build 4230 and later) bundles ONNX Runtime 1.17, which reads
   opsets up to 20 but IR versions only up to 9; `torch.onnx.export` with onnx
@@ -2066,7 +2081,7 @@
   test runs when `LEMTRAIN_MT5_ORT_PYTHON` names that interpreter (passed
   here against a scratch venv).
 
-### v16.9.184 - Forex Risk per Trade Registry Setting (R4-C3)
+### [v16.9.184]
 
 - `forex_predictor.evaluation.risk_per_trade` in `unified_models_v2.yaml`
   (default 0.01, the common 1 % money-management rule) replaces the
@@ -2085,7 +2100,7 @@
 - Tests: `tests/unit/test_forex_risk_setting.py` (default, bounds, registry
   entries, load refusal, drawdown at 2 %, scheme ids, model card).
 
-### v16.9.183 - Tests Never Read the Real Token Vault
+### [v16.9.183]
 
 - `tests/conftest.py` stubs the one `.secrets.yaml` reader
   (`training.config.secrets.load_secrets_records`) and unsets
@@ -2102,7 +2117,7 @@
   override precedence, the real reader against a vault in the fake
   workspace).
 
-### v16.9.182 - Per-Job Kaggle Auto-Resume Options
+### [v16.9.182]
 
 - `POST /api/training/kaggle/train` takes `auto_resume` (bool) and
   `max_resumes` (int >= 0), both optional. Left out, they default to
@@ -2120,14 +2135,14 @@
   `tests/unit/test_session_deadline.py` (overrides, chain follows the
   job values).
 
-### v16.9.181 - Shared Kaggle Test Home Fixture (R3-K3)
+### [v16.9.181]
 
 - `tests/conftest.py` `kaggle_home` (fake `Path.home()`, Kaggle variables
   cleared) is shared by `test_kaggle_auth.py` and
   `test_kaggle_secrets_cleanup.py`, which duplicated it (pylint
   duplicate-code, env-manager validate lint gate).
 
-### v16.9.180 - All-Zero Face Landmarks Are Absent
+### [v16.9.180]
 
 - Face detection targets (`data/sample_labels.py`, used by directory and
   container samples): a YOLO `.txt` line whose 10 landmark values are all
@@ -2139,7 +2154,7 @@
 - Tests: `tests/unit/test_face_landmarks_absent.py` (text and JSON:
   all-zero, box-only or missing, and real points kept).
 
-### v16.9.179 - Generator State per DDP Rank, .pt Exports (R3-K3)
+### [v16.9.179]
 
 - K-CK-3 under DDP: checkpoints hold `rng_state_ranks`, the generator
   record of every rank gathered with one `all_gather_object`
@@ -2166,7 +2181,7 @@
   all, restore per rank, single-rank fallback, agreed decision steps) and
   `tests/unit/test_export_pt_metadata.py`.
 
-### v16.9.178 - Vault-Only Kaggle Accounts, Plain Secrets Cell (R3-K3)
+### [v16.9.178]
 
 - K-AUTH-4: the legacy `.kaggle_users` registry and the project
   `.kaggle_token` file are no longer read or written.
@@ -2193,7 +2208,7 @@
   secrets clients); `tests/conftest.py` stubs the vault reader so no test
   can read a real `.secrets.yaml` next to the checkout.
 
-### v16.9.177 - One Kaggle Push Policy, Variation Enum (R3-K3)
+### [v16.9.177]
 
 - `KaggleModelSyncManager.push_model` is the one push policy for the GUI
   job, `lemtrain sync push`, `kaggle_cloud_manager` and the notebook
@@ -2233,7 +2248,7 @@
   notebook cell, export failure); auto-sync, CLI and hub-dir tests
   updated.
 
-### v16.9.176 - One Models Hub Root, Also on Kaggle (R3-K3)
+### [v16.9.176]
 
 - Critical fix: since v16.9.174 the notebook clones the suite to
   `/kaggle/temp`, but training resolved the hub as
@@ -2265,7 +2280,7 @@
   recovery, GitHub sync and soup share the hub; platform folders feed
   recovery and the manifold resolver; Kaggle detection).
 
-### v16.9.175 - Kaggle Kernel Bundle, Cancel-Aware Watch, Session Deadline
+### [v16.9.175]
 
 - `training/cloud/kernel_bundle.py` (new) is the one kernel bundle
   builder (K-NB-1, K-GUI-1). A bundle is the generated training notebook
@@ -2336,7 +2351,7 @@
   `tests/unit/test_session_deadline.py` (settings, the stop check, the
   publish guard, the resume chain on and off).
 
-### v16.9.174 - Token-Free Notebook Clone Outside the Kernel Output (R3-K1)
+### [v16.9.174]
 
 - The notebook clone cell never puts the GitHub PAT in a URL or a file
   (K-NB-4). Clone URLs are the plain `<identity.github_url>/<folder>.git`
@@ -2359,7 +2374,7 @@
   or credential URL in the generated notebook, no clone under
   `/kaggle/working`).
 
-### v16.9.173 - Kaggle Notebook Recovery by Slug and Stored Epoch (R3-K1)
+### [v16.9.173]
 
 - Kaggle notebook checkpoint recovery (`build_checkpoint_recovery_cell`)
   is rewritten (K-NB-2, K-NB-3). The latest `pytorch/default` Hub version
@@ -2386,7 +2401,7 @@
 - Tests: `tests/unit/test_notebook_kaggle_cells.py` (the recovery cell is
   executed against a temp hub with a fake kagglehub).
 
-### v16.9.172 - Throttled Kaggle Auto-Sync and Merged Editors (R3-K1)
+### [v16.9.172]
 
 - The per-epoch Kaggle auto-sync (`--env kaggle --auto_sync`) goes
   through `KaggleModelSyncManager.push_variation(..., "pytorch/default")`:
@@ -2421,7 +2436,7 @@
 - Tests: `tests/unit/test_kaggle_autosync.py`, new cases in
   `tests/unit/test_ecosystem.py`.
 
-### v16.9.171 - Kaggle Pulls Merge Into the Hub Folder (R3-K1)
+### [v16.9.171]
 
 - `KaggleModelSyncManager.pull_variation` downloads into a fresh
   temporary folder under the hub root and merges the files into
@@ -2451,7 +2466,7 @@
   `output_dir` rules; non-empty folder, `force=True`, repeated auto-pull,
   epoch beats size).
 
-### v16.9.170 - One Kaggle Credential Resolver, Real Status Probe (R3-K1)
+### [v16.9.170]
 
 - `training/cloud/credentials.py`: `resolve_kaggle_credentials` is the one
   Kaggle credential resolver. Tokens are returned exactly as stored. A
@@ -2478,7 +2493,7 @@
 - Tests: `tests/unit/test_kaggle_auth.py` (fakes only; fake home folder).
   `test_cloud.py` no longer leaks the exported variables into later tests.
 
-### v16.9.169 - One Loader for Payloads & Bare State Dicts (R2-T1)
+### [v16.9.169]
 
 - `training/utils/model_payload.py` (new) is the one loader of model
   weight files: the release `.pt` dict (`model_state`, `model`,
@@ -2504,7 +2519,7 @@
 - Tests: `tests/unit/test_model_payload.py` (both formats in every
   loader, the generated loader executed on both).
 
-### v16.9.168 - Device-Memory Refit on Every GPU Backend (R2-T4)
+### [v16.9.168]
 
 - `training/hardware/device_memory.py` (new) is the one device-memory
   adapter: a `DeviceMemory` protocol with implementations for CUDA (which
@@ -2533,7 +2548,7 @@
   every present backend's cache is released.
 - Tests: `tests/unit/test_device_memory.py` (mocked backends).
 
-### v16.9.167 - Generator State in Checkpoints & Resume Augment (R2-T8)
+### [v16.9.167]
 
 - Checkpoints (progress, latest and best; all built by `progress_payload`)
   record an `rng_state` entry: the Python `random`, NumPy and torch CPU
@@ -2564,7 +2579,7 @@
   run's; plus weights-only loading, legacy and malformed records and
   mocked device backends.
 
-### v16.9.166 - Inference Notebook Cells Use Release Names (R2-T1)
+### [v16.9.166]
 
 - `training/notebooks/cells/inference.py` builds the `.pt`, `_FP32.onnx`
   and FP16 `.onnx` file names from `PT_SUFFIX`, `ONNX_FP32_SUFFIX` and
@@ -2573,7 +2588,7 @@
   model hub at preflight/export time (none are committed here); their
   text is unchanged because the constants hold the same names.
 
-### v16.9.165 - Persistent Validation Workers & Upload Wait (R2-T9)
+### [v16.9.165]
 
 - Validation loader: `persistent_workers` is on when it has workers and
   the host passes the train loader's RAM gate (>= 16 GB, >= 3 GB free),
@@ -2591,7 +2606,7 @@
   logging which finished and which were abandoned.
 - Tests: `tests/unit/test_sync_threads_and_val_workers.py`.
 
-### v16.9.164 - Honest Forex Validation Metrics and Unmeasured Epochs (R2-T10)
+### [v16.9.164]
 
 - Owner's Forex `metrics.csv`: epoch 1 held the registry `sota_targets`
   digit for digit (58.5/56/1.65/1.85/2.1/12/12.5/12.5) with
@@ -2640,7 +2655,7 @@
   card; no-trade epoch, unclipped Sharpe and equity drawdown, equity
   model, in-score bounds, one scale).
 
-### v16.9.163 - Target Quality Score over Measured Targets (R2-T7)
+### [v16.9.163]
 
 - Owner decision: `target_quality_score` ignores targets an epoch did not
   measure. The governor recomputes its aim in every audit from the targets
@@ -2654,7 +2669,7 @@
 - Tests: `tests/unit/test_quality_score.py` (subset scoring, NaN/None
   metrics, nothing measured, governor audit).
 
-### v16.9.162 - NIMA Logit Bound from the Registry as a Soft Cap (R2-T6)
+### [v16.9.162]
 
 - Owner decision: the NIMA logit clamp is configuration, not code. The
   hardcoded `torch.clamp(logits, -10, 10)` in `models/nima.py` (and in the
@@ -2683,7 +2698,7 @@
   kept, cap 0, no hard clamp left, registry caps applied, forward bound,
   governor sync).
 
-### v16.9.161 - LPIPS Loss for Every Model with an LPIPS Target (R2-T5)
+### [v16.9.161]
 
 - Owner decision: the LPIPS loss term is on for every model whose registry
   `sota_targets` include LPIPS (the registry is the single source), and
@@ -2700,7 +2715,7 @@
   (on exactly where LPIPS is a target, and only for image-to-image tasks)
   and the face term.
 
-### v16.9.160 - Explicit Head Parameters for Every Architecture (R2-T3)
+### [v16.9.160]
 
 - Every registered architecture declares `head_param_prefixes` on its
   model class (the single source; `head_lr_multiplier` applies to it),
@@ -2731,7 +2746,7 @@
   the head and backbone groups are non-empty; LLM full fine-tune and LoRA
   cases and the logged fallback.
 
-### v16.9.159 - Shard-Locality Sampling On by Default (R2-T2)
+### [v16.9.159]
 
 - Owner decision: `data.locality` is on by default. `window_shards: 4`
   (four of the compiler's 1 GB WebDataset shards, a ~4 GB working set that
@@ -2756,7 +2771,7 @@
   round trip, legacy and changed checkpoints, missing section, malformed
   record); `test_shard_locality.py` checks the on-by-default settings.
 
-### v16.9.158 - torch.export ONNX Exporter and the Three Release Variants
+### [v16.9.158]
 
 - Every ONNX export now uses the supported `torch.export`-based exporter
   (`torch.onnx.export(..., dynamo=True)`, opset 18); the legacy TorchScript
@@ -2802,7 +2817,7 @@
   `.pt` reload, file layout) and `tests/unit/test_onnx_weights.py`
   (sidecar rules incl. a mocked >2 GB threshold, relocation, axis pinning).
 
-### v16.9.157 - Sampler Order State and Optional bitsandbytes Adapter
+### [v16.9.157]
 
 - `ResumableBatchSampler`: shuffle, seed, epoch and shard window are one
   `EpochOrder` dataclass that also draws the epoch's sample order
@@ -2820,7 +2835,7 @@
 - Tests: `tests/unit/test_optional_bnb.py` (absent, installed, fallback,
   factory use).
 
-### v16.9.156 - Exact-Divisor OOM Throttle
+### [v16.9.156]
 
 - `CurriculumState.throttle_on_oom` (mid-epoch OOM path through
   `SmartTrainingGovernor.handle_oom`) now goes through
@@ -2839,7 +2854,7 @@
 - Tests: `tests/unit/test_batch_budget.py` (exact splits including prime
   effective batches, `min_batch`, governor `handle_oom`).
 
-### v16.9.155 - Single Task-Type Resolver (SSOT)
+### [v16.9.155]
 
 - `training/registry/task_type.py` (new): `resolve_task_type` is the one
   resolver of a registry entry's task type: `task_type`, then
@@ -2856,7 +2871,7 @@
   model key against `tests/fixtures/task_type_snapshot.json`, captured
   from the three old resolvers before the merge, plus field precedence.
 
-### v16.9.154 - Shard-Window Sampling & Block-Wise Curriculum (Opt-In)
+### [v16.9.154]
 
 - `training/data/locality.py` (new, audit 7.1.3): `LocalityConfig`
   reads the optional `data.locality` section (`window_shards`,
@@ -2887,7 +2902,7 @@
   validation, nested shard-local blocks, loader wiring, WebDataset shard
   keys and block fractions).
 
-### v16.9.153 - Zero-Rebuild Curriculum Transitions Pinned by a Test
+### [v16.9.153]
 
 - `tests/unit/test_curriculum_rebuild.py` (new, audit 7.1.4): steps a
   WebDataset-backed restoration dataset through four fraction and
@@ -2900,7 +2915,7 @@
   sample list, and the offset index travels with the pickled reader);
   the test keeps it that way.
 
-### v16.9.152 - One Quality Score Definition and the ROBOTS Restoration Formula
+### [v16.9.152]
 
 - `training/governance/quality_score.py` (new): the only definition of
   the scalar quality score, used both for the epoch score
@@ -2927,7 +2942,7 @@
   old-scale reset, CSV reconcile on the new scale; the audit 3.2.4
   missing-target checks now run on a weighted task).
 
-### v16.9.151 - Backbone/Head Optimizer Groups with Legacy Checkpoint Migration
+### [v16.9.151]
 
 - `training/training/param_groups.py` (new): the optimizer gets up to
   four param groups (backbone decay, backbone no-decay, head decay, head
@@ -2951,7 +2966,7 @@
   legacy state and schedule migration, mismatch fallback with warning).
   `test_training_engine` now expects the four groups.
 
-### v16.9.150 - Rung Entry Fraction and VRAM Refit on Resolution Jumps
+### [v16.9.150]
 
 - `training/governance/governor_setup.py`: `rung_entry_fraction` is the
   one place that decides the data fraction a new resolution rung starts
@@ -2980,7 +2995,7 @@
   `tests/unit/test_batch_budget.py` (`b_micro * accum` invariant over a
   grid, probe at the new resolution, model state untouched).
 
-### v16.9.149 - Warning-Free SWA and MT5 Tests
+### [v16.9.149]
 
 - `tests/unit/test_swa.py`: the SWA tests built a bare SGD optimizer and
   stepped `SWALR` with no optimizer step, so PyTorch warned that
@@ -3001,7 +3016,7 @@
   the switch is left to the owner. Its two DeprecationWarnings per export
   remain.
 
-### v16.9.148 - Byte-Offset WebDataset Reads and Bounded Shard Handles
+### [v16.9.148]
 
 - `training/data/containers/tar_offsets.py` (new): `scan_tar_members`
   records `(name, offset, size)` of every regular member of an
@@ -3031,7 +3046,7 @@
   build 314 ms by header scan vs 132 ms from the cache.
 - Tests: `test_webdataset_offsets.py`.
 
-### v16.9.147 - Per-Format Readiness Flags in Model Stats
+### [v16.9.147]
 
 - `training/server/routes/gui_schemas.py`, `gui_model_stats.py`:
   `ModelWithStats` gains `pytorch_ready`, `onnx_fp32_ready` and
@@ -3046,7 +3061,7 @@
 - `openapi.json` regenerated with `tools/export_openapi.py`.
 - Tests: `test_model_readiness.py`.
 
-### v16.9.146 - Cross-Platform Bootstrap, DDP Backend and Process Cleanup
+### [v16.9.146]
 
 - `training/utils/paths.py`: `venv_site_packages` resolves the venv's
   site-packages with `sysconfig`'s venv scheme (`Lib/site-packages` on
@@ -3065,7 +3080,7 @@
   terminating the child alone, matching `taskkill /T` on Windows.
 - Tests: `test_platform_compat.py`.
 
-### v16.9.145 - Deterministic Mid-Epoch Resume and GradScaler State
+### [v16.9.145]
 
 - `training/data/resumable_sampler.py` (new): `ResumableBatchSampler`
   draws each epoch's permutation from `seed + epoch` (seed 42), shards it
@@ -3089,7 +3104,7 @@
   best-checkpoint assertion depend on earlier runs.
 - Tests: `test_resumable_sampler.py`, `test_scaler_resume.py`.
 
-### v16.9.144 - Governor LR Scaling, LPIPS and Quality Score Fixes
+### [v16.9.144]
 
 - `training/core_loop.py`: `build_criterion` enables the LPIPS perceptual
   term for models whose registry `loss_fn` names it (`l1_lpips`:
@@ -3115,7 +3130,7 @@
   system temp directory no longer leaks SWA files between runs.
 - Tests: `test_lr_scaling.py`, `test_quality_score.py`, LPIPS flag test.
 
-### v16.9.143 - Container Targets for Every Task
+### [v16.9.143]
 
 - `data/container_targets.py` (new): per-task builders for container
   (WebDataset, Parquet, MDS, LitData) samples, mixed into `MultiTaskDataset`
@@ -3153,7 +3168,7 @@
   for all 23 registry models in both shard layouts, on tiny synthetic CPU
   shards, plus routing checks for Forex, YOLOv8n and the instruction LLM.
 
-### v16.9.142 - Chat-Template Prompt Masking
+### [v16.9.142]
 
 - `training/data/instruction_dataset.py`: chat-template encoding now masks
   the prompt. The prompt (every turn before the final assistant reply,
@@ -3162,14 +3177,14 @@
   path already did. Before, every system and user token was supervised.
 - `tests/unit/test_llm_engine.py`: chat-template masking test.
 
-### v16.9.141 - Registry Dataset Lists Deduplicated
+### [v16.9.141]
 
 - `unified_models_v2.yaml`: 21 models listed their dataset twice
   (`datasets: [X, X]`); each dataset is now listed once.
   `_registry_metadata.datasets.LemGendizedForexUniverse.count` is corrected
   from 30810572 to 26818700 rows.
 
-### v16.9.140 - Validator Findings: No Swallowed Errors
+### [v16.9.140]
 
 - `lemgendary_models_hub.ps1`: the Python lookup no longer swallows a missing
   interpreter with `-ErrorAction SilentlyContinue`; it catches
@@ -3180,7 +3195,7 @@
   `is_unaligned()` helper (16-byte cuDNN alignment) that logs a debug message
   when a tensor has no addressable storage.
 
-### v16.9.139 - MultiTask Restorer Dynamic Spatial Pooling ONNX Export Hardening
+### [v16.9.139]
 
 - `training/training/val_metrics.py`: Updated `_image_pair()` to unpack
   multi-head tuple model outputs `(restored_image, task_logits)` so image
@@ -3200,7 +3215,7 @@
   enabling seamless TorchScript ONNX operator translation across dynamic
   batch, height, and width tensors.
 
-### v16.9.138 - Dynamic Worker Topology & WebDataset Concurrent Decompression
+### [v16.9.138]
 
 - `training/data/workers.py`: Implemented dynamic resource-aware DataLoader
   worker sizing based on live available RAM and CPU logical threads
@@ -3217,7 +3232,7 @@
   dynamic worker calculations, Forex zero-worker preservation, and memory
   headroom thresholds.
 
-### v16.9.137 - Multitask Restoration Class Index Resolution & Container Routing
+### [v16.9.137]
 
 - `training/losses.py`: Added canonical `MULTITASK_HEAD_NAMES` and
   `_resolve_task_index_tensor` in `CombinedLoss`, transparently normalizing
@@ -3231,7 +3246,7 @@
 - `tests/unit/test_losses.py`: Added comprehensive unit tests covering tuple,
   string, tensor, and None task indicators under `CombinedLoss`.
 
-### v16.9.136 - High-Fidelity ONNX FP16 Weight Serialization
+### [v16.9.136]
 
 - `training/export/llm_exporter.py`: Replaced empty topology copy with
   `_export_fp16_with_sidecar()`, converting FP32 weights to true half-precision
@@ -3240,7 +3255,7 @@
   support valid matching `.onnx.data` binary sidecars for large neural network
   architectures exceeding the 2 GB Protobuf message boundary.
 
-### v16.9.135 - Pyrefly Diagnostics Hardening in LLM Exporter
+### [v16.9.135]
 
 - `training/export/llm_exporter.py`: Refactored context manager typing
   annotation
@@ -3250,7 +3265,7 @@
   Pyrefly
   not-callable diagnostic assertions.
 
-### v16.9.134 - Resilient Unquantized LoRA Merging & Opset 18 Dynamo ONNX Export
+### [v16.9.134]
 
 - `training/export/llm_exporter.py`: Added `_prepare_unquantized_llm()` to
   unwrap
@@ -3260,7 +3275,7 @@
   onnxscript version converter runtime assertions and ensure seamless Kaggle
   FP32 sidecar and self-contained FP16 export.
 
-### v16.9.133 - PyTorch 2.15.0+cu134 Toolchain Upgrade & Ecosystem Alignment
+### [v16.9.133]
 
 - Upgraded deep learning toolchain to PyTorch 2.15.0+cu134, TorchVision
   0.29.2+cu134, and TorchAudio 2.11.1+cu134 with CUDA 13.4 runtime acceleration.
@@ -3268,7 +3283,7 @@
   manifest (`requirements-training.txt`).
 - Synchronized `pyproject.toml`, `openapi.json`, and package versioning.
 
-### v16.9.132 - Local 4GB Hardware Sequence Clamping for AIHelperLemGend
+### [v16.9.132]
 
 - `unified_models_v2.yaml`: clamped `ai_helper_lemgend` max sequence length to
   512 tokens (from 1024/2048) and input size to 512, eliminating quadratic
@@ -3276,14 +3291,14 @@
   attention latency and preventing WDDM PCIe paging thrashing on 4GB VRAM
   accelerators.
 
-### v16.9.131 - Resilient Architecture State Recovery on Checkpoint Mismatch
+### [v16.9.131]
 
 - `training/context_resume.py`: wrapped `train.raw_model.load_state_dict` in
   `STATE_RESTORE_ERRORS` guard to safely handle shape mismatches when resuming
   between quantized 4-bit NF4 backbones and legacy full-precision checkpoints,
   logging a clear diagnostic and continuing from initialized base weights.
 
-### v16.9.130 - CUDA Acceleration, 4-bit NF4 QLoRA & Paged 8-bit AdamW
+### [v16.9.130]
 
 - `models/generic_causal_llm.py`: enabled default 4-bit NF4 quantization on
   CUDA, enabled gradient checkpointing for k-bit training, and configured
@@ -3294,7 +3309,7 @@
 - `unified_models_v2.yaml`: updated `ai_helper_lemgend` with micro-batch size 1,
   16 accumulation steps, and 1024 max sequence length for local GPU stability.
 
-### v16.9.129 - Robust Chat Template Encoding Normalization for Fast Tokenizers
+### [v16.9.129]
 
 - `training/data/instruction_dataset.py`: normalized `apply_chat_template`
   outputs in `_chat_template_encode` to extract token IDs from fast tokenizer
@@ -3303,7 +3318,7 @@
   Tensor, not tokenizers.Encoding` during `ai_helper_lemgend` instruction
   fine-tuning.
 
-### v16.9.128 - Three-Way Split (Train / Val / Test) Ingestion & Evaluation
+### [v16.9.128]
 
 - `training/context_data.py`: implemented `instruction_all_jsonl_paths` and
   updated `_instruction_datasets()` to discover and tokenize held-out test
@@ -3318,7 +3333,7 @@
 - `training/training/engine.py`: added automatic post-training evaluation pass
   on held-out `test_loader`, appending test metrics to `TrainingSummary`.
 
-### v16.9.127 - Authoritative .secrets.yaml SSOT & Credential Hardening
+### [v16.9.127]
 
 - `training/config/secrets.py`: refactored credential mapping to directly query
   records from authoritative `.secrets.yaml` via `load_secrets_records()` with
@@ -3332,7 +3347,7 @@
 - `data/data_utils.py`: migrated `_inject_kaggle_token()` to resolve tokens
   directly from `.secrets.yaml` single source of truth.
 
-### v16.9.126 - Step B6 Remediation, Governance Helpers & Hub Lint
+### [v16.9.126]
 
 - `models/forex_predictor.py` (`B6.4`): fixed `_copy_projection_weights` in
   `ForexPredictor.expand_timeframe` to slice `dim=1` (`[:, :old_tf_dim]` and
@@ -3368,7 +3383,7 @@
   and `run_governed_yolo_training` via `__getattr__` to avoid circular imports
   when `training.telemetry` is imported directly.
 
-### v16.9.125 - Merge of main (`ad3b2c8`) Into the Remediation Branch
+### [v16.9.125]
 
 - Merged the owner's `ad3b2c8` (LLM VRAM probe, LLM telemetry, dynamo ONNX
   export, LLM token accuracy, configurable curriculum fraction and
@@ -3386,7 +3401,7 @@
 - Tests: `tests/unit/test_llm_metrics_and_curriculum.py` and two probe tests
   in `tests/unit/test_hardware.py`.
 
-### v16.9.124 - Kaggle Routes Reject Unknown Models
+### [v16.9.124]
 
 - **`POST /api/training/kaggle/push-model`** answered HTTP 500 for a model
   key that is not in the registry. It now checks the key against the model
@@ -3400,7 +3415,7 @@
   detail message, no job queued, no file written (workspace, project root
   `cloud_jobs/` kernel bundle).
 
-### v16.9.123 - Validator Findings Fixed
+### [v16.9.123]
 
 - **`lemgendary_models_hub.ps1`**: passes PSScriptAnalyzer. `Write-Host`
   (36 calls) is replaced by `Write-Ui`, which writes to the information
@@ -3439,7 +3454,7 @@
   indent block sequences, and the long `presets.yaml` descriptions are
   wrapped (same values). yamllint reports 0 errors.
 
-### v16.9.122 - Review Findings Fixed (L10)
+### [v16.9.122]
 
 - **Review**: Medium and Low findings fixed: packaged `lemtrain`
   script and untracked `egg-info`/`.cache` (D-06), plateau patience
@@ -3456,7 +3471,7 @@
   every finding. Model `state_dict` keys are unchanged since
   v16.9.120; `_commit_rung`, Model Soup and SWA untouched.
 
-### v16.9.121 - Pylint Design Refactors
+### [v16.9.121]
 
 - **Lint**: pylint with the repo `.pylintrc` reports 0 findings; the
   four size-check disables are gone. Large functions (GUI stats, engine
@@ -3466,7 +3481,7 @@
   Serialized formats and `state_dict` keys unchanged; `_commit_rung`,
   FID and Model Soup/SWA untouched.
 
-### v16.9.120 - Pyright Clean
+### [v16.9.120]
 
 - **Types**: pyright reports 0 errors (was 471). Mixins declare the host
   attributes they use (new `GovernorHost` base, typed dataset, forex and
@@ -3474,7 +3489,7 @@
   `lazy_imports` with the same "not installed" fallback. No behaviour
   change; `_commit_rung` untouched.
 
-### v16.9.119 - YOLO Config, Hub Restructuring and Checkpoint Listing Steps
+### [v16.9.119]
 
 - **Refactor**: `generate_yolo_yaml` uses class-name, split-folder
   (`_first_existing`) and fallback-config helpers;
@@ -3483,7 +3498,7 @@
   `_max_recorded_epoch`, `_checkpoint_files` and `_checkpoint_entry`.
   Same configs, actions and listings. Removes 8 design findings.
 
-### v16.9.118 - Pre-flight Asset and MT5 ONNX Export Steps
+### [v16.9.118]
 
 - **Refactor**: `generate_preflight_assets` uses `_prepare_hub_dir`,
   `_last_metrics` and a `_PreflightRun` that generates each notebook kind
@@ -3491,7 +3506,7 @@
   load, path, simplify, FP16 and sidecar helpers. Same files, results,
   logs and output. Removes 6 design findings.
 
-### v16.9.117 - Kaggle Metadata Sync, Judicial Audit and Exporter Steps
+### [v16.9.117]
 
 - **Refactor**: `KaggleApiSyncService.sync_metadata` runs
   `_sync_model_metadata`, `_sync_variation` and `_sync_collaborators`
@@ -3500,7 +3515,7 @@
   `PyTorchModelExporter.export` drives an `_ExportJob` (one method per
   format). Same calls, results and logs. Removes 8 design findings.
 
-### v16.9.116 - Staging Variation Table, Hub Dashboard and Fleet Helpers
+### [v16.9.116]
 
 - **Refactor**: `VariationStagingService.stage_variations` stages from a
   `_VARIATIONS` table (`_StagingRun.find_source` / `stage`; same files,
@@ -3511,7 +3526,7 @@
   file (ecosystem_ssot project-list finding); the LLM mock tokenizer is a
   dataclass.
 
-### v16.9.115 - Notebook Generator Table and Metadata Validation Split
+### [v16.9.115]
 
 - **Refactor**: `NotebookService.generate_notebooks` runs a per-call
   platform/kind generator table (`_run_generators`, same result keys);
@@ -3519,7 +3534,7 @@
   `_variation_errors` (same messages and order). Removes 2
   too-many-branches findings.
 
-### v16.9.114 - Smaller Notebook Metadata, Manifold Sync and DDP Launcher
+### [v16.9.114]
 
 - **Refactor**: `resolve_model_metadata` gets `_dataset_slug`,
   `_kaggle_username`, `_variation_handles` and `_notebook_input_size`;
@@ -3529,7 +3544,7 @@
   `_effective_batch_note` and `_torchrun_env`. Removes 3 too-many-locals
   and 2 too-many-branches findings.
 
-### v16.9.113 - Job Dispatch Table, Worker Topology and MT5 Helpers
+### [v16.9.113]
 
 - **Refactor**: `JobManager` runs jobs through a `job_type` dispatch table
   and gets `_log_status`, `_is_kaggle_noise` and `_append_log_file`;
@@ -3539,7 +3554,7 @@
   and `_mock_bar_times`. Removes 4 too-many-locals, 3 too-many-branches and
   1 too-many-statements finding.
 
-### v16.9.112 - Smaller Functions in Export, Registry and Services
+### [v16.9.112]
 
 - **Refactor**: `export_all` (`_export_targets`, `_export_forex_checkpoint`,
   `_stage_dist`), LLM FP32 ONNX sidecar export, Forex ONNX dummy inputs, the
@@ -3548,7 +3563,7 @@
   pre-flight, and GPU SSIM (kernel and local moments; 300 seeded runs
   identical). Removes 8 too-many-locals findings.
 
-### v16.9.111 - Smaller Functions in Manifolds, Ladder and Losses
+### [v16.9.111]
 
 - **Refactor**: manifold lookup (`_direct_lookup`, `_match_attached`) and
   inspection (`_read_metadata`, `_detect_container`); Forex composite score;
@@ -3558,7 +3573,7 @@
   losses and gradients). Removes 9 too-many-locals and 2 too-many-branches
   findings, plus the one too-many-return-statements.
 
-### v16.9.110 - Smaller Functions in Cloud Sync, Containers and Training Setup
+### [v16.9.110]
 
 - **Refactor**: Kaggle Hub staging (`_stage_model_dir`), Kaggle Models
   variation upload and pytorch/default promotion, MDS record decoding, film
@@ -3567,7 +3582,7 @@
   groups and betas, scheduler options, and the CUDA AMP policy. Removes 10
   too-many-locals and 1 too-many-branches finding.
 
-### v16.9.109 - Smaller Functions in Data, Models, Checkpoint and CLI Sync
+### [v16.9.109]
 
 - **Refactor**: one helper per step in Kaggle dataset recovery, dataset root
   and input-size resolution, GitHub release creation, NAFNet transpose-conv
@@ -3576,7 +3591,7 @@
   Git hub sync preflight and the `sync push`/`sync pull` commands. Removes 9
   too-many-locals, 1 too-many-branches and 1 too-many-statements finding.
 
-### v16.9.108 - Test Helpers for WebDataset Shards
+### [v16.9.108]
 
 - **Tests**: new `tests/fixtures/webdataset.py` (`webp_bytes`, `json_bytes`,
   `write_tar`) replaces hand-built WebP buffers and tar members in the e2e and
@@ -3584,7 +3599,7 @@
   the notebook cell test is table-driven. Removes 11 too-many-locals and 1
   too-many-statements finding; same 415 tests.
 
-### v16.9.107 - Stochastic Weight Averaging and FID Re-evaluation Tool
+### [v16.9.107]
 
 - **SWA (`training/training/swa.py`, `training/swa_config.py`)**: optional
   Stochastic Weight Averaging on `torch.optim.swa_utils`. New `swa` section in
@@ -3630,7 +3645,7 @@
   `tests/unit/test_fid_reeval.py` (23 CPU tests with a fake FID backend).
   The SWA soup test uses `SoupRecipe` from the v16.9.104 argument grouping.
 
-### v16.9.106 - Record Dataclasses Kept Within Seven Fields
+### [v16.9.106]
 
 - **`training/telemetry.py`**: `EpochRow` groups its losses into `EpochLosses`
   (train loss, validation loss, learning rate) and the Forex-only columns
@@ -3643,7 +3658,7 @@
 - Neither record raises `too-many-instance-attributes` any more (28 findings,
   as before v16.9.104).
 
-### v16.9.105 - Nested Blocks and Return Chains Split
+### [v16.9.105]
 
 - **`.pylintrc`**: `too-many-nested-blocks` is enabled again (8 -> 0).
   `too-many-return-statements` drops from 8 to 1 (only
@@ -3669,7 +3684,7 @@
   `resolve_auto` uses `_honour_preference`; `connect_mt5` uses
   `_terminal_window_present` and `_attach_running_session`.
 
-### v16.9.104 - Argument Lists Grouped; Two Design Checks Re-enabled
+### [v16.9.104]
 
 - **`.pylintrc`**: `too-many-arguments` and `too-many-positional-arguments`
   are enabled again (30 + 23 findings -> 0). Long argument lists now travel as
@@ -3705,7 +3720,7 @@
   `ForexPredictor` constructors, whose keyword arguments are the registry
   `model_kwargs` stored with checkpoints (`NAFNet` is now keyword-only).
 
-### v16.9.103 - Checkpoint Lifecycle Manager Split into Steps
+### [v16.9.103]
 
 - **`training/checkpoint/lifecycle_manager.py`**: `canonicalize_checkpoints`
   calls `_in_staging_dir`, `_canonical_checkpoint_name`, `_move_to_canonical`
@@ -3726,7 +3741,7 @@
   README calls, printed lines, log records and the resulting files were
   identical.
 
-### v16.9.102 - ForexPredictor Forward and Timeframe Expansion Split
+### [v16.9.102]
 
 - **`models/forex_predictor.py`**: `ForexPredictor.forward` moves the
   per-timeframe encoder loop to `_encode_timeframes`; `expand_timeframe`
@@ -3754,7 +3769,7 @@
   columns, so the shapes never match. Nothing in the suite calls it; a fix
   needs a decision on where the pair-embedding columns go.
 
-### v16.9.101 - Legacy Restoration Default Restored, Markdown Lint-Clean
+### [v16.9.101]
 
 - **`training/data/task_resolution.py`**: a legacy manifold with no
   `task_type` in `dataset_info.yaml` and no forex marker, `masks/`, `labels/`
@@ -3775,7 +3790,7 @@
   lists now. 280 double-encoded em dashes and the box-drawing characters in
   `README.md` are repaired.
 
-### v16.9.100 - Manifold Task Read from dataset_info.yaml
+### [v16.9.100]
 
 *Full title: Manifold Task Read from dataset_info.yaml and the Datasets
 Taxonomy.*
@@ -3813,7 +3828,7 @@ Taxonomy.*
   `LEMGENDARY_TASK_TAXONOMY_FILE` so tests never read the real datasets
   checkout. 372 passed.
 
-### v16.9.99 - Checkpoint Recovery Split into Steps
+### [v16.9.99]
 
 - **`training/checkpoint/recovery.py`**: `find_candidate_roots` (25 local
   variables, 19 branches) now calls `_local_roots` (hub, export, project and
@@ -3834,7 +3849,7 @@ Taxonomy.*
   identical.
 - **Tests**: 289 passed.
 
-### v16.9.98 - DataLoader Factories Take Option Objects
+### [v16.9.98]
 
 - **`training/data/loaders.py`**:
   `build_train_loader(dataset, batch_size, options=None, placement=None)`,
@@ -3861,7 +3876,7 @@ Taxonomy.*
   configurations.
 - **Tests**: 289 passed.
 
-### v16.9.97 - MT5 Pipeline Parameter Objects and Shard Check Helpers
+### [v16.9.97]
 
 - **`data/mt5_pipeline.py`**: `build_windows` returns a `ShardWindows` named
   tuple (unpacks like the former 4-tuple); bar timestamps come from
@@ -3884,7 +3899,7 @@ Taxonomy.*
   identical.
 - **Tests**: 289 passed.
 
-### v16.9.96 - MT5 Feature Engineering Split into Steps
+### [v16.9.96]
 
 - **`data/mt5_features.py`**: `compute_indicators` (24 local variables, 57
   statements, a 6-term `and` chain) now calls `_ta_indicators` (pandas-ta path;
@@ -3904,7 +3919,7 @@ Taxonomy.*
   records were identical.
 - **Tests**: 289 passed.
 
-### v16.9.95 - Dataset Discovery Split into Lookup Steps
+### [v16.9.95]
 
 - **`data/dataset_sources.py`**: `load_manifest` (33 local variables, 44
   branches, 89 statements, nesting 9) and `get_dataset_path` (22 local
@@ -3925,7 +3940,7 @@ Taxonomy.*
   exits, stdout, log records, file-system calls and their order were identical.
 - **Tests**: 289 passed.
 
-### v16.9.94 - Typed GUI Model Catalog with an Always-Present Training Verdict
+### [v16.9.94]
 
 - **`training/server/routes/gui_schemas.py`** (new): Pydantic response models
   for `GET /api/gui/models/with-stats` (`ModelWithStats`, `SotaMetricDetail`,
@@ -3956,7 +3971,7 @@ Taxonomy.*
   regenerated.
 - **Tests**: 289 passed.
 
-### v16.9.93 - Ecosystem Facts Read from ecosystem.json
+### [v16.9.93]
 
 - **`training/ecosystem.py`** (new): cached loader for
   `lemgendary-env-manager/ecosystem/ecosystem.json`, with the same contract as
@@ -4002,7 +4017,7 @@ Taxonomy.*
   `openapi.json` is regenerated.
 - **Tests**: 270 passed.
 
-### v16.9.92 - Training Epoch Loop on Shared Step Helpers
+### [v16.9.92]
 
 - **`training/training/epoch.py`** (330 -> 315 lines): `train_one_epoch` (64
   local variables, 28 branches, 127 statements) now drives a `_TrainingPass`
@@ -4030,7 +4045,7 @@ Taxonomy.*
   combinations.
 - **Tests**: 260 passed.
 
-### v16.9.91 - Validation Pass Split into Metric Families
+### [v16.9.91]
 
 - **`training/training/validation.py`** (791 -> 255 lines): `validate_one_epoch`
   (188 local variables, 81 branches, 399 statements) now drives a
@@ -4067,7 +4082,7 @@ Taxonomy.*
   exceptions were identical.
 - **Tests**: 260 passed.
 
-### v16.9.90 - Forex Dataset Split into Roots, Shards and Index
+### [v16.9.90]
 
 - **`data/forex_dataset.py`** (913 -> 345 lines): `ForexDataset` now takes
   `shard_root` and a `ForexSplit` record (pairs, timeframes, train or
@@ -4101,7 +4116,7 @@ Taxonomy.*
   per-timeframe row lists are already arrays).
 - **Tests**: 260 passed.
 
-### v16.9.89 - Model Card Renderer Split out of the Doc Generator
+### [v16.9.89]
 
 - **`training/doc_generator.py`** (731 -> 225 lines) keeps README writing, the
   dataset manifest, `ModelDocumentationService` and the CLI.
@@ -4130,7 +4145,7 @@ Taxonomy.*
   return values and log records were identical.
 - **Tests**: 260 passed.
 
-### v16.9.88 - Kaggle Monitor Split into Accounts, Stream and Launcher
+### [v16.9.88]
 
 - **`training/kaggle_monitor.py`** (738 -> 158 lines) is now only the
   command-line entry point: account selection, the train and monitor loops and
@@ -4157,7 +4172,7 @@ Taxonomy.*
   pushed kernel files, log records and exceptions were identical in all 4,000.
 - **Tests**: 260 passed.
 
-### v16.9.87 - Epoch Audit Split into Verdict Steps
+### [v16.9.87]
 
 - **`training/governance/epoch_audit.py`** (524 -> 361 lines): `audit_epoch`
   took 10 arguments and had 45 local variables, 32 branches and 112 statements.
@@ -4184,7 +4199,7 @@ Taxonomy.*
   identical at every step.
 - **Tests**: 260 passed.
 
-### v16.9.86 - Training Context Builder Split into Phases
+### [v16.9.86]
 
 - **`training/core_loop.py`** (926 -> 552 lines): `build_training_context` was
   605 lines with 109 local variables, 76 branches and 10 levels of nesting. It
@@ -4212,7 +4227,7 @@ Taxonomy.*
   identical in all 500.
 - **Tests**: 260 passed.
 
-### v16.9.85 - MultiTaskDataset Item Builders per Task Type
+### [v16.9.85]
 
 - **`data/dataset.py`** (505 -> 231 lines): `MultiTaskDataset.__getitem__` was
   282 lines with 63 branches and 15 return statements. It is now 12 lines: sync
@@ -4232,7 +4247,7 @@ Taxonomy.*
   including the random-number state after each call.
 - **Tests**: 260 passed.
 
-### v16.9.84 - lemtrain CLI Split into Command-Group Modules
+### [v16.9.84]
 
 - **`training/cli/lemtrain.py`** (954 lines) is split by command group. `app`
   keeps its import path, and the command tree, options and help text are
@@ -4250,7 +4265,7 @@ Taxonomy.*
 - A mojibake section comment above the LLM commands is now plain text.
 - **Tests**: 260 passed.
 
-### v16.9.83 - MultiTaskDataset Source and Container Mixins
+### [v16.9.83]
 
 - **`data/dataset.py`** (1,018 lines) is split. `MultiTaskDataset` keeps its
   import path and constructor. The methods moved verbatim.
@@ -4268,7 +4283,7 @@ Taxonomy.*
   them.
 - **Tests**: 260 passed.
 
-### v16.9.82 - MT5 Pipeline Split into Terminal and Feature Modules
+### [v16.9.82]
 
 - **`data/mt5_pipeline.py`** (1,027 lines) is split by responsibility. The code
   moved verbatim.
@@ -4282,7 +4297,7 @@ Taxonomy.*
   the new modules.
 - **Tests**: 260 passed.
 
-### v16.9.81 - YOLO Curriculum Governor Split and run() Decomposition
+### [v16.9.81]
 
 - **`training/governance/yolo_governor.py`** (1,801 lines) is split by
   responsibility. `YOLOCurriculumGovernor`, `run_governed_yolo_training`,
@@ -4316,7 +4331,7 @@ Taxonomy.*
   skipped, never retrained lower.
 - **Tests**: 260 passed.
 
-### v16.9.80 - JobManager Split into Output Tee and Executor Modules
+### [v16.9.80]
 
 - **`training/server/jobs.py`** (1,235 lines) is split by responsibility.
   `JobManager` keeps its import path, constructor and public API.
@@ -4336,7 +4351,7 @@ Taxonomy.*
   mixin has a public interface. Nothing outside `jobs.py` called them.
 - **Tests**: 260 passed.
 
-### v16.9.79 - SmartTrainingGovernor Split into Audit, Propulsion
+### [v16.9.79]
 
 *Full title: SmartTrainingGovernor Split into Audit, Propulsion and State
 Modules.*
@@ -4367,7 +4382,7 @@ Modules.*
   `epoch_audit.py` and `propulsion.py`, not just `governor.py`, for direct
   `current_res` / `current_fraction` writes. 260 passed.
 
-### v16.9.78 - Private-API Adapters, OpenCV Loader, No Pylint Errors or Warnings
+### [v16.9.78]
 
 - **Private-API adapters**: each of the two uses of a third-party private API
   now sits in one small, documented function.
@@ -4390,7 +4405,7 @@ Modules.*
   `too-many-public-methods` (`SmartTrainingGovernor`).
 - **Tests**: 260 passed, 0 failed.
 
-### v16.9.77 - Shared Error Tuples, Kaggle Log Polling and Test Fixtures
+### [v16.9.77]
 
 - **New module `training/utils/error_types.py`**: `STATE_RESTORE_ERRORS`,
   `CLOUD_SYNC_START_ERRORS`, `EPOCH_CALLBACK_ERRORS` and `METRIC_INIT_ERRORS`
@@ -4414,7 +4429,7 @@ Modules.*
   hardware and VRAM-governor tests now share. 260 passed, 0 failed.
 - **Pylint `duplicate-code`**: 38 findings down to 24.
 
-### v16.9.76 - Shared Forex Spec, Notebook Assembly and ONNX Export Helpers
+### [v16.9.76]
 
 - **New module `data/forex_spec.py`**: one source of truth for the forex
   universe. It holds the timeframe rungs and lookbacks, the Titan and extended
@@ -4445,7 +4460,7 @@ Modules.*
 - **Pylint `duplicate-code`**: 58 findings down to 38.
 - **Tests**: 260 passed, 0 failed.
 
-### v16.9.75 - `max_seq_length` Removed From the LLM Train API
+### [v16.9.75]
 
 - **HTTP API**: `LLMTrainRequest` (`POST /api/training/llm/train`) no longer has
   a `max_seq_length` field. No training service parameter ever read it; the
@@ -4460,7 +4475,7 @@ Modules.*
   `lemgendary-ai-studio-gui/src/api/contracts/training.ts`.
 - **Tests**: 260 passed, 0 failed.
 
-### v16.9.74 - One Loader Module for Optional Imports
+### [v16.9.74]
 
 *Full title: One Loader Module for Optional Imports, `import-outside-toplevel`
 Enabled.*
@@ -4498,7 +4513,7 @@ Enabled.*
   and the ratchet pair rule is unchanged.
 - **Tests**: 260 passed, 0 failed.
 
-### v16.9.73 - Ruff Clean, Pylint Disables Down From 48 to 10
+### [v16.9.73]
 
 - **Ruff**: 0 findings (798 at v16.9.69). **Pylint** scores 9.72/10, up from
   9.11. `.pylintrc` removes 20 more `disable=` entries because the checks now
@@ -4587,7 +4602,7 @@ Enabled.*
     `too-many-return-statements` and 1 `too-many-public-methods`.
 - **Tests**: 260 passed, 0 failed.
 
-### v16.9.72 - One Formatter, 18 Pylint Disables Removed
+### [v16.9.72]
 
 - **`ruff format`** now formats the whole repository. `pyproject.toml` has a
   `[tool.ruff]` section with `line-length = 100`, which matches pylint's default
@@ -4608,7 +4623,7 @@ Enabled.*
   disables remain, and later releases remove them one at a time.
 - **Tests**: 260 passed, 0 failed.
 
-### v16.9.71 - Ruff Autofix Pass and Explicit Re-exports
+### [v16.9.71]
 
 - **Ruff safe fixes applied across the repository** (about 440 findings): import
   sorting (`I001`), PEP 604/585 annotations (`UP045`, `UP006`, `UP035`),
@@ -4625,7 +4640,7 @@ Enabled.*
   fixes and come in later releases.
 - **Tests**: 260 passed, 0 failed.
 
-### v16.9.70 - No Silent Exception Handlers
+### [v16.9.70]
 
 - **Blind and silent handlers removed**: all 276 ruff
   `BLE001`/`S110`/`S112`/`E722` sites (`except Exception`, bare `except:`,
@@ -4666,7 +4681,7 @@ Enabled.*
   comments.
 - **Tests**: 260 passed, 0 failed.
 
-### v16.9.69 - Green Test Suite & One Version Everywhere
+### [v16.9.69]
 
 - **Checkpoint recovery (`training/checkpoint/recovery.py`)**: `import os` sat
   above the module docstring, so the module had no docstring. Moved it into the
@@ -4693,7 +4708,7 @@ Enabled.*
 - **Tests**: 260 passed, 0 failed, 0 collection errors (was 236 passed, 3
   failed, 3 collection errors).
 
-### v16.9.68 - OpenAPI Contract Regenerated From the Live App
+### [v16.9.68]
 
 - **Export Tool (`tools/export_openapi.py`)**: new script that builds the
   sidecar app with `create_app` and writes `openapi.json` deterministically (app
@@ -4713,7 +4728,7 @@ Enabled.*
   from it. Skips with the import error as the reason when the training stack is
   not installed.
 
-### v16.9.67 - Measured FID Only, Honest Completion & Pair-Rule Ratchet
+### [v16.9.67]
 
 - **Removed `tools/recalibrate_fid.py`**: the tool rewrote `metrics.csv` FID
   values with formulas (for example `fid * 45 + lpips * 26`, a fixed `2.78` for
@@ -4751,7 +4766,7 @@ Enabled.*
   below the top rung or with legacy/missing keys).
   `tests/test_vram_safety_governor.py` now expects the veto to refuse a retreat.
 
-### v16.9.66 - Working Pareto Model Soup CLI & API
+### [v16.9.66]
 
 - **Soup Service (`training/model_soup.py`)**: new torch-free
   `blend_model_soup()` used by both `lemtrain soup` and
@@ -4782,7 +4797,7 @@ Enabled.*
   soup function mocked, CLI and route use the same service) plus two CLI runner
   tests for the full environment.
 
-### v16.9.65 - Bounded Epoch Loop & Honoured Early Stop
+### [v16.9.65]
 
 - **Epoch Budget Policy (`training/epoch_budget.py`)**: new torch-free
   `EpochBudgetPolicy` decides after each epoch whether to continue, extend or
@@ -4805,7 +4820,7 @@ Enabled.*
   reached, early stop, convergence, bounded extension, no extension without
   improvement, 1-epoch run, shipped config is a hard cap).
 
-### v16.9.64 - Browser Origin Guard & Closed CORS Allow-List
+### [v16.9.64]
 
 - **Origin Guard Middleware (`training.server.security`)**:
   - New `origin_guard_middleware` refuses (HTTP 403) any request whose `Origin`
@@ -4853,7 +4868,7 @@ merged in v16.9.125.*
     during the export, which removes the TorchScript `TracerWarning` at its
     source instead of filtering it.
 
-### v16.9.63 - 100% Manifold Fraction Enforcement for Causal LLM Instruction
+### [v16.9.63]
 
 *Full title: 100% Manifold Fraction Enforcement for Causal LLM Instruction
 Tuning.*
@@ -4866,7 +4881,7 @@ Tuning.*
   - Prevents resolution ladder curriculum subsampling (e.g., 15% / 138 samples)
     from starving LLM instruction tuning of diverse domain conversational pairs.
 
-### v16.9.62 - Validation DataLoader Collation Fix for Variable-Length LLM
+### [v16.9.62]
 
 *Full title: Validation DataLoader Collation Fix for Variable-Length LLM
 Sequences.*
@@ -4882,7 +4897,7 @@ Sequences.*
     whenever `task_type` is `text_instruction` or `llm`, ensuring uniform
     token padding across train and validation DataLoaders.
 
-### v16.9.61 - Causal LLM Dictionary Batch Unpacking & Native Step Execution
+### [v16.9.61]
 
 - **Generic Causal LLM Native Training Steps (models/generic_causal_llm.py)**:
   - Implemented train_step(batch) and eval_step(batch) methods in
@@ -4898,7 +4913,7 @@ Sequences.*
     accumulation (accumulation_steps: 16-24) for ai_helper_lemgend, allowing
     stable QLoRA training on 4GB VRAM GPUs (GTX 1650).
 
-### v16.9.60 - Universal Causal LLM Fine-Tuning & In-Process Test Orchestrator
+### [v16.9.60]
 
 - **Strict Instruction Dataset Path Enforcement (`training/core_loop.py`)**:
   - Enforced canonical data directory layout
@@ -4927,7 +4942,7 @@ Sequences.*
     Section 7 "Universal Instruction-Tuned Causal LLM Fine-Tuning & Dynamic
     Dataset Ingestion".
 
-### v16.9.59 - SOTA Training Ecosystem Hardening, Monotonic Ratchet, Model Soup
+### [v16.9.59]
 
 *Full title: SOTA Training Ecosystem Hardening, Monotonic Ratchet, Model Soup &
 Publication FID 2048.*
@@ -4973,7 +4988,7 @@ Publication FID 2048.*
   checkpoints (`vault_psnr.pth` + `vault_lpips.pth`), producing unified
   inference checkpoints that dominate individual metric checkpoints.
 
-### v16.9.58 - Multi-GPU DDP Collective Alignment, Validation Sampler
+### [v16.9.58]
 
 *Full title: Multi-GPU DDP Collective Alignment, Validation Sampler & Container
 Degradation.*
@@ -5006,7 +5021,7 @@ Degradation.*
   provided `device_id` to `dist.init_process_group()`, eliminating the PyTorch
   2.x / Python 3.13 `c10d` logger barrier warning.
 
-### v16.9.57 - Notebook Generator Matrix Hardening & Universal Staging Alignment
+### [v16.9.57]
 
 - **SSOT Environment & Allocator Hardening
   (`lemgendary-env-manager/requirements/runtime_env.yaml`,
@@ -5027,7 +5042,7 @@ Degradation.*
   Re-synchronized all 96 Kaggle and Colab training and usage notebooks across
   the 24+ model architectures and dataset manifolds.
 
-### v16.9.56 - Kaggle Hub Checkpoint Preservation, Rank 0 Cloud Sync Gating
+### [v16.9.56]
 
 *Full title: Kaggle Hub Checkpoint Preservation, Rank 0 Cloud Sync Gating &
 Staging Protection.*
