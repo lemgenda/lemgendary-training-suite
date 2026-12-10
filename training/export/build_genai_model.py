@@ -15,7 +15,7 @@ SUITE_DIR = Path(__file__).resolve().parents[2]
 WORKSPACE = SUITE_DIR.parent
 _VENV_PY_REL = Path("Scripts/python.exe") if sys.platform == "win32" else Path("bin/python")
 SUITE_PY = SUITE_DIR / ".venv" / _VENV_PY_REL
-_GENAI_CANDIDATE = WORKSPACE / "AILemGend" / ".venv" / _VENV_PY_REL
+_GENAI_CANDIDATE = WORKSPACE / "lemgendary-ai-helper" / ".venv" / _VENV_PY_REL
 GENAI_PY = _GENAI_CANDIDATE if _GENAI_CANDIDATE.is_file() else Path(sys.executable)
 CKPT_PATH = WORKSPACE / "LemGendaryModels" / "ai_helper_lemgend" / "checkpoints" / "best.pth"
 OUT_DIR = WORKSPACE / "LemGendaryModels" / "ai_helper_lemgend" / "dist" / "kaggle" / "onnx_genai"

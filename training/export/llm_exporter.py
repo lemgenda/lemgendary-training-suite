@@ -174,9 +174,12 @@ def _prepare_unquantized_llm(model: nn.Module) -> nn.Module:
 
 
 def _genai_python_executable() -> Path | None:
-    """Locate the isolated ``AILemGend`` venv Python for ``onnxruntime-genai`` builder."""
+    """Locate the isolated ``lemgendary-ai-helper`` venv Python for ``onnxruntime-genai``."""
     workspace_root = Path(__file__).resolve().parents[3]
-    for rel in ("AILemGend/.venv/Scripts/python.exe", "AILemGend/.venv/bin/python"):
+    for rel in (
+        "lemgendary-ai-helper/.venv/Scripts/python.exe",
+        "lemgendary-ai-helper/.venv/bin/python",
+    ):
         candidate = workspace_root / rel
         if candidate.is_file():
             return candidate
@@ -314,7 +317,7 @@ def _quant_pre_process(fp32_onnx_path: Path, work_dir: Path) -> Path:
 def _export_genai_int8(
     onnx_module: nn.Module, base_model_name: str | None, out_dir: Path
 ) -> dict[str, Path]:
-    """Build an onnxruntime-genai INT8 CPU bundle (native KV-cache) via ``AILemGend\\.venv``."""
+    """Build an onnxruntime-genai INT8 CPU bundle via ``lemgendary-ai-helper\\.venv``."""
     genai_py = _genai_python_executable()
     if genai_py is None or not hasattr(onnx_module, "save_pretrained") or not base_model_name:
         return {}

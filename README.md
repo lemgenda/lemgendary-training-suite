@@ -167,6 +167,12 @@
     `/kaggle/working/` (e.g. `/kaggle/input/models/...`) instead of calling
     `shutil.copy2`, saving up to 16.4 GiB of `/kaggle/working` disk space.
   - **Verification**: `python -m py_compile` and `test_notebooks.py`.
+- **[CHORE] Rename `AILemGend` References to `lemgendary-ai-helper`**
+  (`training/ecosystem.json`, `training/export/build_genai_model.py`,
+  `training/export/llm_exporter.py`)
+  - **Mechanism**: Updated ecosystem manifest and GenAI exporter venv lookup
+    paths from `AILemGend` to `lemgendary-ai-helper`.
+  - **Verification**: `python -m py_compile`.
 
 ### [v16.9.264] - 2026-12-09
 
