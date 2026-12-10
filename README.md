@@ -161,6 +161,12 @@
   - **Remediation**: Filter `_dpo_` out of SFT `*_train`/`*_val`/`*_test`
     fallback globs in `instruction_all_jsonl_paths`.
   - **Verification**: `python -m py_compile` and instruction dataset tests.
+- **[PERF] Symlink External Kaggle Checkpoints Instead of Copying (16.4 GiB)**
+  (`training/notebooks/cells/model.py`)
+  - **Mechanism**: In Step 7 checkpoint recovery, symlink checkpoints outside
+    `/kaggle/working/` (e.g. `/kaggle/input/models/...`) instead of calling
+    `shutil.copy2`, saving up to 16.4 GiB of `/kaggle/working` disk space.
+  - **Verification**: `python -m py_compile` and `test_notebooks.py`.
 
 ### [v16.9.264] - 2026-12-09
 
