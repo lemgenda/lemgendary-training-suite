@@ -139,10 +139,25 @@ def safe_atomic_save(payload: Any, path: Path | str, min_free_gb: float = 5.0) -
     parent_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        audit_disk_space(parent_dir, min_free_gb=min_free_gb)
+        free_gb = audit_disk_space(parent_dir, min_free_gb=min_free_gb)
     except CheckpointSaveError as exc:
         logger.critical("Disk check failed during checkpoint save: %s", exc)
         return False
+
+    if (
+        free_gb < min_free_gb
+        and target_path.exists()
+        and target_path.name in ("latest.pth", "progress.pth")
+    ):
+        try:
+            target_path.unlink()
+            logger.info(
+                "Unlinked previous %s before save to reclaim disk headroom (%.2f GB free).",
+                target_path.name,
+                free_gb,
+            )
+        except OSError as unlink_err:
+            logger.debug("Could not unlink %s before low-disk save: %s", target_path, unlink_err)
 
     tmp_path = target_path.with_name(f"{target_path.name}.tmp")
 

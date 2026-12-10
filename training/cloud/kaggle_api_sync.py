@@ -77,6 +77,7 @@ def _sync_model_metadata(
                     f"Failed to create/update model {full_model_ref}: {update_err} | {create_err}"
                 )
                 if "403" in err_msg or "forbidden" in err_msg.lower():
+                    results["model"] = "skipped_403"
                     logger.debug(err_msg)
                 else:
                     logger.error(err_msg)

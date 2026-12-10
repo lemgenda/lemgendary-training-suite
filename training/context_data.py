@@ -215,10 +215,22 @@ def instruction_all_jsonl_paths(spec: RunSpec) -> tuple[Path, Path, Path | None]
     val_jsonl = data_dir / f"{spec.model_key}_val.jsonl"
     test_jsonl = data_dir / f"{spec.model_key}_test.jsonl"
     if not train_jsonl.exists():
-        # Fall back to generic *_train.jsonl / *_val.jsonl candidates in data/.
-        candidates_train = list(data_dir.glob("*_train.jsonl")) if data_dir.exists() else []
-        candidates_val = list(data_dir.glob("*_val.jsonl")) if data_dir.exists() else []
-        candidates_test = list(data_dir.glob("*_test.jsonl")) if data_dir.exists() else []
+        # Fall back to generic *_train.jsonl / *_val.jsonl in data/ (skipping DPO).
+        candidates_train = (
+            sorted(p for p in data_dir.glob("*_train.jsonl") if "_dpo_" not in p.name.lower())
+            if data_dir.exists()
+            else []
+        )
+        candidates_val = (
+            sorted(p for p in data_dir.glob("*_val.jsonl") if "_dpo_" not in p.name.lower())
+            if data_dir.exists()
+            else []
+        )
+        candidates_test = (
+            sorted(p for p in data_dir.glob("*_test.jsonl") if "_dpo_" not in p.name.lower())
+            if data_dir.exists()
+            else []
+        )
         if candidates_train:
             train_jsonl = candidates_train[0]
         if candidates_val:

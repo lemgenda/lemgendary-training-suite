@@ -143,6 +143,24 @@
   - **Remediation**: Skip non-finite values, `val <= 0.0` on lower-is-better
     metrics, and `perplexity <= 1.0` in `_update_metric_record`.
   - **Verification**: `python -m py_compile` and target audit unit tests.
+- **[FIX] Reclaim Stale `latest.pth`/`progress.pth` Before Low-Disk Save**
+  (`training/checkpoint/manager.py`)
+  - **Symptom / Recognition**: `torch.save` failed on `/kaggle/working`
+    (`3.06 GB` free) with `inline_container.cc: unexpected pos` when writing a
+    `3.28 GB` `latest.pth.tmp` alongside the existing `3.0 GB` `latest.pth`.
+  - **Remediation**: Unlink existing `latest.pth` or `progress.pth` before
+    saving when `free_gb < min_free_gb` to free ~3 GB of disk headroom.
+  - **Verification**: `python -m py_compile` and checkpoint manager tests.
+- **[FIX] Exclude `*_dpo_*.jsonl` From SFT Instruction Dataset Discovery**
+  (`training/context_data.py`)
+  - **Symptom / Recognition**: `ai_helper_lemgend` loaded `2` samples
+    (`Total Batches: 0`) and early-stopped as `PARTIALLY_TRAINED` even though
+    `ai_helper_train.jsonl` had 2,515 samples.
+  - **Root Cause**: `data_dir.glob("*_train.jsonl")[0]` matched
+    `ai_helper_dpo_train.jsonl` (DPO format) ahead of `ai_helper_train.jsonl`.
+  - **Remediation**: Filter `_dpo_` out of SFT `*_train`/`*_val`/`*_test`
+    fallback globs in `instruction_all_jsonl_paths`.
+  - **Verification**: `python -m py_compile` and instruction dataset tests.
 
 ### [v16.9.264] - 2026-12-09
 
