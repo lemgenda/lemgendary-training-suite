@@ -152,9 +152,13 @@ def compute_worker_topology(
     # Determine training workers
     if user.train is not None:
         num_workers = user.train
-    elif is_forex and (sys.platform in SPAWN_PLATFORMS or resolved_dev.type == "cpu"):
-        # Pathology 24: spawn platforms (Windows/macOS) duplicate heap across workers;
-        # Linux CUDA/XLA forks CoW cleanly and needs workers to decompress Parquet shards.
+    elif is_forex and (
+        sys.platform in SPAWN_PLATFORMS
+        or resolved_dev.type == "cpu"
+        or (env in {"kaggle", "colab"} and int(os.environ.get("WORLD_SIZE", "1")) > 1)
+    ):
+        # Pathology 24: spawn platforms (Windows/macOS) and multi-rank Kaggle/Colab DDP
+        # duplicate heap/CoW pages and exhaust /dev/shm across forked Forex workers.
         num_workers = 0
     else:
         num_workers = _default_train_workers(

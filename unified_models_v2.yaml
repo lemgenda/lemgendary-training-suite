@@ -21,8 +21,8 @@ forex_predictor:
   dataset_type: forex
   preferred_parallel: ddp
   loader:
-    persistent_workers: true
-    prefetch_factor: 4
+    persistent_workers: false
+    prefetch_factor: 2
   find_unused_parameters: false
   optimal_key: forex_predictor
   architecture_type: Multi-Scale CNN-Transformer (Causal TCN + Cross-Timeframe Attention)

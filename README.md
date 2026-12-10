@@ -72,6 +72,18 @@
   - **Mechanism**: Set canonical `batch_size: 8` and `accumulation_steps: 2`
     (maintaining `target_effective_batch: 32` across 2x T4 GPUs) to eliminate
     GPU starvation and reduce per-epoch batch overhead on Kaggle DDP runs.
+- **[FIX] Prevent Forex DDP DataLoader Worker OOM-Kill on Kaggle/Colab**
+  (`training/data/workers.py`, `unified_models_v2.yaml`)
+  - **Symptom / Recognition**: `RuntimeError: DataLoader worker is killed by
+    signal: Killed` on rank 0 followed by NCCL 1800s watchdog timeout on rank 1
+    during `forex_predictor` Kaggle T4x2 DDP training.
+  - **Root Cause**: Forked persistent workers (`num_workers=2`,
+    `prefetch_factor=4`, `batch_size=512`) dirtied CoW pages and exhausted
+    `/dev/shm` and host RAM across multi-rank DDP epochs.
+  - **Remediation**: Force `num_workers=0` for `is_forex` under multi-rank
+    Kaggle/Colab DDP in `compute_worker_topology` and set
+    `persistent_workers: false`, `prefetch_factor: 2` on `forex_predictor`.
+  - **Verification**: `python -m py_compile` and worker topology unit tests.
 
 ### [v16.9.264] - 2026-12-09
 
