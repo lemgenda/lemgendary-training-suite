@@ -812,7 +812,9 @@ class KaggleModelSyncManager:
         logger.info("Pulling Kaggle variation %s -> %s", handle, dest_dir)
 
         with tempfile.TemporaryDirectory(
-            prefix=f".kaggle-pull-{model_key}-", dir=self.hub_root
+            prefix=f".kaggle-pull-{model_key}-",
+            dir=self.hub_root,
+            ignore_cleanup_errors=True,
         ) as tmp:
             retries_count = 0
             try:

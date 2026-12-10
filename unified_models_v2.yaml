@@ -1448,7 +1448,7 @@ mirnet_lowlight:
       \ and enhancement},\n  author={Zamir, Syed Waqas and Arora, Aditya and Khan, Salman and Hayat,\
       \ Munawar and Khan, Fahad Shahbaz and Yang, Ming-Hsuan and Shao, Ling},\n  journal={IEEE TPAMI},\n\
       \  year={2022}\n}"
-  batch_size: 8
+  batch_size: 16
   optimizer:
     type: adamw
     lr: 5.0e-05
@@ -1501,7 +1501,6 @@ mirnet_exposure:
     persistent_workers: true
     pin_memory: true
     prefetch_factor: 2
-  batch_size: 16
   optimal_key: mirnet_exposure
   description: MIRNet v2 for overexposure correction and dynamic range adjustment
   datasets:
@@ -1562,7 +1561,7 @@ mirnet_exposure:
       \ and enhancement},\n  author={Zamir, Syed Waqas and Arora, Aditya and Khan, Salman and Hayat,\
       \ Munawar and Khan, Fahad Shahbaz and Yang, Ming-Hsuan and Shao, Ling},\n  journal={IEEE TPAMI},\n\
       \  year={2022}\n}"
-  batch_size: 8
+  batch_size: 16
   optimizer:
     type: adamw
     lr: 5.0e-05

@@ -59,6 +59,17 @@
 
 #### Pathologies & Remediations
 
+- **[PATHOLOGY-NEW] Leftover `.kaggle-pull-*` Staging Dirs on Windows Locks**
+  (`training/cloud/kaggle_model_sync.py`)
+  - **Symptom / Recognition**: Transient Windows file locks on multi-GB `.pth`
+    files during `TemporaryDirectory` teardown aborted pulls or left untracked
+    `.kaggle-pull-*` staging folders in `LemGendaryModels/`.
+  - **Root Cause**: `tempfile.TemporaryDirectory` in `pull_variation_detailed()`
+    did not set `ignore_cleanup_errors=True`.
+  - **Remediation**: Enabled `ignore_cleanup_errors=True` on the pull staging
+    `TemporaryDirectory` and added `.kaggle-pull-*/` to
+    `LemGendaryModels/.gitignore`.
+  - **Verification**: `python -m py_compile` and `ruff check`
 - **[PATHOLOGY-71] TorchMetrics LPIPS Metric.forward() DDP Sync & Decay**
   (`training/losses.py`)
   - **Symptom / Recognition**: Monotonic throughput decay on Kaggle T4x2 DDP
