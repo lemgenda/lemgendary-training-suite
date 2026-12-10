@@ -65,10 +65,16 @@ def _lpips_module(modules: ImageMetricModules, device: torch.device) -> Any:
         try:
             if LearnedPerceptualImagePatchSimilarity is None:
                 raise ImportError("TorchMetrics LPIPS is not installed")
+            is_ddp = torch.distributed.is_available() and torch.distributed.is_initialized()
+            is_rank0 = not is_ddp or torch.distributed.get_rank() == 0
+            if is_ddp and not is_rank0:
+                torch.distributed.barrier()
             modules.lpips = LearnedPerceptualImagePatchSimilarity(
                 net_type="vgg",
                 normalize=False,
             ).to(device)
+            if is_ddp and is_rank0:
+                torch.distributed.barrier()
             modules.lpips.eval()
             for p_param in modules.lpips.parameters():
                 p_param.requires_grad = False

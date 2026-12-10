@@ -594,9 +594,15 @@ class CombinedLoss(nn.Module):
                 if torch.cuda.is_available():
                     torch.cuda.empty_cache()
 
-                print(
-                    " [MISSION] Initializing Neural Perceptual Engine (TorchMetrics LPIPS/VGG)..."
+                is_ddp = (
+                    torch.distributed.is_available() and torch.distributed.is_initialized()
                 )
+                is_rank0 = not is_ddp or torch.distributed.get_rank() == 0
+                if is_rank0:
+                    print(
+                        " [MISSION] Initializing Neural Perceptual Engine "
+                        "(TorchMetrics LPIPS/VGG)..."
+                    )
 
                 class AutocastLPIPS(torch.nn.Module):
                     """Wrap an LPIPS module so its forward pass runs under CUDA autocast."""
@@ -615,9 +621,16 @@ class CombinedLoss(nn.Module):
                 if LearnedPerceptualImagePatchSimilarity is None:
                     raise ImportError("TorchMetrics LPIPS is not installed")
 
-                self.perc = AutocastLPIPS(
-                    LearnedPerceptualImagePatchSimilarity(net_type="vgg", normalize=False)
+                # Rank 0 downloads VGG16 weights first; other ranks wait to avoid cache races.
+                if is_ddp and not is_rank0:
+                    torch.distributed.barrier()
+                perc_net = LearnedPerceptualImagePatchSimilarity(
+                    net_type="vgg", normalize=False
                 )
+                if is_ddp and is_rank0:
+                    torch.distributed.barrier()
+
+                self.perc = AutocastLPIPS(perc_net)
 
                 self.perc.eval()
                 for param in self.perc.parameters():

@@ -97,6 +97,15 @@
     and fall back to manifest PEFT/LoRA pins if full resolution exits non-zero.
   - **Verification**: `python -m py_compile` and
     `pytest tests/unit/test_notebooks.py -q`.
+- **[FIX] Guard LPIPS/VGG16 Cache Download With DDP Rank-0 Barrier**
+  (`training/losses.py`, `training/training/val_metrics.py`)
+  - **Symptom / Recognition**: Concurrent DDP ranks downloaded
+    `vgg16-397923af.pth` simultaneously to `/root/.cache/torch/hub/checkpoints`,
+    risking cache corruption and duplicate init banners.
+  - **Remediation**: Serialize LPIPS/VGG initialization with
+    `torch.distributed.barrier()` so rank 0 downloads first and non-zero ranks
+    load from cache in `MultiTaskLoss` and lazy validation `_lpips_module`.
+  - **Verification**: `python -m py_compile` and loss/metric unit tests.
 
 ### [v16.9.264] - 2026-12-09
 
