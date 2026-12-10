@@ -314,6 +314,19 @@ class _TrainingPass:
         }
 
 
+def _maybe_release_cuda_cache(device: torch.device, threshold: float = 0.85) -> bool:
+    """Flush the CUDA caching allocator only when reserved VRAM exceeds ``threshold``."""
+    if device.type != "cuda" or not torch.cuda.is_available():
+        return False
+    total = torch.cuda.get_device_properties(device).total_memory
+    if total <= 0:
+        return False
+    if torch.cuda.memory_reserved(device) / float(total) >= threshold:
+        torch.cuda.empty_cache()
+        return True
+    return False
+
+
 def train_one_epoch(
     ctx: TrainingContext,
     epoch: int,
@@ -356,9 +369,9 @@ def train_one_epoch(
         totals.accumulated_steps += 1
         run.apply_update(batch_idx)
 
-        # Periodic cache clearing to prevent virtual address fragmentation on <=16GB GPUs
-        if (batch_idx + 1) % 50 == 0 and torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        # Periodic cache clearing only under high VRAM pressure to avoid unnecessary CUDA syncs
+        if (batch_idx + 1) % 50 == 0:
+            _maybe_release_cuda_cache(ctx.hardware.device_info.device)
 
         run.save_progress(batch_idx)
         run.log(batch_idx, raw_loss)

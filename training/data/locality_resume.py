@@ -10,10 +10,13 @@ reads both for such a resume. It is torch-free.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from typing import Any
 
 from training.data.locality import LocalityConfig
+
+logger = logging.getLogger("lemtrain.data.locality_resume")
 
 PAYLOAD_KEY = "data_locality"
 """Checkpoint key of the ``data.locality`` settings in checkpoints before the record."""
@@ -30,6 +33,11 @@ def recorded_locality(payload: Mapping[str, Any]) -> LocalityConfig:
     """
     record = payload.get(PAYLOAD_KEY)
     if record is None:
+        logger.info(
+            "Checkpoint predates '%s'; replaying interrupted epoch with legacy uniform order "
+            "(window_shards=0). Configured shard-window locality activates on the next epoch.",
+            PAYLOAD_KEY,
+        )
         return LEGACY_LOCALITY
     if not isinstance(record, Mapping):
         raise TypeError(f"checkpoint '{PAYLOAD_KEY}' must be a mapping, got {type(record)}")

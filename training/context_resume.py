@@ -355,9 +355,12 @@ def _clamp_resumed_batch(
     curr_batch = min(restored_batch, hw_safe_batch)
     curriculum = getattr(governor, "curriculum", None)
     cfg_batch = spec.model_info.get("batch_size")
+    if not isinstance(cfg_batch, int) or cfg_batch <= 0:
+        target_eff = spec.model_info.get("target_effective_batch")
+        if isinstance(target_eff, int) and target_eff > 0:
+            cfg_batch = target_eff
     if (
-        spec.model_key == "mirnet_exposure"
-        and isinstance(cfg_batch, int)
+        isinstance(cfg_batch, int)
         and cfg_batch > curr_batch
         and hw_safe_batch > curr_batch
     ):

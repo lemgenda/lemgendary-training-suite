@@ -612,10 +612,18 @@ class CombinedLoss(nn.Module):
                         self.perc = perc_module
 
                     def forward(self, x, y):
-                        """Return the LPIPS distance between ``x`` and ``y`` under autocast."""
+                        """Return the LPIPS distance between ``x`` and ``y`` under autocast.
+
+                        Calls the underlying ``.net`` backbone directly when present to avoid
+                        ``torchmetrics.Metric.forward()`` state accumulation and per-batch DDP
+                        synchronization overhead during training.
+                        """
                         with torch.autocast(
                             device_type=autocast_device_type(x.device), enabled=x.is_cuda
                         ):
+                            backbone = getattr(self.perc, "net", None)
+                            if callable(backbone):
+                                return backbone(x, y)
                             return self.perc(x, y)
 
                 if LearnedPerceptualImagePatchSimilarity is None:
@@ -625,7 +633,7 @@ class CombinedLoss(nn.Module):
                 if is_ddp and not is_rank0:
                     torch.distributed.barrier()
                 perc_net = LearnedPerceptualImagePatchSimilarity(
-                    net_type="vgg", normalize=False
+                    net_type="vgg", normalize=False, sync_on_compute=False
                 )
                 if is_ddp and is_rank0:
                     torch.distributed.barrier()

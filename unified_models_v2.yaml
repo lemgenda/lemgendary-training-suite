@@ -1500,7 +1500,8 @@ mirnet_exposure:
     num_workers: 2
     persistent_workers: true
     pin_memory: true
-    prefetch_factor: 4
+    prefetch_factor: 2
+  batch_size: 16
   optimal_key: mirnet_exposure
   description: MIRNet v2 for overexposure correction and dynamic range adjustment
   datasets:

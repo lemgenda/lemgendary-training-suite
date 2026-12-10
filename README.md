@@ -29,6 +29,23 @@
 
 #### Features & Architecture
 
+- **[FEAT] Training: Direct LPIPS Backbone, Resume Scaling & Cache Gating**
+  (`training/losses.py`, `training/context_resume.py`,
+  `training/training/epoch.py`, `training/data/loaders.py`,
+  `training/data/locality_resume.py`, `unified_models_v2.yaml`)
+  - **Mechanism**: Bypassed `torchmetrics.Metric.forward()` in
+    `AutocastLPIPS` by invoking `perc_net.net(x, y)` directly with
+    `sync_on_compute=False`; added `target_effective_batch` fallback in
+    `_clamp_resumed_batch()` and explicit `batch_size: 16` for
+    `mirnet_exposure`; gated `torch.cuda.empty_cache()` at `>= 85%` reserved
+    VRAM via `_maybe_release_cuda_cache()`; capped `over.prefetch_factor` by
+    constrained `topology.prefetch_factor` (`2` on Kaggle/DDP); added info
+    logging for legacy `window_shards=0` resume fallback.
+  - **Control Planes**: CLI `lemtrain train mirnet_exposure` | API
+    `POST /api/training/train`
+  - **Invariants & Config**: `unified_models_v2.yaml#mirnet_exposure`
+    (`batch_size: 16`, `loader.prefetch_factor: 2`).
+  - **Status**: `ACTIVE`
 - **[FEAT] Export: Replace Optimum & Legacy ONNX Converters**
   (`training/export/llm_exporter.py`)
   - **Mechanism**: Removed obsolete `optimum-onnx`, `onnxsim`, and
@@ -42,6 +59,17 @@
 
 #### Pathologies & Remediations
 
+- **[PATHOLOGY-71] TorchMetrics LPIPS Metric.forward() DDP Sync & Decay**
+  (`training/losses.py`)
+  - **Symptom / Recognition**: Monotonic throughput decay on Kaggle T4x2 DDP
+    (`4.18 it/s` down to `1.31 it/s` over 4.7 h), 214% CPU, 17.5 GiB RAM, and
+    <55% GPU utilization during `mirnet_exposure` training.
+  - **Root Cause**: Calling `LearnedPerceptualImagePatchSimilarity.forward()`
+    on every micro-batch invoked `torchmetrics.Metric.update()` without
+    `.reset()` and triggered per-batch DDP `all_reduce` synchronization.
+  - **Remediation**: Constructed LPIPS with `sync_on_compute=False` and
+    invoked `perc_net.net(x, y)` directly inside `AutocastLPIPS.forward()`.
+  - **Verification**: `tests/unit/test_exposure_speedups.py`
 - **[PATHOLOGY-NEW] DirectML Provider Clobbered by Stray onnxruntime**
   (`requirements.txt`)
   - **Symptom / Recognition**: `test_platform_gated_dependencies` failed on

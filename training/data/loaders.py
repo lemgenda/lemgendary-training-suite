@@ -180,7 +180,7 @@ def build_train_loader(
         from data.forex_dataset import collate_forex_batch
 
         if hasattr(dataset, "_precollate_batches"):
-            setattr(dataset, "_precollate_batches", True)
+            dataset._precollate_batches = True
         kwargs["collate_fn"] = collate_forex_batch
 
     if opts.sampler is not None:
@@ -196,7 +196,10 @@ def build_train_loader(
         kwargs["batch_sampler"] = batch_sampler
 
     if workers > 0:
-        kwargs["prefetch_factor"] = over.prefetch_factor or topology.prefetch_factor or 4
+        if over.prefetch_factor is not None and topology.prefetch_factor is not None:
+            kwargs["prefetch_factor"] = min(over.prefetch_factor, topology.prefetch_factor)
+        else:
+            kwargs["prefetch_factor"] = over.prefetch_factor or topology.prefetch_factor or 4
 
     logger.debug(
         "Building training DataLoader: batch_size=%d, num_workers=%d, pin_memory=%s, persistent=%s",
@@ -269,7 +272,7 @@ def build_val_loader(
         from data.forex_dataset import collate_forex_batch
 
         if hasattr(dataset, "_precollate_batches"):
-            setattr(dataset, "_precollate_batches", True)
+            dataset._precollate_batches = True
         kwargs["collate_fn"] = collate_forex_batch
 
     logger.info(
