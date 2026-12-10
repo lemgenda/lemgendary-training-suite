@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -12,7 +13,10 @@ from transformers import AutoConfig, AutoTokenizer
 
 SUITE_DIR = Path(__file__).resolve().parents[2]
 WORKSPACE = SUITE_DIR.parent
-SUITE_PY = SUITE_DIR / ".venv" / "Scripts" / "python.exe"
+_VENV_PY_REL = Path("Scripts/python.exe") if sys.platform == "win32" else Path("bin/python")
+SUITE_PY = SUITE_DIR / ".venv" / _VENV_PY_REL
+_GENAI_CANDIDATE = WORKSPACE / "AILemGend" / ".venv" / _VENV_PY_REL
+GENAI_PY = _GENAI_CANDIDATE if _GENAI_CANDIDATE.is_file() else Path(sys.executable)
 CKPT_PATH = WORKSPACE / "LemGendaryModels" / "ai_helper_lemgend" / "checkpoints" / "best.pth"
 OUT_DIR = WORKSPACE / "LemGendaryModels" / "ai_helper_lemgend" / "dist" / "kaggle" / "onnx_genai"
 
@@ -46,6 +50,7 @@ def main() -> None:
             check=True,
         )
 
+        os.environ["HF_HUB_OFFLINE"] = "1"
         AutoConfig.from_pretrained(
             "Qwen/Qwen2.5-Coder-1.5B-Instruct", local_files_only=True
         ).save_pretrained(tmp_hf)
@@ -62,9 +67,10 @@ def main() -> None:
         tok.save_pretrained(tmp_hf)
 
         print("Step 2/2: Building onnxruntime-genai INT8 CPU model...", flush=True)
+        offline_env = {**os.environ, "HF_HUB_OFFLINE": "1"}
         subprocess.run(
             [
-                sys.executable,
+                str(GENAI_PY),
                 "-m",
                 "onnxruntime_genai.models.builder",
                 "-i",
@@ -76,6 +82,7 @@ def main() -> None:
                 "-e",
                 "cpu",
             ],
+            env=offline_env,
             check=True,
         )
 

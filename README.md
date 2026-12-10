@@ -25,6 +25,35 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.265] - 2026-12-10
+
+#### Features & Architecture
+
+- **[FEAT] Export: Replace Optimum & Legacy ONNX Converters**
+  (`training/export/llm_exporter.py`)
+  - **Mechanism**: Removed obsolete `optimum-onnx`, `onnxsim`, and
+    `onnxconverter-common`; switched `load_onnx_float16()` to
+    `onnxruntime.transformers.float16`, unified FP32 export on symbolic
+    `torch.onnx.export(dynamo=True)`, and aligned `_export_genai_int8` to
+    `dist/kaggle/onnx_genai` with `HF_HUB_OFFLINE=1`.
+  - **Control Planes**: CLI `lemtrain export`, `build_genai_model.py`
+  - **Invariants & Config**: `training/ecosystem.json` synced from SSOT.
+  - **Status**: `ACTIVE`
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] DirectML Provider Clobbered by Stray onnxruntime**
+  (`requirements.txt`)
+  - **Symptom / Recognition**: `test_platform_gated_dependencies` failed on
+    Windows because `DmlExecutionProvider` was missing from
+    `onnxruntime.get_available_providers()`.
+  - **Root Cause**: A stray `onnxruntime==1.32.0` wheel overwrote
+    `onnxruntime-directml==1.24.4` in `.venv`.
+  - **Remediation**: Uninstalled stray `onnxruntime` and force-reinstalled
+    `onnxruntime-directml==1.24.4`; removed stale `uv.lock` and added
+    `filelock==4.4.1`, `rich==15.0.0`, and `pylint==4.2.0`.
+  - **Verification**: `tests/regression/test_env_and_abi_compatibility.py`
+
 ### [v16.9.264] - 2026-12-09
 
 #### Features & Architecture

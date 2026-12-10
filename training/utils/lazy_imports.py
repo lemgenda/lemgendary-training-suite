@@ -18,12 +18,10 @@ import importlib
 import importlib.util
 from collections.abc import Callable
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
     from torch.nn import Module
-
-_T = TypeVar("_T")
 
 
 class KaggleIamTypes(NamedTuple):
@@ -38,7 +36,7 @@ def is_installed(package: str) -> bool:
     return importlib.util.find_spec(package) is not None
 
 
-def load_optional(loader: Callable[[], _T]) -> _T | None:
+def load_optional[T](loader: Callable[[], T]) -> T | None:
     """Return ``loader()``, or None when the package it imports is not installed."""
     try:
         return loader()
@@ -95,14 +93,9 @@ def load_onnx() -> ModuleType:
     return importlib.import_module("onnx")
 
 
-def load_onnxsim() -> ModuleType:
-    """Return the ``onnxsim`` module (ONNX graph simplifier)."""
-    return importlib.import_module("onnxsim")
-
-
 def load_onnx_float16() -> ModuleType:
-    """Return ``onnxconverter_common.float16`` (FP32 -> FP16 ONNX conversion)."""
-    return importlib.import_module("onnxconverter_common.float16")
+    """Return ``onnxruntime.transformers.float16`` (FP32 -> FP16 ONNX conversion)."""
+    return importlib.import_module("onnxruntime.transformers.float16")
 
 
 def load_onnxruntime() -> ModuleType:

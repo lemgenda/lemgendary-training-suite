@@ -27,7 +27,6 @@ from torch import nn
 from training.cloud.variations import ONNX_FP16_SUFFIX, ONNX_FP32_SUFFIX, ONNX_INT8_SUFFIX
 from training.export.base import EXPORT_ERRORS
 from training.export.common import ExportError, OnnxGraphSpec
-from training.export.fp16_range import clamp_model_for_fp16
 from training.export.dynamo_onnx import (
     VerifiedProgram,
     _cpu_session,

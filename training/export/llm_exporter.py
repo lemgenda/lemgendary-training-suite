@@ -173,8 +173,8 @@ def _prepare_unquantized_llm(model: nn.Module) -> nn.Module:
     return target
 
 
-def _optimum_python_executable() -> Path | None:
-    """Locate the isolated ``AILemGend`` venv Python for Optimum-ONNX export, if present."""
+def _genai_python_executable() -> Path | None:
+    """Locate the isolated ``AILemGend`` venv Python for ``onnxruntime-genai`` builder."""
     workspace_root = Path(__file__).resolve().parents[3]
     for rel in ("AILemGend/.venv/Scripts/python.exe", "AILemGend/.venv/bin/python"):
         candidate = workspace_root / rel
@@ -183,67 +183,10 @@ def _optimum_python_executable() -> Path | None:
     return None
 
 
-def _export_fp32_optimum(model: nn.Module, fp32_onnx_path: Path) -> dict[str, Path] | None:
-    """Export FP32 ONNX with KV-cache and position_ids via Optimum-ONNX; None if unavailable."""
-    if not hasattr(model, "save_pretrained"):
-        return None
-
-    import subprocess
-    import tempfile
-
-    opt_py = _optimum_python_executable()
-    if opt_py is None:
-        return None
-
-    logger.info(
-        "Exporting FP32 ONNX LLM graph to %s via Optimum-ONNX (%s, use_cache=True)...",
-        fp32_onnx_path,
-        opt_py,
-    )
-    fp32_onnx_path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="lem_optimum_hf_") as tmp_hf:
-        with tempfile.TemporaryDirectory(prefix="lem_optimum_onnx_") as tmp_onnx:
-            cast(Any, model).save_pretrained(tmp_hf)
-            script = (
-                "import sys; "
-                "from optimum.exporters.onnx import main_export; "
-                "main_export(sys.argv[1], output=sys.argv[2], "
-                "task='text-generation-with-past', no_post_process=True)"
-            )
-            proc = subprocess.run(
-                [str(opt_py), "-c", script, tmp_hf, tmp_onnx],
-                check=False,
-                capture_output=True,
-                text=True,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            if proc.returncode != 0:
-                logger.warning(
-                    "Optimum-ONNX subprocess export failed (rc=%d): %s",
-                    proc.returncode,
-                    (proc.stderr or proc.stdout).strip()[-500:],
-                )
-                return None
-            src_onnx = Path(tmp_onnx) / "model.onnx"
-            if not src_onnx.exists():
-                return None
-            loaded = onnx.load(str(src_onnx), load_external_data=True)
-            data_path = save_proto(loaded, fp32_onnx_path, ONNX_FP32_VARIANT.layout)
-            del loaded
-            gc.collect()
-    exported = {ONNX_FP32_VARIANT.key: fp32_onnx_path}
-    if data_path is not None:
-        exported[ONNX_FP32_VARIANT.data_key] = data_path
-    return exported
-
-
 def _export_fp32_with_sidecar(
     model: nn.Module, fp32_onnx_path: Path, max_seq_length: int = DEFAULT_MAX_SEQ_LENGTH
 ) -> dict[str, Path]:
     """FP32 ONNX graph with weights in a ``.onnx.data`` sidecar; {} on failure."""
-    optimum_result = _export_fp32_optimum(model, fp32_onnx_path)
-    if optimum_result is not None:
-        return optimum_result
     logger.info(
         "Exporting FP32 ONNX LLM graph to %s (dynamo=True, torch.export path)...",
         fp32_onnx_path,
@@ -372,8 +315,8 @@ def _export_genai_int8(
     onnx_module: nn.Module, base_model_name: str | None, out_dir: Path
 ) -> dict[str, Path]:
     """Build an onnxruntime-genai INT8 CPU bundle (native KV-cache) via ``AILemGend\\.venv``."""
-    opt_py = _optimum_python_executable()
-    if opt_py is None or not hasattr(onnx_module, "save_pretrained") or not base_model_name:
+    genai_py = _genai_python_executable()
+    if genai_py is None or not hasattr(onnx_module, "save_pretrained") or not base_model_name:
         return {}
 
     import subprocess
@@ -381,6 +324,7 @@ def _export_genai_int8(
 
     out_dir.mkdir(parents=True, exist_ok=True)
     logger.info("Building onnxruntime-genai INT8 CPU bundle in %s...", out_dir)
+    offline_env = {**os.environ, "HF_HUB_OFFLINE": "1"}
     with tempfile.TemporaryDirectory(prefix="lem_genai_hf_") as tmp_hf:
         cast(Any, onnx_module).save_pretrained(tmp_hf)
         prep_script = (
@@ -392,14 +336,16 @@ def _export_genai_int8(
             "cfg = json.loads(cfg_p.read_text(encoding='utf-8')); "
             "cfg['rope_scaling'] = cfg.get('rope_scaling') or {'rope_type': 'default'}; "
             "cfg_p.write_text(json.dumps(cfg, indent=2), encoding='utf-8'); "
-            "AutoTokenizer.from_pretrained(base_id, local_files_only=True).save_pretrained(hf_dir)"
+            "tok = AutoTokenizer.from_pretrained(base_id, local_files_only=True); "
+            "tok is not None and tok.save_pretrained(hf_dir)"
         )
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         prep = subprocess.run(
-            [str(opt_py), "-c", prep_script, base_model_name, tmp_hf],
+            [str(genai_py), "-c", prep_script, base_model_name, tmp_hf],
             check=False,
             capture_output=True,
             text=True,
+            env=offline_env,
             creationflags=flags,
         )
         if prep.returncode != 0:
@@ -411,7 +357,7 @@ def _export_genai_int8(
             return {}
         build = subprocess.run(
             [
-                str(opt_py),
+                str(genai_py),
                 "-m",
                 "onnxruntime_genai.models.builder",
                 "-i",
@@ -426,6 +372,7 @@ def _export_genai_int8(
             check=False,
             capture_output=True,
             text=True,
+            env=offline_env,
             creationflags=flags,
         )
         if build.returncode != 0:
@@ -526,7 +473,7 @@ def export_llm_tri_format(
         raw_base = getattr(model_to_export, "base_model_name", None)
         base_model_name = raw_base if isinstance(raw_base, str) else None
         exported_files.update(
-            _export_genai_int8(onnx_module, base_model_name, target_dir / "dist" / "genai_int8")
+            _export_genai_int8(onnx_module, base_model_name, dist_dir / "onnx_genai")
         )
 
     if os.environ.get("KAGGLE_KERNEL_RUN_TYPE") or os.path.exists("/kaggle"):
