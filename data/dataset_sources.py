@@ -407,11 +407,11 @@ class DatasetSourcesMixin:
     def _kaggle_data_root_path(self, ds_name):
         """``ds_name`` (exact, then case-insensitive) under the Kaggle data root, or ``None``."""
         cand = os.path.join(self.opts.data_root, ds_name)
-        if _has_any(cand, _KAGGLE_LAYOUT):
+        if os.path.isdir(cand) and _has_any(cand, _KAGGLE_LAYOUT):
             return cand
         try:
             for cand in _case_insensitive_entries(self.opts.data_root, ds_name):
-                if _has_any(cand, _KAGGLE_LAYOUT):
+                if os.path.isdir(cand) and _has_any(cand, _KAGGLE_LAYOUT):
                     return cand
         except OSError as exc:
             logger.warning(

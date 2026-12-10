@@ -78,7 +78,7 @@ class DatasetContainerMixin:
                     )
             except (FileNotFoundError, OSError, ValueError) as exc:
                 logger.debug("Container reader failed for '%s': %s", ds_name, exc)
-                if self.opts.split == "train":
+                if self.opts.split == "train" and os.environ.get("RANK", "0") == "0":
                     print(
                         f"[CONTAINER] Notice: Container reader for '{ds_name}' "
                         f"({self.opts.split} split): {exc}"

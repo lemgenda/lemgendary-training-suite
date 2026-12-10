@@ -1402,7 +1402,7 @@ mirnet_lowlight:
     lpips: 0.08
     fid: 12
   target_effective_batch: 32
-  accumulation_steps: 8
+  accumulation_steps: 2
   optimization:
     high_fidelity_fraction: 0.7
     enabled: true
@@ -1448,7 +1448,7 @@ mirnet_lowlight:
       \ and enhancement},\n  author={Zamir, Syed Waqas and Arora, Aditya and Khan, Salman and Hayat,\
       \ Munawar and Khan, Fahad Shahbaz and Yang, Ming-Hsuan and Shao, Ling},\n  journal={IEEE TPAMI},\n\
       \  year={2022}\n}"
-  batch_size: 64
+  batch_size: 8
   optimizer:
     type: adamw
     lr: 5.0e-05
@@ -1515,7 +1515,7 @@ mirnet_exposure:
     lpips: 0.08
     fid: 12
   target_effective_batch: 32
-  accumulation_steps: 8
+  accumulation_steps: 2
   optimization:
     high_fidelity_fraction: 0.7
     enabled: true
@@ -1561,7 +1561,7 @@ mirnet_exposure:
       \ and enhancement},\n  author={Zamir, Syed Waqas and Arora, Aditya and Khan, Salman and Hayat,\
       \ Munawar and Khan, Fahad Shahbaz and Yang, Ming-Hsuan and Shao, Ling},\n  journal={IEEE TPAMI},\n\
       \  year={2022}\n}"
-  batch_size: 64
+  batch_size: 8
   optimizer:
     type: adamw
     lr: 5.0e-05

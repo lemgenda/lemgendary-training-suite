@@ -53,6 +53,25 @@
     `onnxruntime-directml==1.24.4`; removed stale `uv.lock` and added
     `filelock==4.4.1`, `rich==15.0.0`, and `pylint==4.2.0`.
   - **Verification**: `tests/regression/test_env_and_abi_compatibility.py`
+- **[FIX] Kaggle Symlink Cleanup, Directory Guard, and Rank-0 Container Notice**
+  (`training/notebooks/cells/data.py`, `data/dataset_sources.py`,
+  `data/dataset_containers.py`)
+  - **Symptom / Recognition**: Duplicate `[CONTAINER] Notice: [Errno 20] Not a
+    directory` messages emitted by all DDP ranks when a stale non-directory
+    entry existed under `/kaggle/working/LemGendaryDatasets`.
+  - **Root Cause**: The Kaggle symlink cell skipped existing non-directory
+    entries, `_kaggle_data_root_path` did not verify `os.path.isdir(cand)`,
+    and container failure notices were not gated to rank 0.
+  - **Remediation**: Unlink non-directory entries before creating Kaggle
+    manifold symlinks, require `os.path.isdir(cand)` in
+    `_kaggle_data_root_path`, and gate `[CONTAINER] Notice` to `RANK == "0"`.
+  - **Verification**: `python -m py_compile` and
+    `pytest tests/unit/test_notebooks.py -k mirnet_exposure -q`
+- **[PERF] Tune `mirnet_exposure` and `mirnet_lowlight` T4x2 DDP Batching**
+  (`unified_models_v2.yaml`)
+  - **Mechanism**: Set canonical `batch_size: 8` and `accumulation_steps: 2`
+    (maintaining `target_effective_batch: 32` across 2x T4 GPUs) to eliminate
+    GPU starvation and reduce per-epoch batch overhead on Kaggle DDP runs.
 
 ### [v16.9.264] - 2026-12-09
 

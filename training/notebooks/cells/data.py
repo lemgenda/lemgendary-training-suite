@@ -240,8 +240,17 @@ def build_symlink_cell(meta: ModelNotebookMeta, target: str = "kaggle") -> dict[
             "                if not alias:\n",
             "                    continue\n",
             "                link_name = os.path.join(target_dir, alias)\n",
-            "                if os.path.exists(link_name):\n",
-            "                    continue\n",
+            "                if os.path.islink(link_name) or os.path.exists(link_name):\n",
+            "                    if os.path.isdir(link_name):\n",
+            "                        continue\n",
+            "                    try:\n",
+            "                        os.unlink(link_name)\n",
+            "                    except OSError as rm_err:\n",
+            (
+                "                        print(f'   -> [WARN] Could not remove stale file "
+                "{alias}: {rm_err}')\n"
+            ),
+            "                        continue\n",
             "                try:\n",
             "                    os.symlink(cand, link_name)\n",
             "                    print(f'   -> [OK] [LINKED] {alias} -> {cand}')\n",
