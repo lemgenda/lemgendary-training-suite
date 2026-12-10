@@ -47,4 +47,9 @@ def publish_release(
         logger.error("%s (model=%s)", message, model_key)
         return ModelPushResult(model_key=model_key, success=False, errors=[message])
     logger.info("Exported %s: %s", model_key, sorted(exported))
-    return publisher.push_model(model_key, dry_run=dry_run)
+    dist_dir = model_dir / "dist" / "kaggle"
+    has_exported_bins = dist_dir.exists() and any(
+        p.is_file() for p in dist_dir.rglob("*")
+    )
+    variation = "all" if has_exported_bins else "pytorch/default"
+    return publisher.push_model(model_key, variation=variation, dry_run=dry_run)

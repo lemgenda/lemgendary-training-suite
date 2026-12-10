@@ -129,9 +129,11 @@
     new futures after interpreter shutdown`; mid-training `is_best` sync failed
     strict isolation on empty `dist/kaggle/` folders; scoped `KGAT_` tokens
     logged `403 Forbidden` on `UpdateModel`/`SetIamPolicy`.
-  - **Remediation**: Pass `wait=True` in `_sync_cloud_if_enabled`, require
-    actual files (`rglob("*")`) before pushing `ALL_VARIATIONS`, and log
-    non-fatal `403` metadata/IAM denials at `DEBUG`.
+  - **Remediation**: Pass `wait=True` in `_sync_cloud_if_enabled`, skip
+    redundant background sync threads when `_sync_lock` is held, require
+    actual files (`rglob("*")`) before pushing `ALL_VARIATIONS` in both
+    `kaggle_hub.py` and `release_publish.py`, and treat scoped-token `403`
+    metadata/IAM denials as non-fatal `DEBUG` notices.
   - **Verification**: `python -m py_compile` and cloud sync unit tests.
 - **[FIX] Ignore Zero-Loss / Unity-Perplexity Sentinels in Target Audit**
   (`training/target_audit.py`)

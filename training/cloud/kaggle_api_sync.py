@@ -80,7 +80,7 @@ def _sync_model_metadata(
                     logger.debug(err_msg)
                 else:
                     logger.error(err_msg)
-                results["errors"].append(err_msg)
+                    results["errors"].append(err_msg)
 
 
 def _editor_principals(iam: Any, editors: list[str]) -> list[Any]:

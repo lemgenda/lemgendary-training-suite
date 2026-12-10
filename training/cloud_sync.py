@@ -140,6 +140,13 @@ def trigger_cloud_sync(
         with _sync_lock:
             manager.sync()
     else:
+        if _sync_lock.locked():
+            logger.info(
+                "Skipping background cloud sync for %s epoch %d: previous upload still in flight.",
+                model_name,
+                epoch,
+            )
+            return
 
         def _worker() -> None:
             with _sync_lock:
