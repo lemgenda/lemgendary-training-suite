@@ -76,7 +76,10 @@ def _sync_model_metadata(
                 err_msg = (
                     f"Failed to create/update model {full_model_ref}: {update_err} | {create_err}"
                 )
-                logger.error(err_msg)
+                if "403" in err_msg or "forbidden" in err_msg.lower():
+                    logger.debug(err_msg)
+                else:
+                    logger.error(err_msg)
                 results["errors"].append(err_msg)
 
 
@@ -264,10 +267,20 @@ class KaggleApiSyncService:
                     logger.info("Synchronized collaborators for %s: %s", full_model_ref, merged)
                     results["collaborators"] = merged
         except (*KAGGLE_API_ERRORS, ImportError, AttributeError) as iam_err:
-            logger.warning(
-                "Collaborator synchronization skipped or failed for %s: %s", full_model_ref, iam_err
-            )
-            results["collaborators_error"] = str(iam_err)
+            iam_text = str(iam_err)
+            if "403" in iam_text or "forbidden" in iam_text.lower():
+                logger.debug(
+                    "Collaborator synchronization skipped for %s (403): %s",
+                    full_model_ref,
+                    iam_err,
+                )
+            else:
+                logger.warning(
+                    "Collaborator synchronization skipped or failed for %s: %s",
+                    full_model_ref,
+                    iam_err,
+                )
+            results["collaborators_error"] = iam_text
 
     @staticmethod
     def set_editor_policy(

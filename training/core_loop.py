@@ -633,7 +633,7 @@ def _sync_cloud_if_enabled(ctx: Any, summary: Any, args: Any) -> None:
     """Push checkpoints to KaggleHub when running on Kaggle without ``--skip_sync``."""
     if args.env == "kaggle" and not getattr(args, "skip_sync", False):
         try:
-            trigger_cloud_sync(ctx.model_name, summary.final_epoch, ctx.run.config)
+            trigger_cloud_sync(ctx.model_name, summary.final_epoch, ctx.run.config, wait=True)
         except _ARTEFACT_ERRORS as sync_err:
             logger.warning("Cloud sync failed: %s", sync_err)
 

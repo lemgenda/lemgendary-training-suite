@@ -77,7 +77,10 @@ class KaggleHubManager:
                     )
 
         dist_dir = src_dir / "dist" / "kaggle"
-        if is_best and dist_dir.exists() and any(dist_dir.iterdir()):
+        has_exported_artifacts = dist_dir.exists() and any(
+            p.is_file() for p in dist_dir.rglob("*")
+        )
+        if is_best and has_exported_artifacts:
             res = publisher.push_model(
                 model_key=model_name,
                 variation=ALL_VARIATIONS,

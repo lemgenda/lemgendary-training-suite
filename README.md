@@ -122,6 +122,25 @@
   - **Remediation**: Short-circuit `train_step` and `eval_step` with a safe
     zero-loss dict when `input_ids` has 0 elements or sequence length 0.
   - **Verification**: `python -m py_compile` and LLM unit tests.
+- **[FIX] Kaggle Cloud Sync Shutdown Join, Empty Dist Guard & 403 Quieting**
+  (`training/core_loop.py`, `training/cloud/kaggle_hub.py`,
+  `training/cloud/kaggle_api_sync.py`)
+  - **Symptom / Recognition**: Final Kaggle upload failed with `cannot schedule
+    new futures after interpreter shutdown`; mid-training `is_best` sync failed
+    strict isolation on empty `dist/kaggle/` folders; scoped `KGAT_` tokens
+    logged `403 Forbidden` on `UpdateModel`/`SetIamPolicy`.
+  - **Remediation**: Pass `wait=True` in `_sync_cloud_if_enabled`, require
+    actual files (`rglob("*")`) before pushing `ALL_VARIATIONS`, and log
+    non-fatal `403` metadata/IAM denials at `DEBUG`.
+  - **Verification**: `python -m py_compile` and cloud sync unit tests.
+- **[FIX] Ignore Zero-Loss / Unity-Perplexity Sentinels in Target Audit**
+  (`training/target_audit.py`)
+  - **Symptom / Recognition**: Post-training target audit reported
+    `eval_loss=0.0000` and `perplexity=1.0000` when `metrics.csv` contained an
+    empty/skipped validation row, shadowing real `AvgValLoss` (e.g. `0.9483`).
+  - **Remediation**: Skip non-finite values, `val <= 0.0` on lower-is-better
+    metrics, and `perplexity <= 1.0` in `_update_metric_record`.
+  - **Verification**: `python -m py_compile` and target audit unit tests.
 
 ### [v16.9.264] - 2026-12-09
 

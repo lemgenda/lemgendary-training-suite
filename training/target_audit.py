@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import logging
+import math
 from pathlib import Path
 from typing import Any
 
@@ -39,8 +40,12 @@ def _update_metric_record(
     val: float,
 ) -> None:
     """Update merged best metrics dictionary with directional comparison."""
+    if not math.isfinite(val):
+        return
     norm_key = normalize_metric_name(key)
     lower_better = is_lower_better(norm_key)
+    if lower_better and (val <= 0.0 or (norm_key == "perplexity" and val <= 1.0)):
+        return
     curr = merged.get(norm_key)
     if curr is None or (lower_better and val < curr) or (not lower_better and val > curr):
         merged[norm_key] = val
