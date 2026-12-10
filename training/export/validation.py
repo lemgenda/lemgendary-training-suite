@@ -338,11 +338,13 @@ class StrictIsolationValidator:
             report.errors.append(f"Directory does not exist: {variation_dir}")
             return report
 
-        allowed_exts = {".onnx", ".data", ".json", ".txt", ".model", ".tiktoken", ".md"}
+        allowed_exts = {".onnx", ".data", ".json", ".txt", ".model", ".tiktoken", ".md", ".jinja"}
         onnx_files: list[Path] = []
         has_genai_config = False
-        for f in self._iter_payload_files(variation_dir):
-            report.file_count += 1
+        for f in variation_dir.iterdir():
+            if not f.is_file():
+                continue
+            report.files_found.append(f.name)
             if f.name == "genai_config.json":
                 has_genai_config = True
             if f.suffix == ".onnx":

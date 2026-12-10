@@ -33,8 +33,9 @@
   (`training/export/validation.py`)
   - **Mechanism**: Added `validate_onnx_genai_variation()` and wired
     `ONNX_GENAI.key` into `validate_variation()` so `onnx/genai` bundles
-    (`genai_config.json`, `.onnx`, `.onnx.data`, tokenizer assets) pass strict
-    isolation audits before KaggleHub upload.
+    (`genai_config.json`, `.onnx`, `.onnx.data`, `.jinja`, and tokenizer
+    assets) pass strict isolation audits via `variation_dir.iterdir()` and
+    `report.files_found` before KaggleHub upload.
   - **Control Planes**: CLI `lemtrain cloud push` | API
     `POST /api/kaggle/push`
   - **Invariants & Config**: Rejects foreign binaries (`.pth`, `.pt`) inside
