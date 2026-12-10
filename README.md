@@ -84,6 +84,18 @@
     Kaggle/Colab DDP in `compute_worker_topology` and set
     `persistent_workers: false`, `prefetch_factor: 2` on `forex_predictor`.
   - **Verification**: `python -m py_compile` and worker topology unit tests.
+- **[FIX] Remove Conflicting `scipy-stubs`/`optype` Before Cloud Pip Install**
+  (`training/notebooks/cells/deps.py`)
+  - **Symptom / Recognition**: Kaggle Step 4 `pip install` failed with
+    `ResolutionImpossible` (`numpy==2.6.0rc1` vs `optype[numpy]==0.15.0`),
+    leaving `peft` uninstalled and causing `ai_helper_lemgend` resume to fail
+    with `FrozenSettingsChanged` on `model.param_groups`.
+  - **Root Cause**: Kaggle's base image preinstalls `optype[numpy]==0.15.0`
+    (for `scipy-stubs`), which rejects `numpy==2.6.0rc1`.
+  - **Remediation**: Uninstall `scipy-stubs` and `optype` before installing
+    `requirements.txt` in the generated cloud dependency cell.
+  - **Verification**: `python -m py_compile` and
+    `pytest tests/unit/test_notebooks.py -q`.
 
 ### [v16.9.264] - 2026-12-09
 
