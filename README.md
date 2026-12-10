@@ -29,6 +29,17 @@
 
 #### Features & Architecture
 
+- **[FEAT] Export: Strict Isolation Validator Support for `onnx/genai`**
+  (`training/export/validation.py`)
+  - **Mechanism**: Added `validate_onnx_genai_variation()` and wired
+    `ONNX_GENAI.key` into `validate_variation()` so `onnx/genai` bundles
+    (`genai_config.json`, `.onnx`, `.onnx.data`, tokenizer assets) pass strict
+    isolation audits before KaggleHub upload.
+  - **Control Planes**: CLI `lemtrain cloud push` | API
+    `POST /api/kaggle/push`
+  - **Invariants & Config**: Rejects foreign binaries (`.pth`, `.pt`) inside
+    `dist/kaggle/onnx_genai`.
+  - **Status**: `ACTIVE`
 - **[FEAT] Training: Direct LPIPS Backbone, Resume Scaling & Cache Gating**
   (`training/losses.py`, `training/context_resume.py`,
   `training/training/epoch.py`, `training/data/loaders.py`,

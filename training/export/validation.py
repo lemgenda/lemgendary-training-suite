@@ -19,10 +19,11 @@ from typing import ClassVar
 from training.cloud.variations import (
     ONNX_FP16,
     ONNX_FP16_SUFFIX,
-    ONNX_INT8,
-    ONNX_INT8_SUFFIX,
     ONNX_FP32,
     ONNX_FP32_SUFFIX,
+    ONNX_GENAI,
+    ONNX_INT8,
+    ONNX_INT8_SUFFIX,
     PT_SUFFIX,
     PYTORCH_DEFAULT,
     PYTORCH_FP32,
@@ -325,6 +326,43 @@ class StrictIsolationValidator:
         _warn_unexpected_names(report, onnx_files, f"{expected_stem}{ONNX_INT8_SUFFIX}")
         return report
 
+    def validate_onnx_genai_variation(self, variation_dir: Path) -> VariationValidationReport:
+        """Validate ``onnx/genai``: ONNX GenAI bundle with ``genai_config.json`` and ``.onnx``."""
+        report = VariationValidationReport(
+            variation=ONNX_GENAI.key,
+            directory=variation_dir,
+            is_valid=True,
+        )
+        if not variation_dir.exists():
+            report.is_valid = False
+            report.errors.append(f"Directory does not exist: {variation_dir}")
+            return report
+
+        allowed_exts = {".onnx", ".data", ".json", ".txt", ".model", ".tiktoken", ".md"}
+        onnx_files: list[Path] = []
+        has_genai_config = False
+        for f in self._iter_payload_files(variation_dir):
+            report.file_count += 1
+            if f.name == "genai_config.json":
+                has_genai_config = True
+            if f.suffix == ".onnx":
+                onnx_files.append(f)
+            elif f.name.endswith(".onnx.data") or f.suffix.lower() in allowed_exts:
+                continue
+            else:
+                report.is_valid = False
+                report.errors.append(
+                    f"Foreign file detected in onnx/genai variation: '{f.name}'."
+                )
+
+        if not has_genai_config:
+            report.is_valid = False
+            report.errors.append("Missing genai_config.json in onnx/genai variation directory.")
+        if not onnx_files:
+            report.is_valid = False
+            report.errors.append("No .onnx file found in onnx/genai variation directory.")
+        return report
+
     def validate_variation(
         self,
         variation_key: str,
@@ -343,6 +381,8 @@ class StrictIsolationValidator:
             return self.validate_onnx_fp16_variation(variation_dir, expected_stem)
         if variation_key == ONNX_INT8.key:
             return self.validate_onnx_int8_variation(variation_dir, expected_stem)
+        if variation_key == ONNX_GENAI.key:
+            return self.validate_onnx_genai_variation(variation_dir)
         rep = VariationValidationReport(
             variation=variation_key, directory=variation_dir, is_valid=False
         )
