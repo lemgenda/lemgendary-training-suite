@@ -106,6 +106,22 @@
     `torch.distributed.barrier()` so rank 0 downloads first and non-zero ranks
     load from cache in `MultiTaskLoss` and lazy validation `_lpips_module`.
   - **Verification**: `python -m py_compile` and loss/metric unit tests.
+- **[PERF] Downsample Training LPIPS to 256px & Scale `mirnet_exposure` Batch**
+  (`training/losses.py`, `training/context_resume.py`)
+  - **Mechanism**: Bilinear-downsample `(pred, target)` above 256px to `256x256`
+    before VGG16 LPIPS in `MultiTaskLoss._perceptual_loss` (keeping validation
+    LPIPS at full resolution), and allow `mirnet_exposure` resume to scale
+    `current_batch` up to `min(batch_size, hw_safe_batch)` via
+    `curriculum.update_batch_and_accumulation`.
+  - **Verification**: `python -m py_compile` and loss/resume unit tests.
+- **[FIX] Guard `GenericCausalLLM` Against Empty 0-Token Batches**
+  (`models/generic_causal_llm.py`)
+  - **Symptom / Recognition**: `RuntimeError: cannot reshape tensor of 0
+    elements into shape [1, 0, -1, 128]` in Qwen2 `eval_step` when a validation
+    sample tokenized to 0 tokens.
+  - **Remediation**: Short-circuit `train_step` and `eval_step` with a safe
+    zero-loss dict when `input_ids` has 0 elements or sequence length 0.
+  - **Verification**: `python -m py_compile` and LLM unit tests.
 
 ### [v16.9.264] - 2026-12-09
 

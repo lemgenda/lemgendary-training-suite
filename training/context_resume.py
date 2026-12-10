@@ -354,11 +354,31 @@ def _clamp_resumed_batch(
     )
     curr_batch = min(restored_batch, hw_safe_batch)
     curriculum = getattr(governor, "curriculum", None)
-    if curr_batch != restored_batch and curriculum is not None:
+    cfg_batch = spec.model_info.get("batch_size")
+    if (
+        spec.model_key == "mirnet_exposure"
+        and isinstance(cfg_batch, int)
+        and cfg_batch > curr_batch
+        and hw_safe_batch > curr_batch
+    ):
+        target_batch = min(cfg_batch, hw_safe_batch)
+        if curriculum is not None:
+            curriculum.update_batch_and_accumulation(target_batch)
+            curr_batch = int(curriculum.current_batch)
+        else:
+            curr_batch = target_batch
+        logger.info(
+            "[RESUME SCALE] Scaled %s restored batch %d -> %d within VRAM budget (%d)",
+            spec.model_key,
+            restored_batch,
+            curr_batch,
+            hw_safe_batch,
+        )
+    elif curr_batch != restored_batch and curriculum is not None:
         # Same effective batch as before the resume: largest divisor within the budget.
         curriculum.fit_batch_to_budget(hw_safe_batch)
         curr_batch = int(curriculum.current_batch)
-    if curr_batch != restored_batch:
+    if curr_batch < restored_batch:
         logger.warning(
             "[RESUME CLAMP] Clamped restored batch %d -> %d to prevent "
             "OOM on current hardware at res %s",

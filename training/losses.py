@@ -653,6 +653,13 @@ class CombinedLoss(nn.Module):
             return torch.tensor(0.0, device=p_img.device, dtype=p_img.dtype)
         p_scaled = torch.clamp(p_img, 0, 1) * 2.0 - 1.0
         t_scaled = torch.clamp(t_img, 0, 1) * 2.0 - 1.0
+        if max(p_scaled.shape[-2], p_scaled.shape[-1]) > 256:
+            p_scaled = F.interpolate(
+                p_scaled, size=(256, 256), mode="bilinear", align_corners=False
+            )
+            t_scaled = F.interpolate(
+                t_scaled, size=(256, 256), mode="bilinear", align_corners=False
+            )
         raw_lpips = self.perc(p_scaled, t_scaled).view(-1)
         if t_idx is not None and t_idx.ndim > 0:
             return (raw_lpips * self.task_lpips_weights[t_idx]).mean()

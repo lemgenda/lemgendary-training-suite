@@ -375,8 +375,14 @@ class GenericCausalLLM(nn.Module):
     def train_step(self, batch: Any) -> dict[str, torch.Tensor]:
         """Unified training step handling dictionary batches seamlessly."""
         if isinstance(batch, dict):
+            input_ids = batch.get("input_ids")
+            if isinstance(input_ids, torch.Tensor) and (
+                input_ids.numel() == 0 or (input_ids.ndim >= 2 and input_ids.shape[-1] == 0)
+            ):
+                zero = torch.zeros((), device=input_ids.device, requires_grad=True)
+                return {"loss": zero}
             return self.forward(
-                input_ids=batch.get("input_ids"),
+                input_ids=input_ids,
                 attention_mask=batch.get("attention_mask"),
                 labels=batch.get("labels"),
             )
@@ -384,6 +390,13 @@ class GenericCausalLLM(nn.Module):
 
     def eval_step(self, batch: Any) -> dict[str, Any]:
         """Unified validation step handling dictionary batches seamlessly."""
+        if isinstance(batch, dict):
+            input_ids = batch.get("input_ids")
+            if isinstance(input_ids, torch.Tensor) and (
+                input_ids.numel() == 0 or (input_ids.ndim >= 2 and input_ids.shape[-1] == 0)
+            ):
+                zero = torch.zeros((), device=input_ids.device)
+                return {"loss": zero, "preds": input_ids}
         eval_labels = batch.get("labels") if isinstance(batch, dict) else None
         if (
             self._chunk_cfg["enabled"]
