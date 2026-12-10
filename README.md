@@ -93,7 +93,9 @@
   - **Root Cause**: Kaggle's base image preinstalls `optype[numpy]==0.15.0`
     (for `scipy-stubs`), which rejects `numpy==2.6.0rc1`.
   - **Remediation**: Uninstall `scipy-stubs` and `optype` before installing
-    `requirements.txt` in the generated cloud dependency cell.
+    `requirements.txt` in the generated cloud dependency cell, and fall back
+    to installing `peft`, `accelerate`, and `bitsandbytes` if full resolution
+    exits non-zero.
   - **Verification**: `python -m py_compile` and
     `pytest tests/unit/test_notebooks.py -q`.
 

@@ -176,6 +176,18 @@ def _install_lines(target: str) -> list[str]:
         "        print('[WARNING] Dependency installation finished with non-zero exit code.')\n",
         "        if res.stderr:\n",
         "            print(res.stderr[-2000:])\n",
+        "        with open(req_path, encoding='utf-8') as _rf:\n",
+        "            _peft_pins = [\n",
+        "                ln.split('#')[0].strip() for ln in _rf\n",
+        "                if ln.split('#')[0].strip().split('=')[0].split(';')[0].strip().lower()\n",
+        "                in ('peft', 'accelerate', 'bitsandbytes')\n",
+        "            ]\n",
+        "        if _peft_pins:\n",
+        "            print(f'[RECOVERY] Installing PEFT/LoRA pins from manifest: {_peft_pins}')\n",
+        "            subprocess.run(\n",
+        "                [sys.executable, '-m', 'pip', 'install', '-q', *_peft_pins],\n",
+        "                check=False,\n",
+        "            )\n",
     ]
 
 
