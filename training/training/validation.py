@@ -136,7 +136,7 @@ class _ValidationPass:
     def save_progress(self, force: bool = False) -> None:
         """Offer an intra-epoch progress checkpoint to the lifecycle manager (``force``: save)."""
         ctx = self.ctx
-        if ctx.governance.lifecycle_manager is None:
+        if ctx.governance.lifecycle_manager is None or ctx.run.is_kaggle_llm:
             return
         total_val = (
             len(ctx.data.val_loader)

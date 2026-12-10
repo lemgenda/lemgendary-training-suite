@@ -173,6 +173,13 @@
   - **Mechanism**: Updated ecosystem manifest and GenAI exporter venv lookup
     paths from `AILemGend` to `lemgendary-ai-helper`.
   - **Verification**: `python -m py_compile`.
+- **[PERF] Skip `progress.pth` and `vault_*.pth` for LLMs on Kaggle**
+  (`training/training/engine.py`, `training/training/epoch.py`,
+  `training/training/validation.py`)
+  - **Mechanism**: Skip intra-epoch `progress.pth` and multi-file `vault_*.pth`
+    saves when `ctx.run.is_llm and ctx.run.env == "kaggle"`, keeping `best.pth`
+    and `latest.pth` (~6.4 GB max instead of ~16.4 GB on 19.5 GiB disk).
+  - **Verification**: `python -m py_compile`.
 
 ### [v16.9.264] - 2026-12-09
 

@@ -238,7 +238,7 @@ class _TrainingPass:
     def save_progress(self, batch_idx: int, force: bool = False) -> None:
         """Offer an intra-epoch progress checkpoint to the lifecycle manager (``force``: save)."""
         ctx = self.ctx
-        if ctx.governance.lifecycle_manager is None:
+        if ctx.governance.lifecycle_manager is None or ctx.run.is_kaggle_llm:
             return
         raw_m = ctx.models.raw_model if ctx.models.raw_model is not None else ctx.models.model
         manager = ctx.governance.lifecycle_manager

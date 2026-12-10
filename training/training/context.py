@@ -107,6 +107,14 @@ class RunSettings:
     args: Any
     total_epochs: int
 
+    @property
+    def is_kaggle_llm(self) -> bool:
+        """True when running an LLM model on Kaggle (tight 19.5 GiB disk)."""
+        return (
+            self.model_info.get("category") == "llm"
+            and getattr(self.args, "env", None) == "kaggle"
+        )
+
 
 @dataclass
 class ResumeGuards:

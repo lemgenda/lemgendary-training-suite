@@ -649,6 +649,8 @@ def _save_checkpoints(
     # Check and save vault milestones (an unmeasured epoch has none to offer)
     if score.unmeasured is not None:
         return
+    if ctx.run.is_kaggle_llm:
+        return
     print(f"[CKPT] Epoch {epoch}: checking vault milestones...", flush=True)
     lifecycle_manager.check_and_save_vault(
         epoch=epoch,
