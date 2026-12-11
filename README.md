@@ -71,6 +71,29 @@
 
 #### Pathologies & Remediations
 
+- **[PATHOLOGY-NEW] Remove `scipy-stubs` From Runtime `requirements.txt`**
+  (`requirements.txt`)
+  - **Symptom / Recognition**: Kaggle Step 4 `pip install` failed with
+    `ResolutionImpossible` between `numpy==2.6.0rc1` and `optype[numpy]==0.15.0`
+    on notebooks generated prior to the `deps.py` filter.
+  - **Root Cause**: Type-checking stub `scipy-stubs==1.18.1.1` remained pinned
+    in runtime `requirements.txt` and pulled `optype[numpy]==0.15.0`.
+  - **Remediation**: Removed `scipy-stubs==1.18.1.1` from `requirements.txt`.
+  - **Verification**: Manifest inspection (`Select-String` 0 matches).
+- **[PATHOLOGY-NEW] Non-4-bit LoRA Gradient Checkpointing, ChatML Prompt-Mask
+  Drift, and QLoRA CPU Merge Key Corruption** (`models/generic_causal_llm.py`,
+  `training/data/instruction_dataset.py`, `training/export/llm_exporter.py`)
+  - **Symptom / Recognition**: Non-4-bit LoRA runs (`cloud.load_in_4bit: false`)
+    risked zero LoRA gradients under gradient checkpointing; `_manual_encode()`
+    trained on `<|im_start|>assistant\n`; QLoRA CPU merge loaded 0 LoRA weights.
+  - **Root Cause**: `_inject_lora()` skipped `enable_input_require_grads()` when
+    `load_in_4bit=False`; `_manual_encode()` placed `<|im_start|>assistant\n` in
+    `assistant_reply` instead of `formatted_prompt`; `_rebuild_unquantized()`
+    used `k.replace("model.", "")`, corrupting `base_model.model.model.` keys.
+  - **Remediation**: Call `enable_input_require_grads()` for non-4-bit LoRA,
+    mask `<|im_start|>assistant\n` in `_manual_encode()`, and use
+    `k.removeprefix("model.")` in `_rebuild_unquantized()`.
+  - **Verification**: `python -m py_compile`, `ruff check`, and LLM unit tests
 - **[PATHOLOGY-NEW] Silent Random-Init Resume on `DataParallel` Checkpoints &
   Blank `README.md` Metrics** (`training/context_resume.py`,
   `training/checkpoint/lifecycle_manager.py`)

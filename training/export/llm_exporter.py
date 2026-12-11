@@ -100,8 +100,10 @@ def _rebuild_unquantized(raw: nn.Module) -> nn.Module | None:
             device_map="cpu",
             low_cpu_mem_usage=True,
         )
-        # Find LoRA state dict from raw
-        lora_sd = {k.replace("model.", ""): v for k, v in raw.state_dict().items() if "lora_" in k}
+        # Find LoRA state dict from raw (strip only the leading wrapper prefix)
+        lora_sd = {
+            k.removeprefix("model."): v for k, v in raw.state_dict().items() if "lora_" in k
+        }
         inferred_r = next(
             (int(v.shape[0]) for k, v in lora_sd.items() if "lora_A" in k and v.ndim == 2),
             16,

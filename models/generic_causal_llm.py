@@ -253,6 +253,8 @@ class GenericCausalLLM(nn.Module):
             )
             self.model = peft.get_peft_model(self.model, peft_config)
             _disable_use_cache(self.model)
+            if not load_in_4bit and hasattr(self.model, "enable_input_require_grads"):
+                self.model.enable_input_require_grads()
             if hasattr(self.model, "activation_checkpointing_enable"):
                 self.model.activation_checkpointing_enable(
                     activation_checkpointing_kwargs=ckpt_kwargs

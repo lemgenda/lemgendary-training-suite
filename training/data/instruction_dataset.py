@@ -209,7 +209,8 @@ class InstructionDataset(Dataset[dict[str, torch.Tensor]]):
             if role in ("system", "user"):
                 formatted_prompt += f"<|im_start|>{role}\n{content}<|im_end|>\n"
             elif role == "assistant":
-                assistant_reply += f"<|im_start|>assistant\n{content}<|im_end|>\n"
+                formatted_prompt += "<|im_start|>assistant\n"
+                assistant_reply += f"{content}<|im_end|>\n"
 
         prompt_tokens = tokenizer.encode(formatted_prompt, add_special_tokens=False)
         reply_tokens = tokenizer.encode(assistant_reply, add_special_tokens=False)
