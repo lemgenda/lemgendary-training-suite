@@ -665,11 +665,19 @@ def main(raw_args: list[str] | None = None) -> None:
 
         # Destroy DDP process group before rank-0-only audit/export/sync so
         # non-zero ranks do not exit early and trigger an NCCL watchdog timeout.
+        is_main = (
+            ctx.models.parallel_strategy.is_main_process()
+            if ctx.models.parallel_strategy is not None
+            else True
+        )
         if ctx.models.parallel_strategy is not None:
             try:
                 ctx.models.parallel_strategy.cleanup()
             except _ARTEFACT_ERRORS as cleanup_err:
                 logger.warning("Parallel strategy cleanup failed: %s", cleanup_err)
+
+        if not is_main:
+            return
 
         # Universal Post-Training Target Audit & Diagnostic Guidance (Pathology 16)
         _conduct_post_training_audit(ctx, summary)

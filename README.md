@@ -71,6 +71,17 @@
 
 #### Pathologies & Remediations
 
+- **[PATHOLOGY-NEW] DDP Rank-1 Post-Training Export & Upload Race**
+  (`training/core_loop.py`)
+  - **Symptom / Recognition**: After DDP training completed, rank 1 crashed in
+    `relocate_onnx` with `FileNotFoundError` on `.export_staging/*.onnx`,
+    causing `torchrun` to `SIGTERM` rank 0 (`TrainerExitError`, exit code 1).
+  - **Root Cause**: `core_loop.main()` destroyed the DDP process group via
+    `parallel_strategy.cleanup()` but did not exit non-zero ranks before
+    running post-training audit, `export_all()`, notebook gen, and cloud sync.
+  - **Remediation**: Capture `parallel_strategy.is_main_process()` before
+    `cleanup()` and `return` immediately on non-zero ranks.
+  - **Verification**: `python -m py_compile` and `ruff check`.
 - **[FEAT] Register `ai_light_lemgend` (0.5B Light LLM)**
   (`unified_models_v2.yaml`, `training/export/llm_exporter.py`)
   - **Mechanism**: Added `ai_light_lemgend` (`LemGendary AI Studio Assistant
