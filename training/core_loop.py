@@ -666,7 +666,7 @@ def main(raw_args: list[str] | None = None) -> None:
         # Destroy DDP process group before rank-0-only audit/export/sync so
         # non-zero ranks do not exit early and trigger an NCCL watchdog timeout.
         is_main = (
-            ctx.models.parallel_strategy.is_main_process()
+            bool(ctx.models.parallel_strategy.is_main_process)
             if ctx.models.parallel_strategy is not None
             else True
         )

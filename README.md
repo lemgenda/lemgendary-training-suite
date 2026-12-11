@@ -79,7 +79,7 @@
   - **Root Cause**: `core_loop.main()` destroyed the DDP process group via
     `parallel_strategy.cleanup()` but did not exit non-zero ranks before
     running post-training audit, `export_all()`, notebook gen, and cloud sync.
-  - **Remediation**: Capture `parallel_strategy.is_main_process()` before
+  - **Remediation**: Capture `bool(parallel_strategy.is_main_process)` before
     `cleanup()` and `return` immediately on non-zero ranks.
   - **Verification**: `python -m py_compile` and `ruff check`.
 - **[FEAT] Register `ai_light_lemgend` (0.5B Light LLM)**
