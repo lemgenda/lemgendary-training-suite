@@ -118,8 +118,21 @@ def _restore_weights_and_optimizer(spec: RunSpec, loaded: dict, train: TrainStat
         )
         model_sd = None
     if model_sd is not None:
+        if any(k.startswith("module.") for k in model_sd) and not any(
+            k.startswith("module.") for k in train.raw_model.state_dict()
+        ):
+            logger.info(
+                "Stripping legacy DataParallel 'module.' prefix from checkpoint state_dict."
+            )
+            model_sd = {k.removeprefix("module."): v for k, v in model_sd.items()}
         try:
-            train.raw_model.load_state_dict(model_sd, strict=False)
+            incompatible = train.raw_model.load_state_dict(model_sd, strict=False)
+            if incompatible.missing_keys or incompatible.unexpected_keys:
+                logger.warning(
+                    "Non-strict checkpoint load: %d missing keys, %d unexpected keys.",
+                    len(incompatible.missing_keys),
+                    len(incompatible.unexpected_keys),
+                )
         except STATE_RESTORE_ERRORS as model_err:
             logger.warning(
                 "Model state could not be loaded cleanly (%s). Proceeding with fresh weights.",

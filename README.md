@@ -71,6 +71,20 @@
 
 #### Pathologies & Remediations
 
+- **[PATHOLOGY-NEW] Silent Random-Init Resume on `DataParallel` Checkpoints &
+  Blank `README.md` Metrics** (`training/context_resume.py`,
+  `training/checkpoint/lifecycle_manager.py`)
+  - **Symptom / Recognition**: Resuming `mirnet_exposure` at epoch 50 caused a
+    23x LPIPS regression (`0.0077 -> 0.1800`) and 34% higher `Val_Loss` while
+    `mirnet_lowlight` `README.md` was overwritten with `not measured` metrics.
+  - **Root Cause**: `_restore_weights_and_optimizer()` called
+    `load_state_dict(model_sd, strict=False)` without stripping legacy
+    `module.` prefixes or logging `missing_keys`, and `save_best()` did not
+    populate `payload["best_metrics"]` from `current_metrics` when empty.
+  - **Remediation**: Strip `module.` prefixes via `str.removeprefix` before
+    loading, log a warning when `missing_keys` or `unexpected_keys` are
+    non-empty, and fall back to `current_metrics` in `save_best()`.
+  - **Verification**: `python -m py_compile` and `ruff check`
 - **[PATHOLOGY-NEW] Leftover `.kaggle-pull-*` Staging Dirs on Windows Locks**
   (`training/cloud/kaggle_model_sync.py`)
   - **Symptom / Recognition**: Transient Windows file locks on multi-GB `.pth`

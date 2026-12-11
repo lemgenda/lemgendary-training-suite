@@ -513,6 +513,8 @@ class CheckpointLifecycleManager:
         self.tracking.best_quality_score = quality_score
         payload["best_quality_score"] = quality_score
         payload["best_epoch"] = epoch
+        if not payload.get("best_metrics") and isinstance(payload.get("current_metrics"), dict):
+            payload["best_metrics"] = dict(payload["current_metrics"])
 
         success = safe_atomic_save(payload, self.paths.best_path)
         if not success:
