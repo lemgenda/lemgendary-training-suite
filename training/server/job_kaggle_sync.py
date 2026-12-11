@@ -108,7 +108,8 @@ class KaggleSyncJobsMixin:
     # Provided by ``JobManager``.
     project_root: Path
     state: ServerState
-    _broadcast_log: Callable[[str, str], None]
+    def _broadcast_log(self, job_id: str, message: str) -> None:
+        logger.debug("[%s] %s", job_id, message)
 
     def push_model_with_telemetry(
         self,

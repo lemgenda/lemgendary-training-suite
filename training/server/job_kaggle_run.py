@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -80,7 +79,8 @@ class KaggleRunJobsMixin:
     # Provided by ``JobManager``.
     project_root: Path
     state: ServerState
-    _broadcast_log: Callable[[str, str], None]
+    def _broadcast_log(self, job_id: str, message: str) -> None:
+        logger.debug("[%s] %s", job_id, message)
 
     def _hub_sync(self, user: str) -> KaggleModelSyncManager:
         return KaggleModelSyncManager(username=user)

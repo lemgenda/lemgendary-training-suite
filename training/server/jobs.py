@@ -77,6 +77,7 @@ class JobManager(LocalJobsMixin, KaggleRunJobsMixin, KaggleSyncJobsMixin):
         self._cancellation_events: dict[str, threading.Event] = {}
         self._feed = _LogFeed()
         self._lock = threading.Lock()
+        self._torch_runtime_lock = threading.Lock()
         self._tees = _ensure_output_tees()
 
     def set_event_loop(self, loop: asyncio.AbstractEventLoop) -> None:
@@ -302,6 +303,17 @@ class JobManager(LocalJobsMixin, KaggleRunJobsMixin, KaggleSyncJobsMixin):
         handler = handlers.get(job_type)
         if handler is None:
             raise ValueError(f"Unknown job_type: '{job_type}'")
+        if job_type in ("train", "eval", "export"):
+            if self._torch_runtime_lock.locked():
+                self._broadcast_log(
+                    job_id,
+                    f"[WAIT] Waiting for active PyTorch job before starting {job_type}...",
+                )
+            with self._torch_runtime_lock:
+                if cancel_event.is_set():
+                    raise InterruptedError("Cancelled while waiting for PyTorch runtime lock")
+                handler()
+            return
         handler()
 
     def shutdown(self) -> None:

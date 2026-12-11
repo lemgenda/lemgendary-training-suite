@@ -71,6 +71,18 @@
 
 #### Pathologies & Remediations
 
+- **[PATHOLOGY-NEW] In-Process PyTorch Thread Collision Between `train` and
+  `export`** (`training/server/jobs.py`)
+  - **Symptom / Recognition**: Starting an `export` job while local `train` was
+    running crashed `optimizer.step()` with `Expected scalars to be on CPU, got
+    cuda:0 instead` and `torch.fx.traceback` `KeyError: 'custom'`.
+  - **Root Cause**: `ThreadPoolExecutor(max_workers=2)` ran `train` and `export`
+    (`torch.onnx.export(dynamo=True)`) concurrently in the same process,
+    mutating shared `torch._dynamo` / `torch.fx.traceback.current_meta` state.
+  - **Remediation**: Serialize `train`, `eval`, and `export` via
+    `self._torch_runtime_lock` in `JobManager._dispatch_job()` while allowing
+    Kaggle/IO jobs to run concurrently.
+  - **Verification**: `python -m py_compile` and `ruff check`.
 - **[PATHOLOGY-NEW] DDP Rank-1 Post-Training Export & Upload Race**
   (`training/core_loop.py`)
   - **Symptom / Recognition**: After DDP training completed, rank 1 crashed in
