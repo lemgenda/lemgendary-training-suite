@@ -71,6 +71,12 @@
 
 #### Pathologies & Remediations
 
+- **[FEAT] Register `ai_light_lemgend` (0.5B Light LLM)**
+  (`unified_models_v2.yaml`, `training/export/llm_exporter.py`)
+  - **Mechanism**: Added `ai_light_lemgend` (`LemGendary AI Studio Assistant
+    (Light LLM)`) on `Qwen/Qwen2.5-Coder-0.5B-Instruct` with `GenericCausalLLM`,
+    `lora_r=16`/`lora_alpha=32`, and `_LLM_STEMS` export mapping.
+  - **Verification**: YAML parse, `python -m py_compile`, and `ruff check`.
 - **[PATHOLOGY-NEW] Remove `scipy-stubs` From Runtime `requirements.txt`**
   (`requirements.txt`)
   - **Symptom / Recognition**: Kaggle Step 4 `pip install` failed with

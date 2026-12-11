@@ -51,6 +51,7 @@ logger = logging.getLogger("lemtrain.export.llm")
 
 _LLM_STEMS = {
     "ai_helper_lemgend": "AIHelperLemGend",
+    "ai_light_lemgend": "AILightLemGend",
     "test_llm": "TestLLM",
 }
 

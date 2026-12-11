@@ -2557,3 +2557,129 @@ ai_helper_lemgend:
   seed: 42
   optimization:
     target_effective_batch: 16
+ai_light_lemgend:
+  status: PRODUCTION
+  name: LemGendary AI Studio Assistant (Light LLM)
+  class_name: GenericCausalLLM
+  category: llm
+  filename: AILightLemGend
+  checkpoint: AILightLemGend_best.pth
+  input_size: 2048
+  batch_size: 2048
+  epochs: 5
+  learning_rate: 0.0001
+  loss_fn: cross_entropy
+  dataset_type: text_instruction
+  preferred_parallel: single
+  find_unused_parameters: false
+  kaggle_accelerator: tpu-v5e8
+  optimal_key: ai_light_lemgend
+  architecture_type: Causal Decoder Transformer (Compact 0.5B LoRA/QLoRA)
+  base_foundation_model: Qwen/Qwen2.5-Coder-0.5B-Instruct
+  description: Compact 0.5B instruction-tuned assistant LLM for LemGendary AI Studio, engineered for
+    fast CPU and low-VRAM local inference alongside active training workloads.
+  datasets:
+    - LemGendizedAIHelperLemGend
+  curriculum:
+    data_fraction: 1
+    target_effective_batch: 16
+    accumulation_steps: 8
+    max_seq_length: 2048
+    pack_sequences: true
+    use_rslora: true
+    lora_r: 16
+    lora_alpha: 32
+    neftune_noise_alpha: 5
+    chunked_cross_entropy: true
+    ce_chunk_size: 256
+    lora_dropout: 0.05
+    target_modules:
+      - q_proj
+      - k_proj
+      - v_proj
+      - o_proj
+      - gate_proj
+      - up_proj
+      - down_proj
+  cloud:
+    batch_size: 8
+    accumulation_steps: 2
+    max_seq_length: 2048
+    pack_sequences: true
+    load_in_4bit: false
+    lora_r: 16
+    lora_alpha: 32
+    use_rslora: true
+    neftune_noise_alpha: 5
+    chunked_cross_entropy: true
+    ce_chunk_size: 1024
+  local:
+    batch_size: 2
+    accumulation_steps: 8
+    max_seq_length: 1536
+    pack_sequences: true
+    load_in_4bit: true
+    lora_r: 16
+    lora_alpha: 32
+    use_rslora: true
+    neftune_noise_alpha: 5
+    chunked_cross_entropy: true
+    ce_chunk_size: 256
+  sota_targets:
+    eval_loss: 1.25
+    perplexity: 3.5
+    token_accuracy: 70
+  kaggle_metadata:
+    slug: ai-light-lemgend
+    title: LemGendary AI Studio Assistant (Light LLM)
+    subtitle: Compact 0.5B Causal LLM instruction-tuned on authoritative LemGendary AI specifications
+    is_private: false
+    license: CC BY-NC 4.0
+    tags:
+      - nlp
+      - text-generation
+      - causal-lm
+      - instruction-tuning
+      - pytorch
+    provenance_sources:
+      - https://github.com/lemgendary/model-training
+      - https://lemgenda.hr
+  academic_reference:
+    title: Qwen2.5 Technical Report
+    authors: Qwen Team
+    year: 2024
+    venue: arXiv preprint
+    link: https://arxiv.org/abs/2412.15115
+    bibtex: "@article{qwen2024,\n  title={Qwen2.5 Technical Report},\n  author={Qwen Team},\n  journal={arXiv\
+      \ preprint arXiv:2412.15115},\n  year={2024}\n}"
+  optimizer:
+    type: adamw
+    lr: 0.0002
+    weight_decay: 0.01
+    betas:
+      - 0.9
+      - 0.999
+    eps: 1.0e-08
+  lr_schedule:
+    type: cosine
+    warmup_epochs: 5
+    min_lr: 1.0e-06
+  precision: amp_fp16
+  checkpoint_policy:
+    save_best: true
+    save_last: true
+    metric: val_loss
+    mode: min
+  export_targets:
+    - pytorch_fp32
+    - onnx_fp32
+    - onnx_fp16
+  validation_suite:
+    metrics:
+      - eval_loss
+      - perplexity
+      - token_accuracy
+    primary_metric: eval_loss
+  seed: 42
+  optimization:
+    target_effective_batch: 2048
