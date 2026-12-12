@@ -25,6 +25,27 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.266] - 2026-12-12
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] Missing `onnx_int8` and `onnx_genai` After GUI Export**
+  (`training/export/staging.py`)
+  - **Symptom / Recognition**: Running `POST /api/training/export` for LLM
+    models (`ai_light_lemgend`, `ai_helper_lemgend`) produced only `pytorch`,
+    `onnx_fp32`, and `onnx_fp16` under `dist/kaggle/`, dropping `onnx_int8`
+    and `onnx_genai`.
+  - **Root Cause**: `LLMModelExporter` wrote all five variations into
+    `.export_staging/dist/kaggle/`, but `VariationStagingService` only staged
+    `pytorch`, `onnx_fp32`, and `onnx_fp16` before `_stage_dist` deleted
+    `.export_staging/`.
+  - **Remediation**: Added `_OPTIONAL_VARIATIONS` (`onnx_int8`) and
+    `_StagingRun.stage_genai()` (`onnx_genai`) in `VariationStagingService`,
+    and tightened `_is_fp16_onnx()` to exclude `*_INT8.onnx` from FP16
+    hub-root fallback globs.
+  - **Verification**: `python -m py_compile`, `ruff check`, and
+    `pytest tests/unit/test_export_paths.py` (3/3 passed).
+
 ### [v16.9.265] - 2026-12-10
 
 #### Features & Architecture

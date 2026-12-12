@@ -21,6 +21,7 @@ from pathlib import Path
 from training.cloud.variations import (
     ONNX_FP16_SUFFIX,
     ONNX_FP32_SUFFIX,
+    ONNX_INT8_SUFFIX,
     PT_SUFFIX,
     PYTORCH_DEFAULT,
 )
@@ -64,8 +65,8 @@ def _transfer(src: Path, dest: Path) -> None:
     shutil.move(str(src), str(dest))
 
 
-def _not_fp32(path: Path) -> bool:
-    return not path.name.endswith(ONNX_FP32_SUFFIX)
+def _is_fp16_onnx(path: Path) -> bool:
+    return not path.name.endswith((ONNX_FP32_SUFFIX, ONNX_INT8_SUFFIX))
 
 
 def _any_file(_path: Path) -> bool:
@@ -99,7 +100,8 @@ class _Variation:
 
 _PT = _Artifact("pytorch", PT_SUFFIX, ("pt", "pytorch"))
 _FP32 = _Artifact("onnx_fp32", ONNX_FP32_SUFFIX, ("onnx_fp32",))
-_FP16 = _Artifact("onnx_fp16", ONNX_FP16_SUFFIX, ("onnx_fp16",), keep=_not_fp32)
+_FP16 = _Artifact("onnx_fp16", ONNX_FP16_SUFFIX, ("onnx_fp16",), keep=_is_fp16_onnx)
+_INT8 = _Artifact("onnx_int8", ONNX_INT8_SUFFIX, ("onnx_int8",))
 
 _VARIATIONS: tuple[_Variation, ...] = (
     _Variation("pytorch", "PyTorch FP32", _PT, None, f"*{PT_SUFFIX}", "foreign file"),
@@ -111,6 +113,18 @@ _VARIATIONS: tuple[_Variation, ...] = (
     ),
 )
 """Staging order: PyTorch ``.pt``, ONNX FP32 (+ sidecar), ONNX FP16 (+ sidecar above 2 GB)."""
+
+_OPTIONAL_VARIATIONS: tuple[_Variation, ...] = (
+    _Variation(
+        "onnx_int8",
+        "ONNX INT8",
+        _INT8,
+        "onnx_int8_data",
+        f"*{ONNX_INT8_SUFFIX}*",
+        "foreign file",
+    ),
+)
+"""Optional variations staged only when produced (e.g. LLM INT8 quantization)."""
 
 
 @dataclass
@@ -198,6 +212,23 @@ class _StagingRun:
                 except OSError as unlink_err:
                     logger.warning("Could not remove leftover %s: %s", leftover, unlink_err)
 
+    def stage_genai(self, dist_dir: Path) -> None:
+        """Move an exported ``onnx_genai`` directory bundle into ``dist_dir/onnx_genai``."""
+        genai_src = self.sources.get("genai_int8") or self.sources.get("onnx_genai")
+        dest_dir = dist_dir / "onnx_genai"
+        if genai_src and genai_src.exists():
+            src_dir = genai_src.parent if genai_src.is_file() else genai_src
+            if src_dir.resolve() != dest_dir.resolve():
+                if dest_dir.exists():
+                    remove_tree(dest_dir, purpose="replace stale onnx_genai bundle")
+                dest_dir.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src_dir), str(dest_dir))
+            entry = dest_dir / (genai_src.name if genai_src.is_file() else "model.onnx")
+            self.staged["onnx_genai"] = entry
+            logger.info("Staged ONNX GenAI variation to %s", dest_dir)
+        elif (dest_dir / "model.onnx").is_file():
+            self.staged["onnx_genai"] = dest_dir / "model.onnx"
+
 
 @dataclass
 class VariationStagingService:
@@ -239,6 +270,15 @@ class VariationStagingService:
         # 2-4. PyTorch FP32 (.pt), ONNX FP32 (.onnx + .onnx.data), ONNX FP16 (.onnx)
         for var, out_dir in zip(_VARIATIONS, out_dirs, strict=True):
             run.stage(var, out_dir)
+
+        # Optional LLM variations (ONNX INT8, ONNX GenAI bundle)
+        for var in _OPTIONAL_VARIATIONS:
+            opt_dir = dist_dir / var.folder
+            src = run.find_source(var.main)
+            if (src and src.exists()) or opt_dir.exists():
+                opt_dir.mkdir(parents=True, exist_ok=True)
+                run.stage(var, opt_dir)
+        run.stage_genai(dist_dir)
 
         # 5. Isolation Validation
         errors: list[str] = []
