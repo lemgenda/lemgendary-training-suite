@@ -110,14 +110,17 @@ def _rebuild_loader_on_directive(ctx: TrainingContext, f_chg: bool, r_chg: bool)
             fraction=new_frac if f_chg else None,
             stress=getattr(ctx.governance.governor, "current_stress", None),
         )
+        old_batch = loader_batch_size(ctx.data.train_loader, 0)
         if r_chg:
             refit_batch_for_resolution(ctx)
         curr_batch = _resolve_rebuilt_batch(ctx)
+        if not r_chg and 0 < old_batch < curr_batch:
+            refit_batch_for_resolution(ctx)
+            curr_batch = _resolve_rebuilt_batch(ctx)
         raw_acc = getattr(ctx.governance.governor, "current_acc", ctx.data.accumulation_steps)
         ctx.data.accumulation_steps = max(
             1, int(raw_acc) if not isinstance(raw_acc, int) else raw_acc
         )
-        old_batch = getattr(ctx.data.train_loader, "batch_size", None)
         if not r_chg and old_batch == curr_batch and float(new_frac or 1.0) >= 1.0:
             return
         curr_sampler = _resolve_rebuilt_sampler(

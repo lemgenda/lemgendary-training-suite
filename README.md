@@ -25,6 +25,25 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.269] - 2026-12-13
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] Unclamped Batch Jump & `CUBLAS_STATUS_INTERNAL_ERROR` on
+  Loader Rebuild** (`training/training/engine.py`)
+  - **Symptom / Recognition**: After Epoch 148 of `upn_v2` completed at
+    `res=192, batch_size=24`, Epoch 149 rebuilt the train loader with
+    `batch_size=1024`, spilling into shared GPU RAM (`250.0 s/it`) and
+    crashing in `self.fc(feat)` with `CUBLAS_STATUS_INTERNAL_ERROR`.
+  - **Root Cause**: `_rebuild_loader_on_directive()` only called
+    `refit_batch_for_resolution(ctx)` when `r_chg` was `True`; on a
+    non-resolution rebuild, `_resolve_rebuilt_batch()` returned the unclamped
+    `curriculum.current_batch` (`1024`) over the active loader's `24`.
+  - **Remediation**: Re-run `refit_batch_for_resolution(ctx)` and re-resolve
+    `curr_batch` whenever `0 < old_batch < curr_batch` on a non-resolution
+    loader rebuild.
+  - **Verification**: `python -m py_compile`, `ruff check`, and `pylint`.
+
 ### [v16.9.268] - 2026-12-13
 
 #### Pathologies & Remediations
