@@ -32,6 +32,7 @@ Drop-in usage
 
 import math
 import os
+from dataclasses import dataclass
 
 import numpy as np
 import torch.distributed as dist
@@ -120,6 +121,17 @@ def _locality_key(parquet_meta: dict, key, row):
     return ("unknown", str(key))
 
 
+@dataclass
+class _SamplerCursor:
+    """Worker, batch-size, DDP rank, and intra-epoch resume offset state."""
+
+    num_workers: int = 0
+    batch_size: int = 0
+    start_batch: int = 0
+    rank: int = 0
+    world_size: int = 1
+
+
 class RowGroupAwareSampler(Sampler):
     """
     Shuffles at the row-group level with DDP rank sharding and per-worker stream locality.
@@ -129,9 +141,8 @@ class RowGroupAwareSampler(Sampler):
         self.shuffle = shuffle
         self.seed = seed
         self.epoch = 0
-        self._num_workers = 0
-        self._batch_size = 0
-        self._rank, self._world_size = _rank_world()
+        rank, world_size = _rank_world()
+        self._cursor = _SamplerCursor(rank=rank, world_size=world_size)
 
         # Bucket sample indices by their locality key.
         #   Parquet:     ('parquet', year, row_group_id)
@@ -156,9 +167,9 @@ class RowGroupAwareSampler(Sampler):
 
     def configure_workers(self, num_workers: int, batch_size: int) -> None:
         """Record active DataLoader ``num_workers`` and ``batch_size`` for stream interleaving."""
-        self._num_workers = max(0, num_workers)
-        self._batch_size = max(0, batch_size)
-        self._rank, self._world_size = _rank_world()
+        self._cursor.num_workers = max(0, num_workers)
+        self._cursor.batch_size = max(0, batch_size)
+        self._cursor.rank, self._cursor.world_size = _rank_world()
 
     @property
     def num_groups(self) -> int:
@@ -168,7 +179,14 @@ class RowGroupAwareSampler(Sampler):
     def set_epoch(self, epoch: int):
         """Reseed shuffling for a new epoch."""
         self.epoch = epoch
-        self._rank, self._world_size = _rank_world()
+        self._cursor.start_batch = 0
+        self._cursor.rank, self._cursor.world_size = _rank_world()
+
+    def set_start_batch(self, start_batch: int, batch_size: int | None = None) -> None:
+        """Start the next iteration at ``start_batch`` without reading earlier batches."""
+        if batch_size is not None and batch_size > 0:
+            self._cursor.batch_size = batch_size
+        self._cursor.start_batch = max(0, int(start_batch))
 
     def _fit_rank_length(self, stream: list[int], target_len: int) -> list[int]:
         """Pad or trim ``stream`` to ``target_len`` so every DDP rank runs identical step counts."""
@@ -183,40 +201,45 @@ class RowGroupAwareSampler(Sampler):
 
     def __iter__(self):
         target_len = len(self)
-        if target_len == 0:
+        cur = self._cursor
+        start_batch = cur.start_batch
+        cur.start_batch = 0
+        offset = start_batch * cur.batch_size if start_batch > 0 and cur.batch_size > 0 else 0
+        if target_len == 0 or offset >= target_len:
             return
         if not self.shuffle:
-            if self._world_size > 1:
-                base = self._flat_order[self._rank :: self._world_size]
-                yield from self._fit_rank_length(base, target_len)
+            if cur.world_size > 1:
+                base = self._flat_order[cur.rank :: cur.world_size]
+                stream = self._fit_rank_length(base, target_len)
             else:
-                yield from self._flat_order
+                stream = self._flat_order
+            yield from stream[offset:]
             return
 
         rng = np.random.default_rng(self.seed + self.epoch)
 
         keys = list(self._group_keys)
         rng.shuffle(keys)
-        if self._world_size > 1 and len(keys) >= self._world_size:
-            rank_keys = keys[self._rank :: self._world_size]
+        if 1 < cur.world_size <= len(keys):
+            rank_keys = keys[cur.rank :: cur.world_size]
         else:
             rank_keys = keys
 
-        rank_rng = np.random.default_rng(self.seed + self.epoch * 1009 + self._rank)
+        rank_rng = np.random.default_rng(self.seed + self.epoch * 1009 + cur.rank)
         stream: list[int] = []
         for k in rank_keys:
             stream.extend(_shuffle_within_group(self._groups[k], rank_rng))
 
-        if self._world_size > 1:
-            if len(keys) < self._world_size:
-                stream = stream[self._rank :: self._world_size]
+        if cur.world_size > 1:
+            if len(keys) < cur.world_size:
+                stream = stream[cur.rank :: cur.world_size]
             stream = self._fit_rank_length(stream, target_len)
 
-        stream = _interleave_worker_streams(stream, self._num_workers, self._batch_size)
-        yield from stream
+        stream = _interleave_worker_streams(stream, cur.num_workers, cur.batch_size)
+        yield from stream[offset:]
 
     def __len__(self):
         total = len(self._flat_order)
-        if total == 0 or self._world_size <= 1:
+        if total == 0 or self._cursor.world_size <= 1:
             return total
-        return math.ceil(total / self._world_size)
+        return math.ceil(total / self._cursor.world_size)

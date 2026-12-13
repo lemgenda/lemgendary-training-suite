@@ -25,6 +25,28 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.268] - 2026-12-13
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] DDP NCCL 1800s Timeout During Forex Intra-Epoch Resume**
+  (`data/forex_sampler.py`, `training/data/resumable_sampler.py`)
+  - **Symptom / Recognition**: Resuming `forex_predictor` on 2-GPU Kaggle DDP
+    at batch `9347/10134` printed `[FAST-FORWARD]` lines with rank 0 reaching
+    batch `9348` while rank 1 lagged behind, causing rank 0's NCCL collective
+    to time out after `1800468 ms` (`SIGABRT`, exit code `-6`) and `torchrun`
+    to `SIGTERM` rank 1 (`TrainerExitError`).
+  - **Root Cause**: `RowGroupAwareSampler` lacked `set_start_batch()`, so
+    `resume_start_batch()` returned `0` and forced both DDP ranks to read,
+    decode, and discard 9,347 Parquet batches from disk on resume; rank 0
+    finished >30 min before rank 1 and tripped the NCCL watchdog.
+  - **Remediation**: Added `RowGroupAwareSampler.set_start_batch()` with
+    `_SamplerCursor` to slice `stream[offset:]` in O(1) without reading
+    skipped batches, and wired `hasattr(sampler, "set_start_batch")` into
+    `resume_start_batch()`.
+  - **Verification**: `python -m py_compile`, `ruff check`, `pylint`, and
+    sampler/forex unit tests.
+
 ### [v16.9.267] - 2026-12-13
 
 #### Pathologies & Remediations

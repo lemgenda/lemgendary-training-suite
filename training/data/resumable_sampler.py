@@ -206,6 +206,10 @@ def resume_start_batch(loader: Any, resume_step: int) -> int:
         batch_sampler.set_start_batch(resume_step)
         return resume_step
     sampler = getattr(loader, "sampler", None)
+    if resume_step > 0 and hasattr(sampler, "set_start_batch"):
+        batch_size = getattr(loader, "batch_size", None)
+        sampler.set_start_batch(resume_step, batch_size=batch_size)
+        return resume_step
     if resume_step > 0 and hasattr(sampler, "set_start_shard"):
         sampler.set_start_shard(resume_step)
         return resume_step
