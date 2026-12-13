@@ -25,6 +25,28 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.267] - 2026-12-13
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] Training Suite Sidecar Startup Timeout on App Launch**
+  (`training/telemetry/__init__.py`, `training/server/job_local.py`,
+  `training/services/__init__.py`)
+  - **Symptom / Recognition**: On GUI launch, `training-suite` (port `8200`)
+    timed out during cold start and remained `OFFLINE` while ports `8000`,
+    `8150`, and `8300` came online.
+  - **Root Cause**: Importing `training.server.app` eagerly pulled in
+    `training.telemetry.engine`, `training.checkpoint.manager`,
+    `training.services.audit_service`, `models.factory`, and `torchmetrics`
+    before `uvicorn` bound port `8200` (~40--47 s cold import).
+  - **Remediation**: Converted `training/telemetry/__init__.py` and
+    `training/services/__init__.py` to PEP 562 lazy `__getattr__` exports and
+    deferred `TrainingService`, `EvaluationService`, and `ExportService`
+    imports inside `LocalJobsMixin` methods in `training/server/job_local.py`,
+    reducing `training.server.app` import time from 40.33 s to 15.17 s.
+  - **Verification**: `python -m py_compile`, `ruff check`, and import-time
+    profiling of `training.server.app`.
+
 ### [v16.9.266] - 2026-12-12
 
 #### Pathologies & Remediations

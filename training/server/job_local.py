@@ -15,9 +15,7 @@ from training.server.job_output import (
     _clean_console_line,
 )
 from training.server.state import ServerState
-from training.services.eval_service import EvaluationService
-from training.services.export_service import ExportService
-from training.services.training_service import TrainingService, TrainRequest
+from training.utils.lazy_imports import load_service_module
 
 logger = logging.getLogger("lemtrain.server.jobs")
 
@@ -53,7 +51,8 @@ class LocalJobsMixin:
         cancel_event: threading.Event,
     ) -> None:
         """Execute training service task."""
-        service = TrainingService(project_root=self.project_root)
+        train_mod = load_service_module("training_service")
+        service = train_mod.TrainingService(project_root=self.project_root)
 
         def epoch_callback(epoch: int, metrics: dict[str, float]) -> None:
             if cancel_event.is_set():
@@ -68,7 +67,7 @@ class LocalJobsMixin:
             self._broadcast_log(job_id, f"[PROGRESS] Epoch {epoch} completed: {metrics_summary}")
 
         summary = service.train(
-            TrainRequest.from_options(
+            train_mod.TrainRequest.from_options(
                 model_key,
                 epochs=params.get("epochs"),
                 batch_size=params.get("batch_size"),
@@ -124,7 +123,8 @@ class LocalJobsMixin:
         params: dict[str, Any],
     ) -> None:
         """Execute evaluation service task."""
-        service = EvaluationService(project_root=self.project_root)
+        eval_mod = load_service_module("eval_service")
+        service = eval_mod.EvaluationService(project_root=self.project_root)
         result = service.evaluate(
             model_key=model_key,
             checkpoint_path=params.get("checkpoint_path"),
@@ -146,7 +146,8 @@ class LocalJobsMixin:
         params: dict[str, Any],
     ) -> None:
         """Execute export service task."""
-        service = ExportService(project_root=self.project_root)
+        export_mod = load_service_module("export_service")
+        service = export_mod.ExportService(project_root=self.project_root)
         exported = service.export(
             model_key=model_key,
             checkpoint_path=params.get("checkpoint_path"),

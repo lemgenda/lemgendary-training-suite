@@ -196,3 +196,23 @@ def load_hub_readme_generator() -> Any:
     """Return ``generate_hub_readme``; the hub generator imports training.telemetry (torch)."""
     module = importlib.import_module("training.hub_readme_generator")
     return module.generate_hub_readme
+
+
+def load_service_module(name: str) -> ModuleType:
+    """Return ``training.services.<name>`` lazily so sidecar startup avoids eager torch loads."""
+    return importlib.import_module(f"training.services.{name}")
+
+
+def resolve_lazy_export(
+    package_name: str,
+    namespace: dict[str, Any],
+    exports: dict[str, str],
+    name: str,
+) -> Any:
+    """Resolve a PEP 562 lazy package export on first access and cache it in ``namespace``."""
+    module_name = exports.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {package_name!r} has no attribute {name!r}")
+    value = getattr(importlib.import_module(module_name), name)
+    namespace[name] = value
+    return value
