@@ -48,6 +48,7 @@ from training.training.param_groups import (
 from training.training.settings_switch import build_recorded_scheduler
 from training.utils.error_types import STATE_RESTORE_ERRORS
 from training.utils.model_payload import ModelPayloadError, model_payload_of
+from training.utils.paths import get_model_hub_dir
 from training.utils.rng_state import restore_rng_state
 
 logger = logging.getLogger("lemtrain.core_loop")
@@ -76,6 +77,73 @@ class LoaderState:
     sample_fraction: float
 
 
+def _requested_forex_fold(spec: RunSpec) -> int | None:
+    """Return the requested walk-forward fold (1..6) for forex runs, else None."""
+    if spec.task_type != "forex" and spec.model_key != "forex_predictor":
+        return None
+    fold = int(getattr(spec.args, "fold", 0) or 0)
+    return fold if fold > 0 else None
+
+
+def _last_csv_fold(metrics_csv: Path | None, max_epoch: int | None = None) -> int | None:
+    """Return the last recorded positive ``Fold`` in ``metrics.csv`` (capped by ``max_epoch``)."""
+    if metrics_csv is None or not metrics_csv.is_file():
+        return None
+    try:
+        with open(metrics_csv, "r", encoding="utf-8") as mf:
+            rows = list(csv.DictReader(mf))
+    except OSError as csv_err:
+        logger.debug("Could not read %s for fold lookup: %s", metrics_csv, csv_err)
+        return None
+    last_any: int | None = None
+    last_within: int | None = None
+    for row in rows:
+        try:
+            f_val = int(float(row.get("Fold") or 0))
+            ep_val = int(float(row.get("Epoch") or 0))
+        except (ValueError, TypeError) as row_err:
+            logger.debug("Skipping malformed fold/epoch row in %s: %s", metrics_csv, row_err)
+            continue
+        if f_val <= 0:
+            continue
+        last_any = f_val
+        if max_epoch is None or max_epoch <= 0 or ep_val <= max_epoch:
+            last_within = f_val
+    return last_within if last_within is not None else last_any
+
+
+def _checkpoint_fold(loaded: dict, metrics_csv: Path | None) -> int | None:
+    """Return the walk-forward fold recorded on ``loaded`` or inferred from ``metrics.csv``."""
+    raw = loaded.get("fold")
+    if raw is None and isinstance(loaded.get("progress_metadata"), dict):
+        raw = loaded["progress_metadata"].get("fold")
+    if raw is not None:
+        try:
+            fold = int(raw)
+            if fold > 0:
+                return fold
+        except (ValueError, TypeError) as fold_err:
+            logger.debug("Ignoring non-integer checkpoint fold %r: %s", raw, fold_err)
+    return _last_csv_fold(metrics_csv, int(loaded.get("epoch", 0) or 0))
+
+
+def _is_mismatched_progress(
+    cand_key: str, c_data: Any, req_fold: int | None, metrics_csv: Path | None
+) -> bool:
+    """Return True when a ``progress`` candidate belongs to a different forex fold."""
+    if cand_key != "progress" or req_fold is None or not isinstance(c_data, dict):
+        return False
+    saved_fold = _checkpoint_fold(c_data, metrics_csv)
+    if saved_fold is None or saved_fold == req_fold:
+        return False
+    logger.info(
+        "Skipping cross-fold progress.pth (saved fold %d != requested fold %d).",
+        saved_fold,
+        req_fold,
+    )
+    return True
+
+
 def select_resume_candidate(spec: RunSpec) -> Path | None:
     """Return the discovered checkpoint with the highest epoch (newest on ties)."""
     recovery_engine = CheckpointRecoveryEngine(
@@ -83,8 +151,16 @@ def select_resume_candidate(spec: RunSpec) -> Path | None:
         project_root=spec.project_root,
         env=spec.args.env,
     )
-    candidate_roots = recovery_engine.find_candidate_roots(spec.model_key, config=spec.config)
-    discovered = recovery_engine.discover_checkpoints(candidate_roots, spec.model_key)
+    discovered = recovery_engine.discover_checkpoints(
+        recovery_engine.find_candidate_roots(spec.model_key, config=spec.config),
+        spec.model_key,
+    )
+    req_fold = _requested_forex_fold(spec)
+    metrics_csv = (
+        get_model_hub_dir(spec.model_key, spec.project_root, create=False) / "metrics.csv"
+        if req_fold is not None
+        else None
+    )
     best_candidate: Path | None = None
     best_cand_epoch = -1
     best_cand_mtime = 0.0
@@ -95,6 +171,8 @@ def select_resume_candidate(spec: RunSpec) -> Path | None:
             continue
         try:
             c_data = safe_load_checkpoint(cand_p, map_location="cpu")
+            if _is_mismatched_progress(cand_key, c_data, req_fold, metrics_csv):
+                continue
             c_ep = int(c_data.get("epoch", 0)) if isinstance(c_data, dict) else 0
             c_mt = cand_p.stat().st_mtime
             if c_ep > best_cand_epoch or (c_ep == best_cand_epoch and c_mt > best_cand_mtime):
@@ -251,7 +329,12 @@ def _csv_maxima(
     return max_frac, max_quality
 
 
-def reconcile_metrics_csv(governor: Any, metrics_csv: Path | None, sample_fraction: float) -> None:
+def reconcile_metrics_csv(
+    governor: Any,
+    metrics_csv: Path | None,
+    sample_fraction: float,
+    active_fold: int | None = None,
+) -> None:
     """Raise the governor's data fraction and best quality to what ``metrics.csv`` records.
 
     Row quality comes from :func:`csv_row_quality`, which rescores restoration rows from
@@ -270,6 +353,10 @@ def reconcile_metrics_csv(governor: Any, metrics_csv: Path | None, sample_fracti
     rows = [filter_metrics_row_for_fid_provenance(r, metrics_csv.parent) for r in rows]
     targets = getattr(governor, "sota_targets", None) or {}
     rows = [dict(r) for r in drop_target_echoes(rows, targets, metrics_csv)]
+    if str(getattr(governor, "task_type", "")) == "forex" and active_fold and active_fold > 0:
+        rows = [r for r in rows if int(float(r.get("Fold") or 0)) == active_fold]
+        if not rows:
+            return
     max_frac_at_res, max_quality_csv = _csv_maxima(
         rows,
         str(getattr(governor, "task_type", "")),
@@ -405,6 +492,37 @@ def _clamp_resumed_batch(
     return curr_batch
 
 
+def _reset_governor_for_new_fold(
+    spec: RunSpec, loaded: dict, train: TrainState, metrics_csv: Path | None
+) -> bool:
+    """Reset fold-specific SOTA/plateau state when transitioning to a new walk-forward fold."""
+    req_fold = _requested_forex_fold(spec)
+    if req_fold is None:
+        return False
+    saved_fold = _checkpoint_fold(loaded, metrics_csv)
+    if saved_fold is None or saved_fold == req_fold:
+        return False
+    governor = train.governor
+    if hasattr(governor, "sota") and hasattr(governor.sota, "reset_best"):
+        governor.sota.reset_best()
+    else:
+        governor.best_quality = 0.0
+        if hasattr(governor, "history") and isinstance(governor.history, list):
+            governor.history.clear()
+    if hasattr(governor, "failure_log") and isinstance(governor.failure_log, dict):
+        governor.failure_log.clear()
+    if hasattr(governor, "cooldown_remaining"):
+        governor.cooldown_remaining = 0
+    if hasattr(governor, "current_stress"):
+        governor.current_stress = 0.0
+    logger.info(
+        "[FOREX] Fold transition (%d -> %d): reset governor SOTA baseline for new validation year.",
+        saved_fold,
+        req_fold,
+    )
+    return True
+
+
 def _restore_governor(
     spec: RunSpec, loaded: dict, train: TrainState, data: LoaderState, metrics_csv: Path | None
 ) -> bool:
@@ -422,7 +540,13 @@ def _restore_governor(
     try:
         governor.load_state(gov_state)
         calibrate_quality_anchor(spec, governor)
-        reconcile_metrics_csv(governor, metrics_csv, data.sample_fraction)
+        _reset_governor_for_new_fold(spec, loaded, train, metrics_csv)
+        reconcile_metrics_csv(
+            governor,
+            metrics_csv,
+            data.sample_fraction,
+            active_fold=_requested_forex_fold(spec),
+        )
         _resync_train_loader(spec, train, data)
     except STATE_RESTORE_ERRORS as gov_err:
         logger.warning("Governor state could not be loaded cleanly: %s", gov_err)
@@ -441,9 +565,12 @@ def _rebuild_for_locality(spec: RunSpec, data: LoaderState) -> None:
     logger.info("[LOCALITY] Train subset and loader rebuilt under the recorded settings.")
 
 
-def _restore_sota_best(loaded: dict, train: TrainState) -> None:
+def _restore_sota_best(loaded: dict, train: TrainState, *, fold_switched: bool = False) -> None:
     """Carry the checkpoint's best quality score into the SOTA tracker."""
     if not hasattr(train.sota_tracker, "best_quality"):
+        return
+    if fold_switched:
+        train.sota_tracker.best_quality = float(getattr(train.governor, "best_quality", 0.0) or 0.0)
         return
     task_type = str(getattr(train.governor, "task_type", ""))
     risk = risk_per_trade(getattr(train.governor, "model_info", None))
@@ -544,13 +671,22 @@ def resume_from_checkpoint(
     loaded = safe_load_checkpoint(ckpt_candidate, map_location=spec.device)
     if not loaded:
         return None
+    req_fold = _requested_forex_fold(spec)
+    saved_fold = _checkpoint_fold(loaded, metrics_csv) if req_fold is not None else None
+    fold_switched = bool(req_fold and saved_fold and saved_fold != req_fold)
+    if fold_switched and parse_resume_state(loaded).is_intra_epoch:
+        loaded = {
+            k: v
+            for k, v in loaded.items()
+            if k not in ("progress_metadata", "train_accumulators", "val_accumulators")
+        }
     built_with = LocalityConfig.from_config(spec.config)
     pin_recorded_settings(spec, train, loaded, tracker)
     _restore_weights_and_optimizer(spec, loaded, train)
     resynced = _restore_governor(spec, loaded, train, data, metrics_csv)
     if LocalityConfig.from_config(spec.config) != built_with and not resynced:
         _rebuild_for_locality(spec, data)
-    _restore_sota_best(loaded, train)
+    _restore_sota_best(loaded, train, fold_switched=fold_switched)
     # Last, so rebuilding the model, optimizer and loaders above cannot advance them.
     restore_rng_state(loaded)
     return parse_resume_state(loaded)

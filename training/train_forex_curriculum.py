@@ -15,11 +15,13 @@ from pathlib import Path
 import torch
 import yaml
 
+from training.checkpoint import safe_load_checkpoint
 from training.cli_args import (
     add_clean_argument,
     add_override_frozen_argument,
     add_timeframes_argument,
 )
+from training.cloud.session_deadline import DEADLINE_MARKER
 from training.platform_paths import kaggle_paths, on_kaggle, platform_paths
 from training.utils.paths import get_model_hub_dir
 
@@ -408,7 +410,67 @@ def _build_fold_command(cur: _Curriculum, fold: int, target_epoch: int) -> list[
     return cmd
 
 
-def _execute_fold(cur: _Curriculum, fold: int, cmd: list[str]) -> None:
+def _clear_stale_deadline_marker(ckpt_dir: str) -> None:
+    """Remove any leftover ``session_deadline.json`` from a prior session at startup."""
+    marker = os.path.join(os.path.dirname(ckpt_dir), DEADLINE_MARKER)
+    if os.path.isfile(marker):
+        try:
+            os.unlink(marker)
+        except OSError as exc:
+            logger.warning("Could not remove stale deadline marker %s: %s", marker, exc)
+
+
+def _last_recorded_fold(hub_dir: str) -> int | None:
+    """Return the last positive ``Fold`` recorded in ``hub_dir/metrics.csv``."""
+    metrics_path = os.path.join(hub_dir, "metrics.csv")
+    if not os.path.isfile(metrics_path):
+        return None
+    try:
+        with open(metrics_path, "r", encoding="utf-8") as mf:
+            rows = list(csv.DictReader(mf))
+    except (OSError, csv.Error) as csv_err:
+        logger.debug("Could not read %s for fold lookup: %s", metrics_path, csv_err)
+        return None
+    for row in reversed(rows):
+        try:
+            val = int(float(row.get("Fold") or 0))
+            if val > 0:
+                return val
+        except (ValueError, TypeError) as row_err:
+            logger.debug("Skipping malformed Fold entry in %s: %s", metrics_path, row_err)
+            continue
+    return None
+
+
+def _clear_cross_fold_progress(ckpt_dir: str, fold: int) -> None:
+    """Delete ``progress.pth`` when it belongs to a different walk-forward fold."""
+    progress_path = os.path.join(ckpt_dir, "progress.pth")
+    if not os.path.isfile(progress_path):
+        return
+    saved_fold: int | None = None
+    try:
+        ck = safe_load_checkpoint(Path(progress_path), map_location="cpu")
+        if isinstance(ck, dict) and ck.get("fold") is not None:
+            cand = int(ck["fold"])
+            if cand > 0:
+                saved_fold = cand
+    except (OSError, RuntimeError, ValueError, TypeError) as ckpt_err:
+        logger.debug("Could not inspect fold in %s: %s", progress_path, ckpt_err)
+        saved_fold = None
+    if saved_fold is None:
+        saved_fold = _last_recorded_fold(os.path.dirname(ckpt_dir))
+    if saved_fold is not None and saved_fold != fold:
+        try:
+            os.unlink(progress_path)
+            print(
+                f" [ORCHESTRATOR] Cleared stale Fold {saved_fold} progress.pth "
+                f"before launching Fold {fold}."
+            )
+        except OSError as exc:
+            logger.warning("Could not remove stale progress.pth %s: %s", progress_path, exc)
+
+
+def _execute_fold(cur: _Curriculum, fold: int, cmd: list[str], start_epoch: int) -> None:
     """Run the fold's training subprocess and mark the fold completed; exit on failure."""
     fold_key = f"fold_{fold}"
     try:
@@ -420,7 +482,26 @@ def _execute_fold(cur: _Curriculum, fold: int, cmd: list[str]) -> None:
             print(f"\n [ERROR] Training crashed during Fold {fold}. Exiting curriculum.")
             sys.exit(1)
 
+        deadline_marker = os.path.join(os.path.dirname(cur.paths.ckpt_dir), DEADLINE_MARKER)
+        if os.path.isfile(deadline_marker):
+            cur.state.setdefault(fold_key, {})["completed"] = False
+            cur.save_state()
+            print(
+                f" [DEADLINE] Session deadline reached during Fold {fold}; "
+                "preserving progress for next session."
+            )
+            sys.exit(0)
+
         completed_epoch = get_latest_epoch(MODEL_KEY, cur.paths.project_root)
+        if completed_epoch <= start_epoch:
+            cur.state.setdefault(fold_key, {})["completed"] = False
+            cur.save_state()
+            print(
+                f"\n [ERROR] Fold {fold} exited without completing any epochs "
+                f"(epoch {completed_epoch}). Leaving fold incomplete."
+            )
+            sys.exit(1)
+
         print(f" [ORCHESTRATOR] Fold {fold} completed at Epoch {completed_epoch}.")
 
         cur.state[fold_key]["completed"] = True
@@ -438,7 +519,9 @@ def _execute_fold(cur: _Curriculum, fold: int, cmd: list[str]) -> None:
 def _archive_fold_checkpoint(ckpt_dir: str, fold: int) -> None:
     """Copy the latest checkpoint to the fold archive for historical preservation."""
     archive_ckpt = os.path.join(ckpt_dir, f"{MODEL_KEY}_fold{fold}.pth")
-    latest_ckpt = os.path.join(ckpt_dir, f"{MODEL_KEY}_latest.pth")
+    latest_ckpt = os.path.join(ckpt_dir, "latest.pth")
+    if not os.path.exists(latest_ckpt):
+        latest_ckpt = os.path.join(ckpt_dir, f"{MODEL_KEY}_latest.pth")
     if os.path.exists(latest_ckpt):
         try:
             shutil.copy2(latest_ckpt, archive_ckpt)
@@ -454,6 +537,7 @@ def _run_fold(cur: _Curriculum, fold: int) -> None:
     if _skip_if_completed(cur, fold):
         return
 
+    _clear_cross_fold_progress(cur.paths.ckpt_dir, fold)
     current_epoch = get_latest_epoch(MODEL_KEY, cur.paths.project_root)
     target_epoch = _plan_fold_target(cur, f"fold_{fold}", current_epoch)
 
@@ -464,7 +548,7 @@ def _run_fold(cur: _Curriculum, fold: int) -> None:
 
     cmd = _build_fold_command(cur, fold, target_epoch)
     print(f" [EXEC] {' '.join(cmd)}")
-    _execute_fold(cur, fold, cmd)
+    _execute_fold(cur, fold, cmd, current_epoch)
     _archive_fold_checkpoint(cur.paths.ckpt_dir, fold)
     time.sleep(2)
 
@@ -504,6 +588,7 @@ def main():
     )
 
     print(f" [ORCHESTRATOR] Active Walk-Forward Folds: {cur.active_folds}")
+    _clear_stale_deadline_marker(ckpt_dir)
 
     for fold in cur.active_folds:
         _run_fold(cur, fold)

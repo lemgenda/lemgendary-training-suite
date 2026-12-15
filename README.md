@@ -25,6 +25,34 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.270] - 2026-12-15
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] Forex Walk-Forward Fold Skipping & Cross-Fold Resume
+  Contamination** (`training/train_forex_curriculum.py`,
+  `training/context_resume.py`, `training/training/step_progress.py`)
+  - **Symptom / Recognition**: `forex_predictor` skipped Fold 3 in
+    `metrics.csv` (jumping from Fold 2 Epoch 10 to Fold 4 Epoch 11), grafted
+    partial `progress.pth` steps across folds (`epoch_time=2387.97s`), and
+    carried Fold 2's `best_quality` (`448.06`) into subsequent calendar-year
+    folds.
+  - **Root Cause**: `_execute_fold()` marked any `returncode == 0` subprocess
+    as completed without checking `session_deadline.json` or whether
+    `completed_epoch > start_epoch`; `_archive_fold_checkpoint()` looked for
+    `forex_predictor_latest.pth` instead of `latest.pth`; and checkpoints
+    lacked a `fold` tag so `select_resume_candidate()` and
+    `reconcile_metrics_csv()` mixed `progress.pth` and `Quality_Score` across
+    folds.
+  - **Remediation**: Tagged forex checkpoints with `"fold"` in
+    `progress_payload()`; skipped cross-fold `progress.pth` and reset
+    fold-specific governor SOTA/plateau state on fold transitions; scoped
+    `reconcile_metrics_csv()` to `active_fold`; updated `_execute_fold()` to
+    preserve incomplete fold state on `DEADLINE_MARKER` or zero-epoch exits;
+    and fixed `_archive_fold_checkpoint()` to copy `latest.pth`.
+  - **Verification**: `python -m py_compile`, `ruff check`, `pylint`, and
+    `pytest tests/unit/test_forex_curriculum_resume.py`.
+
 ### [v16.9.269] - 2026-12-13
 
 #### Pathologies & Remediations

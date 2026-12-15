@@ -157,6 +157,18 @@ def deadline_reached(ctx: TrainingContext, step: int) -> bool:
     return any_rank(deadline.expired(), ctx.hardware.device_info.device)
 
 
+def _active_forex_fold(ctx: TrainingContext) -> int | None:
+    """Return the active walk-forward fold (1..6) for forex runs, else None."""
+    is_forex = getattr(ctx.run, "task_type", "") == "forex" or ctx.model_name == "forex_predictor"
+    if not is_forex:
+        return None
+    raw_fold = getattr(ctx.run.args, "fold", None)
+    if raw_fold is None:
+        return None
+    fold = int(raw_fold)
+    return fold if fold > 0 else None
+
+
 def progress_payload(
     ctx: TrainingContext,
     epoch: int,
@@ -189,6 +201,8 @@ def progress_payload(
         # DDP); a resume continues from them.
         **rng_payload(),
     }
+    if (active_fold := _active_forex_fold(ctx)) is not None:
+        payload["fold"] = active_fold
     tracker = ctx.state.run_settings
     if tracker is not None:
         # Frozen settings (+ hash) and the epoch settings this epoch trains with; a resume
