@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from training.cloud import release_publish
 from training.cloud.kaggle_api_sync import KaggleApiSyncService
 from training.cloud.kaggle_model_sync import KaggleModelSyncManager
-from training.cloud.variations import PYTORCH_DEFAULT, VariationKey, selected_variations
+from training.cloud.variations import PYTORCH_DEFAULT, VARIATIONS, VariationKey, selected_variations
 from training.cloud.version_notes import build_version_notes, release_facts
 from training.export import ExportError
 from training.notebooks.cells.sync import build_push_cell
@@ -122,10 +122,10 @@ def test_unchanged_payload_is_skipped(hub: Path, events: _Events) -> None:
 
 def test_failed_model_page_uploads_nothing(hub: Path, events: _Events) -> None:
     """When Kaggle refuses the model page, the push fails before any upload (K-MDL-6)."""
-    events.page_result = {"model": None, "variations": {}, "errors": ["403 Forbidden"]}
+    events.page_result = {"model": None, "variations": {}, "errors": ["502 Bad Gateway"]}
     result = _manager(hub).push_model(_MODEL, variation=PYTORCH_DEFAULT.key)
     assert not result.success
-    assert "403 Forbidden" in result.errors[0]
+    assert "502 Bad Gateway" in result.errors[0]
     assert events.uploads == []
 
 
@@ -147,8 +147,9 @@ def test_version_notes_fall_back_to_metrics_epoch(tmp_path: Path) -> None:
 
 
 def test_variation_selection_uses_the_enum() -> None:
-    """``all`` selects the four keys; legacy names are rejected."""
-    assert selected_variations("all") == [k.value for k in VariationKey]
+    """``all`` selects the four core variations (six with ``include_int8``); legacy rejected."""
+    assert selected_variations("all") == [v.key for v in VARIATIONS]
+    assert selected_variations("all", include_int8=True) == [k.value for k in VariationKey]
     with pytest.raises(ValueError, match="pytorch/default"):
         selected_variations("pytorch")
 

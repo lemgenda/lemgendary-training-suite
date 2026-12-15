@@ -85,9 +85,11 @@ forex_predictor:
     sl_mae: 12.5
   evaluation:
     risk_per_trade: 0.01
+    min_confidence: 0.5
   stabilizers:
     softmax_temp: 1.0
-    min_temp: 0.75
+    min_temp: 1.0
+    logit_clamp: 15.0
     numerical_sentinel:
       - -50.0
       - 50.0
@@ -150,7 +152,7 @@ forex_predictor:
       - 0.999
     eps: 1.0e-08
   lr_schedule:
-    type: plateau
+    type: cosine
     warmup_epochs: 0
     min_lr: 1.0e-06
   precision: amp_fp16
@@ -795,7 +797,7 @@ upn_v2:
     logit_clamp: 2.0
     softmax_temp: 0.1
   sota_targets:
-    mae: 0.05
+    mae: 0.035
   optimization:
     high_fidelity_fraction: 0.7
     enabled: true

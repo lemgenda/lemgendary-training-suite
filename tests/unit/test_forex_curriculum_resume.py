@@ -17,6 +17,7 @@ from training.train_forex_curriculum import (
     _Curriculum,
     _CurriculumPaths,
     _execute_fold,
+    _reconcile_state_from_metrics_csv,
     _skip_if_completed,
 )
 
@@ -133,3 +134,23 @@ def test_reconcile_metrics_csv_scopes_forex_by_fold(tmp_path: Path) -> None:
 
     reconcile_metrics_csv(gov, metrics_csv, sample_fraction=1.0, active_fold=3)
     assert 0.0 < gov.best_quality < 400.0
+
+
+def test_reconcile_state_from_metrics_csv_marks_prior_folds_complete(tmp_path: Path) -> None:
+    """Prior folds in ``metrics.csv`` are auto-completed even without ``curriculum_state.json``."""
+    cur = _make_curriculum(tmp_path)
+    cur.state = {}
+    metrics_csv = Path(cur.paths.ckpt_dir).parent / "metrics.csv"
+    metrics_csv.write_text(
+        "Phase,Fold,Epoch,Val_Loss\n"
+        "1,1,8,0.25\n"
+        "1,2,10,0.27\n"
+        "1,3,11,0.24\n",
+        encoding="utf-8",
+    )
+    _reconcile_state_from_metrics_csv(cur)
+    assert cur.state["fold_1"]["completed"] is True
+    assert cur.state["fold_1"]["finished_at"] == 8
+    assert cur.state["fold_2"]["completed"] is True
+    assert cur.state["fold_2"]["finished_at"] == 10
+    assert "fold_3" not in cur.state

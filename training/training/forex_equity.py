@@ -32,12 +32,57 @@ import numpy as np
 
 from training.registry.forex_risk import DEFAULT_RISK_PER_TRADE
 
+DEFAULT_SIDEWAYS_PENALTY_R = 0.25
+MAX_PORTFOLIO_PERIODS = 504
+
 
 def risk_multiple(take_profit: float, stop_loss: float, won: bool) -> float | None:
     """The trade's outcome in units of its risk; ``None`` without a positive stop-loss."""
     if not stop_loss > 0.0:
         return None
     return float(take_profit) / float(stop_loss) if won else -1.0
+
+
+def outcome_risk_multiple(
+    take_profit: float,
+    stop_loss: float,
+    pred_dir: int,
+    target_dir: int,
+    sideways_penalty_r: float = DEFAULT_SIDEWAYS_PENALTY_R,
+) -> tuple[float, float | None]:
+    """Return ``(pip_pnl, r_multiple)`` across Win / Sideways-expiry / Opposite-SL outcomes."""
+    tp = min(max(0.0, float(take_profit)), 100.0)
+    sl = min(max(0.0, float(stop_loss)), 100.0)
+    if int(pred_dir) == int(target_dir):
+        r_mult = min(tp / sl, 10.0) if sl > 0.0 else None
+        return tp, r_mult
+    if int(target_dir) == 1:
+        r_mult = -sideways_penalty_r if sl > 0.0 else None
+        return -sideways_penalty_r * sl, r_mult
+    r_mult = -1.0 if sl > 0.0 else None
+    return -sl, r_mult
+
+
+def portfolio_basket_series(
+    values: Sequence[float] | np.ndarray,
+    max_periods: int = MAX_PORTFOLIO_PERIODS,
+) -> np.ndarray:
+    """Aggregate high-frequency signal outcomes into at most ``max_periods`` basket periods."""
+    arr = np.asarray(values, dtype=np.float64)
+    if arr.size <= max_periods or max_periods <= 0:
+        return arr
+    blocks = np.array_split(arr, max_periods)
+    return np.array([float(block.mean()) for block in blocks if block.size > 0], dtype=np.float64)
+
+
+def portfolio_drawdown_pct(
+    r_multiples: Sequence[float] | np.ndarray,
+    risk: float = DEFAULT_RISK_PER_TRADE,
+    max_periods: int = MAX_PORTFOLIO_PERIODS,
+) -> float:
+    """Compounded portfolio drawdown over contiguous signal baskets (bounded below 100%)."""
+    baskets = portfolio_basket_series(r_multiples, max_periods=max_periods)
+    return max_drawdown_pct(baskets, risk)
 
 
 def equity_curve(

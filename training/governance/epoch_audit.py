@@ -163,7 +163,15 @@ class EpochAuditMixin(EpochSignalsMixin, PropulsionMixin):
         is_overfitting = self.detect_overfitting()
         self.runtime.lr.lr_multiplier = 1.0
         if self.task_type == "forex":
-            is_collapsed = signals.current_quality < 45.0
+            metrics_dict = signals.metrics_dict or {}
+            pf_val = metrics_dict.get("profit_factor")
+            dir_acc_val = metrics_dict.get("dir_acc")
+            if pf_val is not None and dir_acc_val is not None:
+                is_collapsed = (
+                    float(pf_val) < 0.75 and float(dir_acc_val) < 35.0
+                ) or signals.current_quality <= 0.0
+            else:
+                is_collapsed = signals.current_quality < 45.0
         else:
             # Polarity inversion & collapse guard (Pathologies 5 & 23):
             # A negative correlation (PLCC < 0.0 or SRCC < 0.0) indicates head inversion.

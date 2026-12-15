@@ -25,6 +25,45 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.271] - 2026-12-15
+
+#### Features & Architecture
+
+- **[FEAT] Forex Training, Loss, Validation, DDP & Cloud Resilience**
+  (`data/forex_spec.py`, `data/mt5_features.py`, `data/forex_index.py`,
+  `training/losses.py`, `models/forex_predictor.py`,
+  `training/training/val_metrics.py`, `training/training/forex_equity.py`,
+  `training/training/val_accumulators.py`, `training/training/validation.py`,
+  `training/cloud/variations.py`, `training/train_forex_curriculum.py`)
+  - **Mechanism**: Fixed `SELL (0)` `TP`/`SL` polarity in `generate_labels()`,
+    added `NAS100`/`DE40` pip sizes and true pip-unit `PAIR_SPREADS_PIPS`,
+    added vectorized `_rectify_legacy_parquet_magnitudes()` and 20-bar
+    walk-forward boundary horizon purging, decoupled true softmax $p_t$ from
+    weighted/smoothed focal CE, masked `MagnitudeHead` onto directional bars,
+    pinned Forex training temperature (`T = 1.0`), added selective
+    `min_confidence` validation with 3-state R-multiples and 504-basket
+    portfolio drawdown, wired 10-bin ECE (`dir_ece`) and post-val
+    `ReduceLROnPlateau` stepping, enabled DDP-sharded Forex validation via
+    `merge_ddp_accumulators()`, and included `curriculum_state.json` in
+    `pytorch/default` cloud sync and `metrics.csv` fold reconciliation.
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] SELL TP/SL Polarity Inversion, Focal $p_t$ Inversion,
+  Equity Underflow & DDP Validation Desync**
+  - **Root Cause**: Unconditional `up_move`/`down_move` TP/SL assignment
+    inverted 100% of `SELL (0)` targets; `exp(-weighted_smoothed_ce)`
+    inverted focal modulation; entropy gating collapsed `MagnitudeHead` on
+    `HOLD` bars; 2M-bar M1 sequential compounding forced `MaxDD=100%`; DDP
+    validation skipped Rank 1 `ValAccumulators`; and `curriculum_state.json`
+    was omitted from cloud uploads.
+  - **Remediation**: Repaired Fold 1-3 checkpoints and `metrics.csv` to resume
+    cleanly from Fold 3 (`Epoch 11`), fixed mathematical/data/DDP invariants,
+    tightened `upn_v2` `sota_targets.mae` (`0.05 -> 0.035`), added
+    accumulation-scaled `BatchNorm` momentum in `training/training/epoch.py`
+    to stabilize micro-batch running statistics, and verified with
+    `py_compile`, `ruff check`, and `pytest`.
+
 ### [v16.9.270] - 2026-12-15
 
 #### Pathologies & Remediations

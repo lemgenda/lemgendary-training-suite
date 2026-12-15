@@ -105,6 +105,8 @@ CHECKPOINTS_DIR = "checkpoints"
 """Folder of a model hub dir (and of the ``pytorch/default`` payload) holding checkpoints."""
 CHECKPOINT_SUFFIX = ".pth"
 """Suffix of the training checkpoints published in ``pytorch/default``."""
+CURRICULUM_STATE_FILE = "curriculum_state.json"
+"""Optional walk-forward curriculum state persisted next to checkpoints."""
 DEFAULT_PAYLOAD_ROOT_FILES: tuple[str, ...] = ("README.md", "metrics.csv", "history.csv")
 """Root files published in ``pytorch/default`` next to ``checkpoints/*.pth``."""
 
@@ -112,13 +114,18 @@ DEFAULT_PAYLOAD_ROOT_FILES: tuple[str, ...] = ("README.md", "metrics.csv", "hist
 def is_default_payload_file(relative: Path) -> bool:
     """Whether ``relative`` (a path inside a model dir) belongs to the ``pytorch/default`` payload.
 
-    The payload is exactly ``checkpoints/*.pth`` plus :data:`DEFAULT_PAYLOAD_ROOT_FILES`:
-    no notebooks, no ``dist/``, no ``.pt`` exports and no other history files.
+    The payload is ``checkpoints/*.pth``, optional ``checkpoints/curriculum_state.json``,
+    plus :data:`DEFAULT_PAYLOAD_ROOT_FILES`: no notebooks, no ``dist/``, no ``.pt`` exports
+    and no other history files.
     """
     parts = relative.parts
     if len(parts) == 1:
         return parts[0] in DEFAULT_PAYLOAD_ROOT_FILES
-    return len(parts) == 2 and parts[0] == CHECKPOINTS_DIR and relative.suffix == CHECKPOINT_SUFFIX
+    return (
+        len(parts) == 2
+        and parts[0] == CHECKPOINTS_DIR
+        and (relative.suffix == CHECKPOINT_SUFFIX or parts[1] == CURRICULUM_STATE_FILE)
+    )
 
 
 def default_payload_files(model_dir: Path) -> list[Path]:
@@ -129,6 +136,7 @@ def default_payload_files(model_dir: Path) -> list[Path]:
         candidates += sorted(
             Path(CHECKPOINTS_DIR) / f.name for f in ckpt_dir.glob(f"*{CHECKPOINT_SUFFIX}")
         )
+        candidates.append(Path(CHECKPOINTS_DIR) / CURRICULUM_STATE_FILE)
     return [rel for rel in candidates if (model_dir / rel).is_file()]
 
 

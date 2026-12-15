@@ -27,8 +27,8 @@ from training.governance.thermal import ThermalState
 
 logger = logging.getLogger("lemtrain.governance.governor")
 
-PINNED_CALIBRATION_TASKS = frozenset({"quality"})
-"""Tasks trained at temperature 1 under a fixed logit soft cap (NIMA, R4-C4)."""
+PINNED_CALIBRATION_TASKS = frozenset({"quality", "forex"})
+"""Tasks trained at temperature 1 under a fixed logit soft cap (NIMA, Forex)."""
 
 # Tasks whose resolution ladder is capped by the GPU's VRAM.
 _VRAM_CAPPED_TASKS = ("restoration", "enhancement", "face", "parameter_prediction")

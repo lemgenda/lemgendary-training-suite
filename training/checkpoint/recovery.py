@@ -291,6 +291,15 @@ class CheckpointRecoveryEngine:
         dist_dir = target_dir / "dist" / "kaggle"
 
         _sync_pth_checkpoints(source_root, checkpoints_dir, model_name, synced)
+        for state_cand in source_root.glob("**/curriculum_state.json"):
+            if state_cand.is_file():
+                dst_state = checkpoints_dir / "curriculum_state.json"
+                try:
+                    shutil.copy2(state_cand, dst_state)
+                    synced.append(dst_state)
+                except OSError as exc:
+                    logger.warning("Failed syncing curriculum_state.json: %s", exc)
+                break
         _sync_pt_binaries(source_root, (checkpoints_dir, dist_dir), model_name, synced)
         _sync_onnx_variations(source_root, dist_dir, synced)
         return synced

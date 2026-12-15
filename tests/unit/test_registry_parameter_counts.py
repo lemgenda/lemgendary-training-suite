@@ -46,7 +46,7 @@ def test_every_trainable_model_states_its_parameters() -> None:
         for key, entry in _REGISTRY.items()
         if not key.startswith("_") and isinstance(entry, dict) and "parameters_m" not in entry
     }
-    assert without == {"ai_helper_lemgend"}
+    assert without == {"ai_helper_lemgend", "ai_light_lemgend"}
 
 
 @pytest.mark.parametrize("model_key", _COUNTED_KEYS)

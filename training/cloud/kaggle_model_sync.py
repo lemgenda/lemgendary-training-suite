@@ -130,11 +130,14 @@ def _merge_hub_csv_history(handle: str, model_dir: Path, hub_root: Path) -> None
     os.environ["KAGGLE_DISABLE_CACHE"] = "true"
     try:
         kagglehub = importlib.import_module("kagglehub")
+        download_fn = getattr(kagglehub, "model_download", None)
+        if not callable(download_fn):
+            return
         hub_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".kaggle-merge-", dir=hub_root) as tmp_dir:
             for csv_name in csv_names:
                 try:
-                    dl_path = kagglehub.model_download(
+                    dl_path = download_fn(
                         handle, path=csv_name, output_dir=tmp_dir, force_download=True
                     )
                     donor = Path(str(dl_path))

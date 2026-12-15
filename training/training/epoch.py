@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import logging
 import time
+import weakref
 from contextlib import nullcontext
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
 import torch
+from torch.optim.lr_scheduler import ReduceLROnPlateau
 
 from training.cloud.session_deadline import SessionDeadlineReached
 from training.config.optimizer_settings import grad_clip_norm
@@ -294,6 +296,7 @@ class _TrainingPass:
         current_lr = float(ctx.models.optimizer.param_groups[0]["lr"])
         if (
             ctx.models.scheduler is not None
+            and not isinstance(ctx.models.scheduler, ReduceLROnPlateau)
             and not hasattr(ctx.models.scheduler, "step_batch")
             and not (ctx.governance.swa is not None and ctx.governance.swa.owns_lr(self.epoch))
         ):
@@ -327,6 +330,25 @@ def _maybe_release_cuda_cache(device: torch.device, threshold: float = 0.85) -> 
     return False
 
 
+_BN_BASE_MOMENTUM: weakref.WeakKeyDictionary[torch.nn.Module, float] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _sync_batchnorm_momentum(model: torch.nn.Module, accumulation_steps: int) -> None:
+    """Scale BatchNorm momentum inversely with ``accumulation_steps`` for micro-batch stability."""
+    steps = max(1, int(accumulation_steps or 1))
+    for module in model.modules():
+        if isinstance(module, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d, torch.nn.BatchNorm3d)):
+            if module.momentum is None:
+                continue
+            base = _BN_BASE_MOMENTUM.get(module)
+            if base is None:
+                base = float(module.momentum)
+                _BN_BASE_MOMENTUM[module] = base
+            module.momentum = max(0.002, base / float(steps))
+
+
 def train_one_epoch(
     ctx: TrainingContext,
     epoch: int,
@@ -343,6 +365,7 @@ def train_one_epoch(
         dict[str, float]: Telemetry dictionary containing loss, lr, grad_norm, and elapsed time.
     """
     ctx.models.model.train()
+    _sync_batchnorm_momentum(ctx.models.model, ctx.data.accumulation_steps)
     run = _TrainingPass(ctx, epoch)
     run.resume()
 

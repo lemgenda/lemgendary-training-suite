@@ -13,17 +13,19 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
 import torch
 
 from data.sample_labels import FACE_TARGET_LEN
 from training.ignored_targets import IGNORE_TARGET, labelled
+from training.registry.forex_risk import DEFAULT_MIN_CONFIDENCE
 from training.training.amp import compute_ssim_gpu
 from training.training.face_detection_metrics import (
     FACE_DETECTION_METRICS,
     FacePrediction,
     record_face_batch,
 )
-from training.training.forex_equity import risk_multiple
+from training.training.forex_equity import outcome_risk_multiple
 from training.training.val_accumulators import ImageMetricModules, ValAccumulators
 from training.utils.error_types import METRIC_INIT_ERRORS
 from training.utils.lazy_imports import load_fid_metric, load_lpips_metric, load_optional
@@ -50,6 +52,8 @@ class ValBatch:
     governor: Any
     # Causal-LM token labels (``-100`` = ignored); None for non-LLM models.
     labels: Any = None
+    # Minimum directional probability threshold to open a simulated Forex trade.
+    min_confidence: float = DEFAULT_MIN_CONFIDENCE
 
 
 def _relieve_metric_oom(governor: Any) -> None:
@@ -385,17 +389,45 @@ def extract_forex_tensors(
 
 
 def _update_magnitude(
-    acc: ValAccumulators, mag_preds: torch.Tensor, mag_targets: torch.Tensor, bs: int
+    acc: ValAccumulators,
+    mag_preds: torch.Tensor,
+    mag_targets: torch.Tensor,
+    dir_targets: torch.Tensor,
 ) -> None:
     clamped_mag = torch.clamp(mag_preds, max=100.0)
     if min(clamped_mag.ndim, mag_targets.ndim) >= 2 and (
         min(clamped_mag.shape[-1], mag_targets.shape[-1]) >= 2
     ):
-        tp_err = torch.abs(clamped_mag[..., 0] - mag_targets[..., 0]).sum().item()
-        sl_err = torch.abs(clamped_mag[..., 1] - mag_targets[..., 1]).sum().item()
+        dir_mask = dir_targets != 1
+        if bool(dir_mask.any()):
+            p_eval = clamped_mag[dir_mask]
+            t_eval = mag_targets[dir_mask]
+        else:
+            p_eval = clamped_mag
+            t_eval = mag_targets
+        count = int(p_eval.shape[0])
+        tp_err = torch.abs(p_eval[..., 0] - t_eval[..., 0]).sum().item()
+        sl_err = torch.abs(p_eval[..., 1] - t_eval[..., 1]).sum().item()
         acc.trades.total_tp_mae += float(tp_err)
         acc.trades.total_sl_mae += float(sl_err)
-        acc.trades.total_mag_samples += bs
+        acc.trades.total_mag_samples += count
+
+
+def _accumulate_calibration_bins(
+    acc: ValAccumulators,
+    max_prob: torch.Tensor,
+    is_correct: torch.Tensor,
+) -> None:
+    conf_np = max_prob.detach().cpu().numpy()
+    ok_np = is_correct.detach().cpu().numpy()
+    bin_ids = np.clip((conf_np * 10.0).astype(np.int64), 0, 9)
+    for b_idx in range(10):
+        mask = bin_ids == b_idx
+        cnt = int(np.sum(mask))
+        if cnt > 0:
+            acc.direction.calib_bin_counts[b_idx] += cnt
+            acc.direction.calib_bin_correct[b_idx] += int(np.sum(ok_np[mask]))
+            acc.direction.calib_bin_conf_sum[b_idx] += float(np.sum(conf_np[mask]))
 
 
 def _simulate_trades(
@@ -403,30 +435,29 @@ def _simulate_trades(
     pred_dir: torch.Tensor,
     dir_targets: torch.Tensor,
     mag_targets: torch.Tensor | None,
+    trade_mask: torch.Tensor,
 ) -> None:
-    """Append the simulated PnL of every non-HOLD prediction (win: +TP, loss: -SL)."""
-    directional_mask = pred_dir != 1
-    if not directional_mask.any():
+    """Append simulated PnL and 3-state R-multiples of confidence-gated directional trades."""
+    if not bool(trade_mask.any()):
         return
-    dirs_np = pred_dir[directional_mask].detach().cpu().numpy()
-    targets_np = dir_targets[directional_mask].detach().cpu().numpy()
+    dirs_np = pred_dir[trade_mask].detach().cpu().numpy()
+    targets_np = dir_targets[trade_mask].detach().cpu().numpy()
     mags_np = (
-        mag_targets[directional_mask].detach().cpu().numpy()
+        mag_targets[trade_mask].detach().cpu().numpy()
         if mag_targets is not None and mag_targets.ndim >= 2
         else None
     )
     for idx, pred_d in enumerate(dirs_np):
         tp_val = float(mags_np[idx, 0]) if mags_np is not None else 15.0
         sl_val = float(mags_np[idx, 1]) if mags_np is not None else 15.0
-        won = int(pred_d) == int(targets_np[idx])
-        acc.trades.trade_returns.append(tp_val if won else -sl_val)
-        multiple = risk_multiple(tp_val, sl_val, won)
+        pnl, multiple = outcome_risk_multiple(tp_val, sl_val, int(pred_d), int(targets_np[idx]))
+        acc.trades.trade_returns.append(pnl)
         if multiple is not None:
             acc.trades.trade_risk_multiples.append(multiple)
 
 
 def update_forex(acc: ValAccumulators, batch: ValBatch) -> None:
-    """Forex direction accuracy, trades, entropy, TP/SL error and simulated returns."""
+    """Forex direction accuracy, confidence-gated trades, ECE bins, MAE and returns."""
     dir_logits, mag_preds, dir_targets, mag_targets = extract_forex_tensors(
         batch.preds, batch.targets
     )
@@ -434,23 +465,26 @@ def update_forex(acc: ValAccumulators, batch: ValBatch) -> None:
         return
     totals = acc.direction
     totals.has_forex_metrics = True
-    pred_dir = torch.argmax(dir_logits, dim=-1)
+    probs = torch.softmax(dir_logits.float(), dim=-1)
+    max_prob, pred_dir = probs.max(dim=-1)
     bs = dir_targets.size(0)
     totals.total_forex_samples += bs
-    totals.correct_forex_samples += int((pred_dir == dir_targets).sum().item())
+    correct_mask = pred_dir == dir_targets
+    totals.correct_forex_samples += int(correct_mask.sum().item())
 
-    # Directional trades: non-HOLD predictions (0 = SELL, 2 = BUY)
-    directional_mask = pred_dir != 1
-    totals.total_trades += int(directional_mask.sum().item())
-    totals.winning_trades += int(((pred_dir == dir_targets) & directional_mask).sum().item())
+    _accumulate_calibration_bins(acc, max_prob, correct_mask)
 
-    probs = torch.softmax(dir_logits, dim=-1)
+    # Selective directional trades: non-HOLD predictions above confidence threshold
+    trade_mask = (pred_dir != 1) & (max_prob >= float(batch.min_confidence))
+    totals.total_trades += int(trade_mask.sum().item())
+    totals.winning_trades += int((correct_mask & trade_mask).sum().item())
+
     batch_entropy = float(-(probs * (probs + 1e-8).log()).sum(dim=-1).mean().item())
     totals.total_forex_entropy += batch_entropy * bs
 
     if mag_preds is not None and mag_targets is not None:
-        _update_magnitude(acc, mag_preds, mag_targets, bs)
-    _simulate_trades(acc, pred_dir, dir_targets, mag_targets)
+        _update_magnitude(acc, mag_preds, mag_targets, dir_targets)
+    _simulate_trades(acc, pred_dir, dir_targets, mag_targets, trade_mask)
 
 
 def update_llm_tokens(acc: ValAccumulators, batch: ValBatch) -> None:

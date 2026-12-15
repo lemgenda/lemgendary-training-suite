@@ -90,6 +90,42 @@ PAIR_PIP_SCALE.update(
     {alias: PAIR_PIP_SCALE[canonical] for alias, canonical in ALIAS_PAIRS.items()}
 )
 
+# Canonical per-pair average spread in true pip_size units.
+PAIR_SPREADS_PIPS = {
+    "EURUSD": 1.2,
+    "GBPUSD": 1.5,
+    "USDJPY": 1.3,
+    "XAUUSD": 3.5,
+    "USDCAD": 1.8,
+    "USDCHF": 1.5,
+    "AUDUSD": 1.4,
+    "NZDUSD": 2.0,
+    "EURGBP": 1.5,
+    "EURJPY": 1.8,
+    "GBPJPY": 2.5,
+    "USOIL": 4.0,
+    "US500": 1.0,
+    "NAS100": 2.0,
+    "DE40": 1.0,
+    "XAGUSD": 2.0,
+}
+PAIR_SPREADS_PIPS.update(
+    {alias: PAIR_SPREADS_PIPS[canonical] for alias, canonical in ALIAS_PAIRS.items()}
+)
+
+# Legacy broker-tick spreads used by pre-fix ForexUniverse2019..2026.parquet builds.
+LEGACY_PAIR_SPREADS_PIPS = {
+    **PAIR_SPREADS_PIPS,
+    "XAUUSD": 35.0,
+    "USOIL": 40.0,
+    "US500": 10.0,
+    "NAS100": 20.0,
+    "USTEC": 20.0,
+    "DE40": 10.0,
+    "GER40": 10.0,
+    "XAGUSD": 20.0,
+}
+
 
 def shard_file_paths(shard_dir: str, chunk_idx: int | None = None) -> tuple[str, str, str, str]:
     """Return the (X, y_dir, y_mag, timestamps) ``.npy`` paths of a shard or shard chunk."""

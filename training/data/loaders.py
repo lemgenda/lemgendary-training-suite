@@ -239,13 +239,9 @@ def build_val_loader(
     val_batch_sampler = ResumableBatchSampler(
         _dataset_len(dataset), batch_size, shuffle=False, drop_last=False
     )
-    if is_forex:
-        # Forex validation computes chronological trade equity/drawdown across the full fold.
-        val_batch_sampler.rank = 0
-        val_batch_sampler.world_size = 1
 
     kwargs: dict[str, Any] = {
-        # In order, resumable, sharded across DDP ranks like DistributedSampler (unsharded for FX).
+        # In order, resumable, sharded across DDP ranks like DistributedSampler.
         "batch_sampler": val_batch_sampler,
         "num_workers": workers,
         # Validation runs every epoch over a dataset that is never resized, so its workers

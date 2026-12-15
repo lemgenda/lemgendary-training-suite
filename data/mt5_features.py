@@ -11,6 +11,7 @@ import logging
 import numpy as np
 import pandas as pd
 
+from data.forex_spec import PAIR_SPREADS_PIPS
 from data.mt5_feature_spec import (
     EPSILON,
     FEATURE_NAMES,
@@ -31,26 +32,6 @@ LABEL_HORIZON_BARS = 20  # Look N bars ahead for TP/SL determination
 DIRECTION_THRESHOLD_PIPS = (
     5  # 5-pip threshold produces healthy 3-class distribution (Down/Sideways/Up)
 )
-
-# Per-pair average spread in pips (deducted at label generation time for realistic trade economics)
-PAIR_SPREADS_PIPS = {
-    "EURUSD": 1.2,
-    "GBPUSD": 1.5,
-    "USDJPY": 1.3,
-    "XAUUSD": 35.0,
-    "USDCAD": 1.8,
-    "USDCHF": 1.5,
-    "AUDUSD": 1.4,
-    "NZDUSD": 2.0,
-    "EURGBP": 1.5,
-    "EURJPY": 1.8,
-    "GBPJPY": 2.5,
-    "USOIL": 40.0,
-    "US500": 10.0,
-    "USTEC": 20.0,
-    "GER40": 10.0,
-    "XAGUSD": 20.0,
-}
 
 
 def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
@@ -297,16 +278,21 @@ def generate_labels(
 
     for i in range(n - horizon):
         up_move, down_move = _future_moves(bars, i, horizon, pip_size)
-
-        # Spread-adjusted magnitudes: TP shrinks (spread cost), SL grows (spread widens stop)
-        tp_pips[i] = max(0.0, float(up_move) - spread_pips)
-        sl_pips[i] = max(0.0, float(down_move) + spread_pips)
+        up_f = float(up_move)
+        down_f = float(down_move)
 
         if up_move >= threshold_pips and up_move > down_move:
-            directions[i] = 2  # Up
+            directions[i] = 2  # Up (BUY): favorable=up, adverse=down
+            tp_pips[i] = max(0.0, up_f - spread_pips)
+            sl_pips[i] = max(0.0, down_f + spread_pips)
         elif down_move >= threshold_pips and down_move > up_move:
-            directions[i] = 0  # Down
-        # else: 1 (Sideways, already default)
+            directions[i] = 0  # Down (SELL): favorable=down, adverse=up
+            tp_pips[i] = max(0.0, down_f - spread_pips)
+            sl_pips[i] = max(0.0, up_f + spread_pips)
+        else:
+            directions[i] = 1  # Sideways (HOLD): dominant vs adverse excursion
+            tp_pips[i] = max(0.0, max(up_f, down_f) - spread_pips)
+            sl_pips[i] = max(0.0, min(up_f, down_f) + spread_pips)
 
     df = df.copy()
     df["direction"] = directions.tolist()
@@ -321,7 +307,7 @@ def pair_pip_size(pair: str) -> float:
         return 0.01
     if "XAU" in pair:
         return 0.1
-    if any(x in pair for x in ["US500", "USTEC", "GER40"]):
+    if any(x in pair for x in ["US500", "USTEC", "NAS100", "GER40", "DE40"]):
         return 1.0
     if "USOIL" in pair or "XAG" in pair:
         return 0.01

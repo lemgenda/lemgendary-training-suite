@@ -7,7 +7,8 @@ its historical key names and order; :meth:`ValAccumulators.snapshot` and
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import itertools
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field, fields
 from typing import Any
 
@@ -40,6 +41,11 @@ class ForexDirectionTotals:
     total_trades: int = 0
     winning_trades: int = 0
     total_forex_entropy: float = 0.0
+    calib_bin_counts: list[int] = field(default_factory=lambda: [0] * 10, metadata=_TRANSIENT)
+    calib_bin_correct: list[int] = field(default_factory=lambda: [0] * 10, metadata=_TRANSIENT)
+    calib_bin_conf_sum: list[float] = field(
+        default_factory=lambda: [0.0] * 10, metadata=_TRANSIENT
+    )
 
 
 @dataclass
@@ -203,3 +209,97 @@ class ValAccumulators:
         self.total_loss = float(saved.get("total_loss", 0.0))
         for group in self._groups():
             _restore_group(group, saved)
+
+    def transient_payload(self) -> dict[str, Any]:
+        """Return transient histogram counters not persisted in progress checkpoints."""
+        return {
+            "calib_bin_counts": list(self.direction.calib_bin_counts),
+            "calib_bin_correct": list(self.direction.calib_bin_correct),
+            "calib_bin_conf_sum": list(self.direction.calib_bin_conf_sum),
+            "total_rank_margin_loss": self.quality.total_rank_margin_loss,
+            "rank_margin_count": self.quality.rank_margin_count,
+        }
+
+    def restore_transient(self, saved: dict[str, Any]) -> None:
+        """Restore transient counters after DDP reduction."""
+        if "calib_bin_counts" in saved:
+            self.direction.calib_bin_counts = [int(v) for v in saved["calib_bin_counts"]]
+        if "calib_bin_correct" in saved:
+            self.direction.calib_bin_correct = [int(v) for v in saved["calib_bin_correct"]]
+        if "calib_bin_conf_sum" in saved:
+            self.direction.calib_bin_conf_sum = [float(v) for v in saved["calib_bin_conf_sum"]]
+        self.quality.total_rank_margin_loss = float(saved.get("total_rank_margin_loss", 0.0))
+        self.quality.rank_margin_count = int(saved.get("rank_margin_count", 0))
+
+
+_BOOL_KEYS = frozenset({"has_image_metrics", "has_forex_metrics", "fid_incomplete"})
+_LIST_KEYS = frozenset(
+    {
+        "trade_returns",
+        "trade_risk_multiples",
+        "quality_preds_list",
+        "quality_targets_list",
+        "face_confidences",
+        "face_ious",
+        "face_present",
+        "face_nme",
+    }
+)
+_SENTINEL = object()
+
+
+def merge_ddp_accumulators(
+    rank_payloads: Sequence[tuple[int, dict[str, Any], dict[str, Any]]],
+) -> tuple[int, dict[str, Any], dict[str, Any]]:
+    """Combine per-rank ``(step_count, snapshot, transient)`` payloads across DDP ranks.
+
+    Numeric scalar accumulators are summed, boolean flags OR-ed, calibration histograms
+    summed element-wise, and strided per-rank sample lists interleaved back into fold order.
+    """
+    if not rank_payloads:
+        return 0, {}, {}
+    total_steps = sum(int(step) for step, _, _ in rank_payloads)
+    first_snap = rank_payloads[0][1]
+    merged_snap: dict[str, Any] = {}
+    for key, val in first_snap.items():
+        if key in _BOOL_KEYS:
+            merged_snap[key] = any(bool(snap.get(key, False)) for _, snap, _ in rank_payloads)
+        elif key in _LIST_KEYS:
+            rank_lists = [list(snap.get(key, [])) for _, snap, _ in rank_payloads]
+            merged_snap[key] = [
+                item
+                for interleaved in itertools.zip_longest(*rank_lists, fillvalue=_SENTINEL)
+                for item in interleaved
+                if item is not _SENTINEL
+            ]
+        elif isinstance(val, int):
+            merged_snap[key] = sum(int(snap.get(key, 0)) for _, snap, _ in rank_payloads)
+        elif isinstance(val, float):
+            merged_snap[key] = sum(float(snap.get(key, 0.0)) for _, snap, _ in rank_payloads)
+        else:
+            merged_snap[key] = val
+
+    merged_trans: dict[str, Any] = {
+        "calib_bin_counts": [
+            sum(int(trans.get("calib_bin_counts", [0] * 10)[i]) for _, _, trans in rank_payloads)
+            for i in range(10)
+        ],
+        "calib_bin_correct": [
+            sum(int(trans.get("calib_bin_correct", [0] * 10)[i]) for _, _, trans in rank_payloads)
+            for i in range(10)
+        ],
+        "calib_bin_conf_sum": [
+            sum(
+                float(trans.get("calib_bin_conf_sum", [0.0] * 10)[i])
+                for _, _, trans in rank_payloads
+            )
+            for i in range(10)
+        ],
+        "total_rank_margin_loss": sum(
+            float(trans.get("total_rank_margin_loss", 0.0)) for _, _, trans in rank_payloads
+        ),
+        "rank_margin_count": sum(
+            int(trans.get("rank_margin_count", 0)) for _, _, trans in rank_payloads
+        ),
+    }
+    return total_steps, merged_snap, merged_trans

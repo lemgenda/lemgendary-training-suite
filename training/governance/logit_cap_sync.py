@@ -38,6 +38,10 @@ _ACTUATOR_KEYS: tuple[tuple[str, str], ...] = (
     ("emd_weight", "current_emd_weight"),
     ("ssim_weight", "current_ssim_weight"),
     ("lpips_weight", "current_lpips_weight"),
+    ("dir_weight", "current_dir_weight"),
+    ("mag_weight", "current_mag_weight"),
+    ("huber_delta", "current_huber_delta"),
+    ("conf_gate_str", "current_conf_gate_str"),
 )
 
 

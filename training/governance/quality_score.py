@@ -172,6 +172,20 @@ def weighted_quality_score(
     return score
 
 
+def _apply_forex_profit_gate(score: float, metrics: Mapping[str, Any]) -> float:
+    """Attenuate Forex quality scores when ProfitFactor < 1.0 so losing strategies cannot peak."""
+    raw_pf = metrics.get("profit_factor")
+    if raw_pf is None or score <= 0.0:
+        return score
+    try:
+        pf = float(raw_pf)
+    except (TypeError, ValueError):
+        return score
+    if math.isnan(pf) or math.isinf(pf) or pf >= 1.0:
+        return score
+    return score * (0.5 + 0.5 * max(0.0, pf))
+
+
 def score_metrics(metrics: Mapping[str, Any], targets: Mapping[str, Any], task_type: str) -> float:
     """The quality score of ``metrics`` (an epoch's readings or the SOTA targets)."""
     if uses_restoration_formula(task_type):
@@ -179,7 +193,10 @@ def score_metrics(metrics: Mapping[str, Any], targets: Mapping[str, Any], task_t
         if restoration is not None:
             return restoration
         return weighted_quality_score(metrics, targets, exclude=frozenset({"fid"}))
-    return weighted_quality_score(metrics, targets)
+    score = weighted_quality_score(metrics, targets)
+    if task_type in FOREX_TASKS:
+        return _apply_forex_profit_gate(score, metrics)
+    return score
 
 
 def measured_targets(
@@ -227,7 +244,9 @@ def csv_row_quality(row: Mapping[str, str], task_type: str) -> float | None:
     if task_type in FOREX_TASKS:
         forex = {key: row.get(column) for key, column in _FOREX_CSV_COLUMNS.items()}
         measured = {k: v for k, v in forex.items() if v not in ("", None)}
-        return weighted_quality_score(measured, measured) if measured else None
+        if not measured:
+            return None
+        return _apply_forex_profit_gate(weighted_quality_score(measured, measured), measured)
     for key in _CSV_QUALITY_KEYS:
         value = finite_number(row.get(key))
         if value is not None:

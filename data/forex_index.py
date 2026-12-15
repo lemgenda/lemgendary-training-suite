@@ -12,9 +12,17 @@ import numpy as np
 import pyarrow.parquet as pq
 
 from data.forex_shards import ParquetRowGroupCache, load_shard
-from data.forex_spec import ALIAS_PAIRS, PAIR_INDEX, PAIR_PIP_SCALE
+from data.forex_spec import (
+    ALIAS_PAIRS,
+    LEGACY_PAIR_SPREADS_PIPS,
+    PAIR_INDEX,
+    PAIR_PIP_SCALE,
+    PAIR_SPREADS_PIPS,
+)
 
 logger = logging.getLogger("lemtrain.data.forex_dataset")
+
+LABEL_HORIZON_BARS = 20
 
 _YEAR = re.compile(r"(20\d\d)")
 _META_COLUMNS = [
@@ -166,22 +174,90 @@ class ParquetStore:
     tf_align_tables: dict[tuple[str, int], np.ndarray] = field(default_factory=dict)
 
 
-def _matching_rows(meta: dict, selection: ForexSelection, yr_name: str):
+def _rectify_legacy_parquet_magnitudes(meta: dict[str, Any]) -> bool:
+    """Repair legacy SELL TP/SL inversion and tick-spread scaling on the fly.
+
+    Pre-fix Parquet builds recorded ``tp = max(0, up - old_spread)`` and
+    ``sl = max(0, down + old_spread)`` for both BUY and SELL, plus 10x broker-tick
+    spreads on metals/indices. Because ``sl`` was never zero-clamped on labelled bars,
+    ``down_move`` and ``up_move`` are vectorially recoverable when SELL median TP falls
+    far below SELL median SL. Returns True when rectification was applied.
+    """
+    y_dir = np.asarray(meta["y_dir"], dtype=np.int64)
+    raw_tp = np.asarray(meta["tp_pips"], dtype=np.float64)
+    raw_sl = np.asarray(meta["sl_pips"], dtype=np.float64)
+    sell_mask = (y_dir == 0) & ((raw_tp > 0.0) | (raw_sl > 0.0))
+    if not np.any(sell_mask):
+        return False
+
+    med_sell_tp = float(np.median(raw_tp[sell_mask]))
+    med_sell_sl = float(np.median(raw_sl[sell_mask]))
+    if med_sell_sl <= 0.0 or med_sell_tp >= 0.35 * med_sell_sl:
+        return False
+
+    pair_col = meta["pair"]
+    unique_pairs, inv = np.unique(pair_col, return_inverse=True)
+    old_lut = np.array(
+        [LEGACY_PAIR_SPREADS_PIPS.get(str(p), 2.0) for p in unique_pairs], dtype=np.float64
+    )
+    new_lut = np.array(
+        [PAIR_SPREADS_PIPS.get(str(p), 2.0) for p in unique_pairs], dtype=np.float64
+    )
+    old_spread = old_lut[inv]
+    new_spread = new_lut[inv]
+
+    labelled = (raw_tp > 0.0) | (raw_sl > 0.0)
+    down_move = np.where(labelled, np.maximum(0.0, raw_sl - old_spread), 0.0)
+    up_move = np.where(
+        labelled,
+        np.where(raw_tp > 0.0, raw_tp + old_spread, 0.5 * old_spread),
+        0.0,
+    )
+
+    is_buy = y_dir == 2
+    is_sell = y_dir == 0
+    dom_move = np.maximum(up_move, down_move)
+    adv_move = np.minimum(up_move, down_move)
+
+    favorable = np.where(is_buy, up_move, np.where(is_sell, down_move, dom_move))
+    adverse = np.where(is_buy, down_move, np.where(is_sell, up_move, adv_move))
+
+    new_tp = np.where(labelled, np.maximum(0.0, favorable - new_spread), 0.0)
+    new_sl = np.where(labelled, np.maximum(0.0, adverse + new_spread), 0.0)
+    meta["tp_pips"] = new_tp.astype(np.float32)
+    meta["sl_pips"] = new_sl.astype(np.float32)
+    return True
+
+
+def _matching_rows(
+    meta: dict,
+    selection: ForexSelection,
+    yr_name: str,
+    purge_tail_bars: int = 0,
+):
     """Index entries plus per-``(pair, tf, year)`` row and timestamp lists of a Parquet year."""
     pair_set = set(selection.pairs)
     tf_set = set(selection.active_timeframes)
     ts_arr = meta["timestamp"]
-    entries = []
+    entries_by_key: dict[tuple[str, int], list[tuple]] = {}
     tf_rows: dict[tuple, list] = {}
     tf_ts: dict[tuple, list] = {}
     for r, p_val in enumerate(meta["pair"]):
         p = str(p_val)
         tf = int(meta["timeframe"][r])
         if p in pair_set and tf in tf_set:
-            entries.append((PAIR_INDEX.get(p, 0), tf, ("parquet", yr_name), r))
+            entry = (PAIR_INDEX.get(p, 0), tf, ("parquet", yr_name), r)
+            entries_by_key.setdefault((p, tf), []).append(entry)
             tf_key = (p, tf, yr_name)
             tf_rows.setdefault(tf_key, []).append(r)
             tf_ts.setdefault(tf_key, []).append(ts_arr[r])
+
+    entries: list[tuple] = []
+    for series_entries in entries_by_key.values():
+        if purge_tail_bars > 0 and len(series_entries) > purge_tail_bars:
+            entries.extend(series_entries[:-purge_tail_bars])
+        else:
+            entries.extend(series_entries)
     return entries, tf_rows, tf_ts
 
 
@@ -222,9 +298,14 @@ class ForexIndexMixin:
             sources.scan_kaggle_input()
 
         if len(sources):
-            for yr_name in sources.target_years(self.selection.fold, self.selection.is_train):
+            target_yrs = sources.target_years(self.selection.fold, self.selection.is_train)
+            boundary_yr = target_yrs[-1] if (self.selection.is_train and target_yrs) else None
+            for yr_name in target_yrs:
+                purge = LABEL_HORIZON_BARS if yr_name == boundary_yr else 0
                 if yr_name in sources.parquet:
-                    self._index_parquet_year(yr_name, sources.parquet[yr_name])
+                    self._index_parquet_year(
+                        yr_name, sources.parquet[yr_name], purge_tail_bars=purge
+                    )
                 else:
                     self._index_year_dir(yr_name, sources.dirs.get(yr_name))
         else:
@@ -243,7 +324,9 @@ class ForexIndexMixin:
                 f"(Fold: {self.selection.fold})."
             )
 
-    def _index_parquet_year(self, yr_name: str, p_path: str) -> None:
+    def _index_parquet_year(
+        self, yr_name: str, p_path: str, *, purge_tail_bars: int = 0
+    ) -> None:
         """Index the matching rows of one Parquet year and its per-timeframe row lists."""
         cache = ParquetRowGroupCache(p_path)
         self.parquet_store.caches[yr_name] = cache
@@ -251,6 +334,7 @@ class ForexIndexMixin:
         meta = {col: meta_tbl[col].to_numpy() for col in _META_COLUMNS if col != "pair"}
         pair_col = meta_tbl["pair"].to_numpy(zero_copy_only=False)
         meta = {"pair": pair_col, **meta}
+        _rectify_legacy_parquet_magnitudes(meta)
         meta["rg_of_row"] = cache.row_group_of_rows()
         unique_pairs, inv = np.unique(pair_col, return_inverse=True)
         scale_lut = np.array(
@@ -259,7 +343,9 @@ class ForexIndexMixin:
         meta["pip_scale"] = scale_lut[inv]
         self.parquet_store.meta[yr_name] = meta
 
-        entries, tf_rows, tf_ts = _matching_rows(meta, self.selection, yr_name)
+        entries, tf_rows, tf_ts = _matching_rows(
+            meta, self.selection, yr_name, purge_tail_bars=purge_tail_bars
+        )
         self._index.extend(entries)
 
         for tf_key, rows in tf_rows.items():

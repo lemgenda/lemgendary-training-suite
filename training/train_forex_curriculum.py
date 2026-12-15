@@ -299,6 +299,41 @@ def _resolve_active_folds(project_root: str, args: argparse.Namespace) -> list:
     return active_folds
 
 
+def _reconcile_state_from_metrics_csv(cur: _Curriculum) -> None:
+    """Mark folds completed when ``metrics.csv`` records epochs in a strictly later fold."""
+    metrics_path = os.path.join(os.path.dirname(cur.paths.ckpt_dir), "metrics.csv")
+    if not os.path.isfile(metrics_path):
+        return
+    try:
+        with open(metrics_path, "r", encoding="utf-8") as mf:
+            rows = list(csv.DictReader(mf))
+    except (OSError, csv.Error) as csv_err:
+        logger.debug("Could not read %s for fold reconciliation: %s", metrics_path, csv_err)
+        return
+    max_ep_by_fold: dict[int, int] = {}
+    for row in rows:
+        try:
+            f_val = int(float(row.get("Fold") or 0))
+            ep_val = int(float(row.get("Epoch") or 0))
+        except (ValueError, TypeError):
+            continue
+        if f_val > 0 and ep_val > 0:
+            max_ep_by_fold[f_val] = max(max_ep_by_fold.get(f_val, 0), ep_val)
+    if not max_ep_by_fold:
+        return
+    highest_fold = max(max_ep_by_fold)
+    changed = False
+    for f_val, max_ep in sorted(max_ep_by_fold.items()):
+        if f_val >= highest_fold:
+            continue
+        fold_key = f"fold_{f_val}"
+        if not cur.state.get(fold_key, {}).get("completed", False):
+            cur.state[fold_key] = {"completed": True, "finished_at": max_ep}
+            changed = True
+    if changed:
+        cur.save_state()
+
+
 def _skip_if_completed(cur: _Curriculum, fold: int) -> bool:
     """Return True (and mark the state) when ``fold`` already finished in an earlier run."""
     fold_key = f"fold_{fold}"
@@ -588,6 +623,8 @@ def main():
     )
 
     print(f" [ORCHESTRATOR] Active Walk-Forward Folds: {cur.active_folds}")
+    if not getattr(args, "clean", False):
+        _reconcile_state_from_metrics_csv(cur)
     _clear_stale_deadline_marker(ckpt_dir)
 
     for fold in cur.active_folds:

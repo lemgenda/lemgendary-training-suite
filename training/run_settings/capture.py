@@ -122,6 +122,9 @@ def epoch_settings(inputs: SettingsInputs) -> dict[str, Any]:
         target_eff = cli_batch
     else:
         target_eff = base_eff
+    model_sched = info.get("lr_schedule") or info.get("scheduler") or {}
+    sched_dict = dict(model_sched) if isinstance(model_sched, Mapping) else {}
+    merged_sched = {**dict(config.get("scheduler") or {}), **sched_dict}
     return {
         LOCALITY: LocalityConfig.from_config(config).as_dict(),
         BATCH: {
@@ -130,7 +133,7 @@ def epoch_settings(inputs: SettingsInputs) -> dict[str, Any]:
             "accumulation_steps": cfg_acc,
         },
         LR_SCHEDULE: {
-            "scheduler": dict(config.get("scheduler") or {}),
+            "scheduler": merged_sched,
             "lr": base_learning_rate(config, getattr(args, "lr", None)),
             "total_epochs": int(inputs.total_epochs),
         },

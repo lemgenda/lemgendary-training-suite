@@ -11,7 +11,8 @@ import numpy as np
 
 from training.registry.forex_risk import DEFAULT_RISK_PER_TRADE, risk_per_trade
 from training.training.face_detection_metrics import face_detection_results
-from training.training.forex_equity import max_drawdown_pct
+from training.training.forex_calibration import ece_from_histogram
+from training.training.forex_equity import portfolio_basket_series, portfolio_drawdown_pct
 from training.training.val_accumulators import ForexTradeTotals, ValAccumulators
 from training.training.val_metrics import METRIC_ERRORS
 
@@ -60,7 +61,12 @@ def trade_stats(
     if len(trade_returns) == 0:
         return None
     returns_arr = np.array(trade_returns, dtype=np.float64)
-    sharpe, sortino = _risk_ratios(returns_arr)
+    risk_series = (
+        portfolio_basket_series(risk_multiples)
+        if len(risk_multiples) == len(trade_returns)
+        else portfolio_basket_series(returns_arr)
+    )
+    sharpe, sortino = _risk_ratios(risk_series)
     if len(risk_multiples) != len(trade_returns):
         logger.warning(
             "Equity curve covers %d of %d simulated trades (trades without a positive "
@@ -72,7 +78,7 @@ def trade_stats(
         profit_factor=float(_profit_factor(returns_arr)),
         sharpe_ratio=float(sharpe),
         sortino_ratio=float(sortino),
-        max_drawdown=max_drawdown_pct(risk_multiples, risk),
+        max_drawdown=portfolio_drawdown_pct(risk_multiples, risk),
     )
 
 
@@ -209,6 +215,15 @@ def _forex_results(acc: ValAccumulators, results: dict[str, float], risk: float)
             "dir_entropy": totals.total_forex_entropy / samples,
         }
     )
+    if sum(totals.calib_bin_counts) > 0:
+        results["dir_ece"] = round(
+            ece_from_histogram(
+                totals.calib_bin_counts,
+                totals.calib_bin_correct,
+                totals.calib_bin_conf_sum,
+            ),
+            4,
+        )
     stats = trade_stats(acc.trades.trade_returns, acc.trades.trade_risk_multiples, risk)
     if totals.total_trades <= 0 or stats is None:
         logger.warning(

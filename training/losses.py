@@ -107,13 +107,15 @@ class ForexLossWeights:
     focal_gamma: float = 2.0
     label_smoothing: float = 0.05
     use_pinball_loss: bool = False
-    pinball_quantiles: tuple[float, ...] = (0.1, 0.5, 0.9)
+    pinball_quantiles: tuple[float, ...] = (0.45, 0.55)
 
 
 def pinball_loss(
     preds: torch.Tensor,
     targets: torch.Tensor,
     tau: float = 0.5,
+    *,
+    reduction: str = "mean",
 ) -> torch.Tensor:
     """Asymmetric quantile/pinball loss function for non-stationary financial series.
 
@@ -121,7 +123,11 @@ def pinball_loss(
     Penalizes under/over estimations asymmetrically according to target quantile tau.
     """
     diff = targets - preds
-    loss = torch.max(tau * diff, (tau - 1.0) * diff)
+    loss = torch.maximum(tau * diff, (tau - 1.0) * diff)
+    if reduction == "none":
+        return loss
+    if reduction == "sum":
+        return loss.sum()
     return loss.mean()
 
 
@@ -173,17 +179,26 @@ class ForexDualLoss(nn.Module):
     @property
     def direction_weight(self) -> float:
         """Weight for Focal loss component."""
-        return self.weights.direction_weight
+        val = self.stab.get("dir_weight") if self.stab else None
+        return float(val) if val is not None else self.weights.direction_weight
 
     @property
     def magnitude_weight(self) -> float:
         """Weight for Huber loss component."""
-        return self.weights.magnitude_weight
+        val = self.stab.get("mag_weight") if self.stab else None
+        return float(val) if val is not None else self.weights.magnitude_weight
 
     @property
     def huber_delta(self) -> float:
         """Huber transition delta threshold."""
-        return self.weights.huber_delta
+        val = self.stab.get("huber_delta") if self.stab else None
+        return float(val) if val is not None else self.weights.huber_delta
+
+    @property
+    def conf_gate_strength(self) -> float:
+        """Exponent scaling directional conviction weighting on magnitude regression."""
+        val = self.stab.get("conf_gate_str") if self.stab else None
+        return float(val) if val is not None else 1.0
 
     @property
     def focal_gamma(self) -> float:
@@ -224,26 +239,45 @@ class ForexDualLoss(nn.Module):
         dir_logits = self._stabilize(dir_logits)
         dir_loss = self._focal_direction_loss(dir_logits, labels["direction"])  # [B] long target
 
-        # Confidence gate: high-entropy bars get lower magnitude weight
-        conf_gate = _confidence_gate(
-            dir_logits, float(getattr(self, "conf_gate_strength", 1.0))
+        # Directional conviction gate: mask out Sideways (HOLD) bars so zero-TP
+        # consolidations do not collapse MagnitudeHead predictions.
+        conf_gate = _directional_magnitude_gate(
+            dir_logits, labels["direction"], self.conf_gate_strength
         )  # [B]
 
-        # Clamp magnitude predictions before Huber to prevent runaway pip gradients
+        # Clamp magnitude predictions before Huber/pinball to prevent runaway pip gradients
         mag_pred_clamped = torch.clamp(pred["magnitude"], max=self.max_pips)  # [B, 2]
+        mag_target = labels["magnitude"]
 
-        # Huber or asymmetric pinball loss for magnitude, gated by direction confidence
         if self.use_pinball_loss:
-            pinball_terms = [
-                pinball_loss(mag_pred_clamped, labels["magnitude"], tau=q)
-                for q in self.pinball_quantiles
-            ]
-            mag_loss = torch.stack(pinball_terms).mean(dim=0) * conf_gate.mean()
+            if len(self.pinball_quantiles) == 2 and mag_pred_clamped.shape[-1] == 2:
+                tp_err = pinball_loss(
+                    mag_pred_clamped[:, 0],
+                    mag_target[:, 0],
+                    tau=float(self.pinball_quantiles[0]),
+                    reduction="none",
+                )
+                sl_err = pinball_loss(
+                    mag_pred_clamped[:, 1],
+                    mag_target[:, 1],
+                    tau=float(self.pinball_quantiles[1]),
+                    reduction="none",
+                )
+                per_sample_err = 0.5 * (tp_err + sl_err)
+            else:
+                pinball_terms = [
+                    pinball_loss(
+                        mag_pred_clamped, mag_target, tau=float(q), reduction="none"
+                    ).mean(dim=-1)
+                    for q in self.pinball_quantiles
+                ]
+                per_sample_err = torch.stack(pinball_terms, dim=0).mean(dim=0)
         else:
-            huber = F.smooth_l1_loss(
-                mag_pred_clamped, labels["magnitude"], reduction="none", beta=self.huber_delta
-            )  # [B, 2]
-            mag_loss = (huber.mean(dim=1) * conf_gate).mean()
+            per_sample_err = F.smooth_l1_loss(
+                mag_pred_clamped, mag_target, reduction="none", beta=self.huber_delta
+            ).mean(dim=-1)  # [B]
+
+        mag_loss = (per_sample_err * conf_gate).sum() / conf_gate.sum().clamp(min=1e-4)
 
         return self.direction_weight * dir_loss + self.magnitude_weight * mag_loss
 
@@ -261,16 +295,36 @@ class ForexDualLoss(nn.Module):
     def _focal_direction_loss(
         self, dir_logits: torch.Tensor, dir_target: torch.Tensor
     ) -> torch.Tensor:
-        """Focal loss for direction: down-weights easy Sideways, focuses on hard Buy/Sell."""
+        """Focal loss for direction: true softmax ``pt`` modulates unweighted smoothed CE."""
+        log_probs = F.log_softmax(dir_logits, dim=-1)
+        pt = (
+            log_probs.gather(1, dir_target.unsqueeze(1))
+            .squeeze(1)
+            .exp()
+            .clamp(1e-6, 1.0 - 1e-6)
+        )
         ce_loss = F.cross_entropy(
             dir_logits,
             dir_target,
-            weight=self.class_weights.to(dir_logits.device),
             reduction="none",
             label_smoothing=self.label_smoothing,
         )
-        pt = torch.exp(-ce_loss)
-        return (((1.0 - pt) ** self.focal_gamma) * ce_loss).mean()
+        alpha_t = self.class_weights.to(device=dir_logits.device, dtype=dir_logits.dtype)[
+            dir_target
+        ]
+        return (alpha_t * ((1.0 - pt) ** self.focal_gamma) * ce_loss).mean()
+
+
+def _directional_magnitude_gate(
+    dir_logits: torch.Tensor, dir_target: torch.Tensor, strength: float
+) -> torch.Tensor:
+    """Gate magnitude regression onto directional bars weighted by non-HOLD conviction."""
+    with torch.no_grad():
+        probs = torch.softmax(dir_logits, dim=-1)  # [B, 3]
+        dir_conviction = (1.0 - probs[:, 1]).clamp(0.05, 1.0) ** max(0.0, strength)
+        hold_floor = torch.full_like(dir_conviction, 0.02)
+        target_mask = torch.where(dir_target != 1, torch.ones_like(dir_conviction), hold_floor)
+        return target_mask * dir_conviction  # [B]
 
 
 def _confidence_gate(dir_logits: torch.Tensor, strength: float) -> torch.Tensor:
@@ -392,10 +446,11 @@ class FocalLoss(nn.Module):
 
     def forward(self, pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         """Return the mean focal-weighted cross-entropy of ``pred`` logits vs ``target``."""
+        log_probs = F.log_softmax(pred, dim=-1)
+        pt = log_probs.gather(1, target.unsqueeze(1)).squeeze(1).exp().clamp(1e-6, 1.0 - 1e-6)
         ce_loss = F.cross_entropy(
             pred, target, reduction="none", label_smoothing=self.label_smoothing
         )
-        pt = torch.exp(-ce_loss)
         focal_loss = ((1.0 - pt) ** self.gamma) * ce_loss
         return focal_loss.mean()
 

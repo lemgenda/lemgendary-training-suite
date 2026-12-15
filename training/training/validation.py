@@ -15,10 +15,12 @@ from functools import partial
 from typing import Any
 
 import torch
+import torch.distributed as dist
 
 from training.cloud.session_deadline import SessionDeadlineReached
 from training.data.resumable_sampler import resume_start_batch
 from training.hardware.device_memory import is_out_of_memory, release_device_memory
+from training.registry.forex_risk import min_confidence
 from training.training.amp import get_autocast_context
 from training.training.context import TrainingContext
 from training.training.epoch import _unpack_batch, invoke_model_forward
@@ -31,7 +33,7 @@ from training.training.step_progress import (
     progress_save_agreed,
     resume_iteration,
 )
-from training.training.val_accumulators import ValAccumulators
+from training.training.val_accumulators import ValAccumulators, merge_ddp_accumulators
 from training.training.val_metrics import BATCH_METRICS, LIGHT_BATCH_METRICS, ValBatch
 from training.training.val_summary import is_llm, summarize
 
@@ -89,9 +91,33 @@ class _ValidationPass:
             flush=True,
         )
         saved = getattr(self.ctx.state.resume_state, "val_accumulators", {})
-        if saved:
+        if saved and (not self._is_sharded_ddp() or is_main_process()):
             self.acc.restore(saved)
             self.step_count = resume_step
+
+    def _is_sharded_ddp(self) -> bool:
+        """True when validation is sharded across multiple active DDP ranks."""
+        sampler = getattr(self.loader, "batch_sampler", None)
+        return (
+            dist.is_available()
+            and dist.is_initialized()
+            and dist.get_world_size() > 1
+            and int(getattr(sampler, "world_size", 1)) > 1
+        )
+
+    def reduce_ddp(self) -> int:
+        """All-gather and merge rank accumulators when sharded across DDP; return total steps."""
+        if not self._is_sharded_ddp():
+            return self.step_count
+        world = dist.get_world_size()
+        gathered: list[Any] = [None] * world
+        local_pkg = (self.step_count, self.acc.snapshot(), self.acc.transient_payload())
+        dist.all_gather_object(gathered, local_pkg)
+        total_steps, merged_snap, merged_trans = merge_ddp_accumulators(gathered)
+        self.acc.restore(merged_snap)
+        self.acc.restore_transient(merged_trans)
+        self.step_count = total_steps
+        return total_steps
 
     def forward(self, inputs: Any, targets: Any, task_idx: Any) -> tuple[Any, Any]:
         """Return ``(preds, loss)`` for one batch under autocast."""
@@ -211,6 +237,7 @@ class _ValidationPass:
             device=ctx.hardware.device_info.device,
             governor=ctx.governance.governor,
             labels=labels,
+            min_confidence=min_confidence(ctx.run.model_info),
         )
 
 
@@ -270,7 +297,9 @@ def validate_one_epoch(
 
             run.step(batch_idx, batch, heavy=batch_idx % heavy_stride == 0)
             if loader is None and deadline_reached(ctx, batch_idx + 1):
+                run.reduce_ddp()
                 run.save_progress(force=True)
                 raise SessionDeadlineReached(epoch, "val", run.step_count)
 
-    return summarize(ctx, run.acc, run.step_count, time.time() - run.clock.start_time)
+    total_steps = run.reduce_ddp()
+    return summarize(ctx, run.acc, total_steps, time.time() - run.clock.start_time)

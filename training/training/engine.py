@@ -16,6 +16,7 @@ from typing import Any, NamedTuple
 
 import torch
 import torch.distributed as dist
+from torch.optim.lr_scheduler import ReduceLROnPlateau
 from torch.utils.data import Sampler
 from torch.utils.data.distributed import DistributedSampler
 
@@ -832,6 +833,18 @@ def _run_epoch(
         dist.broadcast_object_list(synced, src=0)
         train_metrics, val_metrics = synced[0], synced[1]
     score = _score_epoch(ctx, train_metrics, val_metrics)
+    if (
+        ctx.models.scheduler is not None
+        and isinstance(ctx.models.scheduler, ReduceLROnPlateau)
+        and not (ctx.governance.swa is not None and ctx.governance.swa.owns_lr(epoch))
+    ):
+        plateau_metric = (
+            score.current_quality
+            if getattr(ctx.models.scheduler, "mode", "min") == "max"
+            else score.current_loss
+        )
+        if plateau_metric is not None and math.isfinite(float(plateau_metric)):
+            ctx.models.scheduler.step(float(plateau_metric))
     score.is_best = score.unmeasured is None and ctx.governance.sota_tracker.record_epoch(
         current_quality=score.current_quality,
         current_loss=score.current_loss,

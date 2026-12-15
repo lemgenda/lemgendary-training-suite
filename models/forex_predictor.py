@@ -319,6 +319,7 @@ class ForexArch:
     dropout: float = 0.1
     tf_dropout: float = 0.15
     in_features: int = FOREX_FEATURES_PER_BAR
+    use_revin: bool = False
 
 
 def _forex_layers(arch: ForexArch, active_timeframes: list, num_pairs: int) -> dict[str, nn.Module]:
@@ -502,6 +503,19 @@ class ForexPredictor(nn.Module):
         pair_idx = pair_idx.clamp(min=0, max=self.num_pairs - 1)
         return pair_idx
 
+    def _normalize_window(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply parameter-free causal instance normalization to non-cyclical channels."""
+        if not self.arch.use_revin or x.shape[-1] < 14:
+            return x
+        prefix = x[..., :10]
+        sess = x[..., 10:12]
+        suffix = x[..., 12:]
+        cont = torch.cat([prefix, suffix], dim=-1)
+        mean = cont.mean(dim=1, keepdim=True)
+        std = cont.std(dim=1, unbiased=False, keepdim=True).clamp(min=1e-5)
+        cont_norm = ((cont - mean) / std).clamp(-10.0, 10.0)
+        return torch.cat([cont_norm[..., :10], sess, cont_norm[..., 10:]], dim=-1)
+
     def _encode_timeframes(self, tf_inputs: dict, pair_emb: torch.Tensor) -> list[torch.Tensor]:
         """Encode each active timeframe with its pair-conditioned TCN, in rung order."""
         tf_feats = []
@@ -519,7 +533,7 @@ class ForexPredictor(nn.Module):
                     f"Encoder keys: {list(self.encoders.keys())}"
                 )
 
-            tf_feats.append(self.encoders[encoder_key](val, pair_emb))
+            tf_feats.append(self.encoders[encoder_key](self._normalize_window(val), pair_emb))
         return tf_feats
 
     def forward(

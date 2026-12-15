@@ -143,3 +143,22 @@ class CalibrationEvaluator:
             brier_score=brier,
             bins=bins,
         )
+
+
+def ece_from_histogram(
+    counts: Sequence[int],
+    correct: Sequence[int],
+    conf_sums: Sequence[float],
+) -> float:
+    """Compute O(1)-memory Expected Calibration Error from 10-bin running histograms."""
+    total = sum(int(c) for c in counts)
+    if total <= 0:
+        return 0.0
+    ece = 0.0
+    for c_i, ok_i, conf_i in zip(counts, correct, conf_sums, strict=True):
+        cnt = int(c_i)
+        if cnt > 0:
+            avg_acc = float(ok_i) / float(cnt)
+            avg_conf = float(conf_i) / float(cnt)
+            ece += (float(cnt) / float(total)) * abs(avg_acc - avg_conf)
+    return float(ece)
