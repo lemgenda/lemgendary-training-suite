@@ -25,6 +25,23 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.272] - 2026-12-15
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] `BatchNorm` Micro-Batch Statistics Drift Under Gradient
+  Accumulation (`upn_v2`)** (`training/training/epoch.py`,
+  `unified_models_v2.yaml`)
+  - **Root Cause**: Mixing Kaggle large-batch epochs (`256-1024`) with local
+    4 GB micro-batches (`16-32` with `accumulation_steps` `32-64`) updated
+    `BatchNorm2d` running mean/variance per micro-batch, spiking `MAE` by
+    `35-45%`.
+  - **Remediation**: Added `_sync_batchnorm_momentum()` in `train_one_epoch()`
+    and `relieve_oom()` to scale `BatchNorm` momentum inversely with
+    `accumulation_steps` and freeze `BatchNorm` in `.eval()` mode when
+    physical `batch_size < 64`; tightened `upn_v2.sota_targets.mae` to
+    `0.035`.
+
 ### [v16.9.271] - 2026-12-15
 
 #### Features & Architecture

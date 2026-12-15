@@ -212,6 +212,11 @@ class _TrainingPass:
                 current_batch=curr_b if gov_b <= 0 else None
             )
             ctx.data.accumulation_steps = new_acc
+            _sync_batchnorm_momentum(
+                ctx.models.model,
+                new_acc,
+                getattr(ctx.data.train_loader, "batch_size", None),
+            )
         else:
             release_device_memory("train OOM relief")
         print(
@@ -335,11 +340,20 @@ _BN_BASE_MOMENTUM: weakref.WeakKeyDictionary[torch.nn.Module, float] = (
 )
 
 
-def _sync_batchnorm_momentum(model: torch.nn.Module, accumulation_steps: int) -> None:
-    """Scale BatchNorm momentum inversely with ``accumulation_steps`` for micro-batch stability."""
+def _sync_batchnorm_momentum(
+    model: torch.nn.Module,
+    accumulation_steps: int,
+    batch_size: int | None = None,
+) -> None:
+    """Scale BatchNorm momentum with ``accumulation_steps`` and freeze on small micro-batches."""
     steps = max(1, int(accumulation_steps or 1))
+    freeze_bn = batch_size is not None and 0 < int(batch_size) < 64
     for module in model.modules():
         if isinstance(module, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d, torch.nn.BatchNorm3d)):
+            if freeze_bn:
+                module.eval()
+            else:
+                module.train()
             if module.momentum is None:
                 continue
             base = _BN_BASE_MOMENTUM.get(module)
@@ -365,7 +379,11 @@ def train_one_epoch(
         dict[str, float]: Telemetry dictionary containing loss, lr, grad_norm, and elapsed time.
     """
     ctx.models.model.train()
-    _sync_batchnorm_momentum(ctx.models.model, ctx.data.accumulation_steps)
+    _sync_batchnorm_momentum(
+        ctx.models.model,
+        ctx.data.accumulation_steps,
+        getattr(ctx.data.train_loader, "batch_size", None),
+    )
     run = _TrainingPass(ctx, epoch)
     run.resume()
 
