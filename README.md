@@ -25,6 +25,14 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.276] - 2026-12-16
+
+- **[FIX] ForexDualLoss Anti-HOLD-Collapse Class Weights**
+  (`training/losses.py`)
+  - Strengthened `ForexDualLoss.class_weights` from `[1.3, 0.7, 1.3]` to
+    `[1.6, 0.5, 1.6]` (`Down`/`Up` 3.2x `Sideways`) to prevent majority-class
+    `HOLD` collapse on Fold 3+.
+
 ### [v16.9.275] - 2026-12-16
 
 #### Pathologies & Remediations

@@ -173,8 +173,8 @@ class ForexDualLoss(nn.Module):
         self.max_pips = 100.0
         self.stab = stabilizers or {}
         # Asymmetric class weights: stronger Sideways penalty to prevent collapse
-        # Weight vector: [Down=1.3, Sideways=0.7, Up=1.3]
-        self.register_buffer("class_weights", torch.tensor([1.3, 0.7, 1.3]))
+        # Weight vector: [Down=1.6, Sideways=0.5, Up=1.6]
+        self.register_buffer("class_weights", torch.tensor([1.6, 0.5, 1.6]))
 
     @property
     def direction_weight(self) -> float:
