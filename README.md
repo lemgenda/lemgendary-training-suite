@@ -25,6 +25,16 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.274] - 2026-12-16
+
+#### Features & Architecture
+
+- **[FEAT] 2x Non-LLM Validation & Test Batch Sizing** (`training/core_loop.py`)
+  - **Mechanism**: `build_data()` now sizes `val_loader` and `test_loader` at
+    `2 * batch_size` for non-LLM models (or explicit `val_batch_size`),
+    halving validation batch count and DataLoader overhead under
+    `torch.no_grad()`.
+
 ### [v16.9.273] - 2026-12-15
 
 #### Pathologies & Remediations

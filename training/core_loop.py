@@ -510,8 +510,12 @@ def build_data(spec: RunSpec, governor: Any, raw_model: Any, batch_size: int):
         batch_size=batch_size,
         sample_fraction=sample_fraction,
     )
-    val_loader = build_val_loader_for(spec, val_ds, batch_size)
-    test_loader = build_val_loader_for(spec, test_ds, batch_size) if test_ds else None
+    val_bs = int(
+        spec.model_info.get("val_batch_size")
+        or (batch_size * 2 if spec.task_type not in ("text_instruction", "llm") else batch_size)
+    )
+    val_loader = build_val_loader_for(spec, val_ds, val_bs)
+    test_loader = build_val_loader_for(spec, test_ds, val_bs) if test_ds else None
     return data, val_loader, test_loader
 
 
