@@ -134,7 +134,10 @@ def _resilient_replace(
 
 def safe_atomic_save(payload: Any, path: Path | str, min_free_gb: float = 5.0) -> bool:
     """Save an object to disk atomically via a temporary file with disk headroom checking."""
-    target_path = Path(path).resolve()
+    raw_path = Path(path)
+    if raw_path.is_symlink():
+        raw_path.unlink()
+    target_path = raw_path.resolve()
     parent_dir = target_path.parent
     parent_dir.mkdir(parents=True, exist_ok=True)
 

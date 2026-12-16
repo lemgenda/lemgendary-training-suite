@@ -25,6 +25,21 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.273] - 2026-12-15
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] Kaggle Read-Only `/kaggle/input` Checkpoint Symlink
+  Write Failure** (`training/notebooks/cells/model.py`,
+  `training/checkpoint/manager.py`)
+  - **Root Cause**: The Kaggle recovery cell symlinked `/kaggle/input/...`
+    checkpoints into `/kaggle/working/.../checkpoints/`, and
+    `safe_atomic_save()` followed the symlink via `Path(path).resolve()`,
+    failing intra-epoch saves with `Read-only file system`.
+  - **Remediation**: Replaced `os.symlink()` with `shutil.copy2()` in
+    `cells/model.py` and unlinked symlinks before `.resolve()` in
+    `safe_atomic_save()`.
+
 ### [v16.9.272] - 2026-12-15
 
 #### Pathologies & Remediations
