@@ -29,7 +29,9 @@ from training.cloud.model_metadata import (
     VariationSection,
 )
 from training.cloud.variations import (
+    ALL_KNOWN_VARIATIONS,
     ONNX_FP16,
+    ONNX_GENAI,
     ONNX_INT8,
     PT_SUFFIX,
     PYTORCH_DEFAULT,
@@ -255,7 +257,12 @@ class KaggleMetadataService:
         stem = spec.filename or model_key
         variations: dict[str, VariationSection] = {}
         base_handle = f"{owner}/{slug}/pytorch/default"
-        for variation in VARIATIONS:
+        is_llm = spec.category == "llm" or getattr(spec, "dataset_type", "") in (
+            "text_instruction",
+            "llm",
+        )
+        pool = ALL_KNOWN_VARIATIONS if is_llm else VARIATIONS
+        for variation in pool:
             is_base = variation is PYTORCH_DEFAULT
             variations[variation.key] = VariationSection(
                 overview=self._variation_overview(spec, variation),
@@ -398,6 +405,11 @@ class KaggleMetadataService:
                 f"ONNX 8-bit integer quantized (INT8) computational graph ({stem}_INT8.onnx) for "
                 f"{spec.name}. Engineered for compact edge and CPU/GPU inference under 1.6 GB."
             )
+        if variation is ONNX_GENAI:
+            return (
+                f"ONNX Runtime GenAI INT8 KV-cache bundle (model.onnx) for {spec.name}. "
+                "Engineered for fast local CPU autoregressive token generation."
+            )
         return (
             f"ONNX full-precision (FP32) computational graph ({stem}_FP32.onnx) for {spec.name}. "
             "Engineered for high-precision validation and broad hardware compatibility. "
@@ -431,6 +443,16 @@ class KaggleMetadataService:
                 + "".join(payload.pt_load_source("model_path", '"cpu"'))
                 + "# pt_model: the pickled nn.Module (None for weights-only files); "
                 "state: the weights\n"
+                "```\n"
+            )
+        if variation is ONNX_GENAI:
+            return (
+                "```python\n"
+                "import kagglehub\n"
+                "import onnxruntime_genai as og\n\n"
+                f'path = kagglehub.model_download("{handle}")\n'
+                "model = og.Model(path)\n"
+                "tokenizer = og.Tokenizer(model)\n"
                 "```\n"
             )
         file_name = variation_files(variation, stem)[0]

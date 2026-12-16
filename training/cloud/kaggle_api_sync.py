@@ -21,7 +21,7 @@ from training.cloud.credentials import resolve_kaggle_credentials
 from training.cloud.errors import KAGGLE_API_ERRORS
 from training.cloud.kaggle_client import authenticated_kaggle_api
 from training.cloud.model_metadata import ModelMetadata
-from training.cloud.variations import VARIATIONS, KaggleVariation
+from training.cloud.variations import ALL_KNOWN_VARIATIONS, KaggleVariation
 from training.ecosystem import kaggle_collaborators
 from training.utils.lazy_imports import load_kaggle_iam
 
@@ -176,7 +176,7 @@ class KaggleApiSyncService:
 
         _sync_model_metadata(api, metadata, full_model_ref, results)
         # Instance-level variation metadata sync (create or update overview/usage/license/etc)
-        for variation in VARIATIONS:
+        for variation in ALL_KNOWN_VARIATIONS:
             if variation.key in metadata.variations:
                 self._sync_variation(api, metadata, variation, full_model_ref, results)
 

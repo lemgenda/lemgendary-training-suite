@@ -25,6 +25,18 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.275] - 2026-12-16
+
+#### Pathologies & Remediations
+
+- **[PATHOLOGY-NEW] Missing `onnx/int8` & `onnx/genai` Kaggle Metadata
+  Descriptions for LLMs** (`training/cloud/metadata_generator.py`)
+  - **Root Cause**: `_variation_sections()` only iterated the 4 core
+    `VARIATIONS`, and `variation_overview()` / `variation_usage()` lacked
+    `ONNX_GENAI` branches.
+  - **Remediation**: Iterated `ALL_KNOWN_VARIATIONS` for LLM specs and added
+    `ONNX_GENAI` overview and `onnxruntime_genai` usage snippets.
+
 ### [v16.9.274] - 2026-12-16
 
 #### Features & Architecture
