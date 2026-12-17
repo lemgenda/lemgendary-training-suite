@@ -39,6 +39,12 @@
   - Added `_is_resume_from_best()` to `discover_checkpoints()` so setting
     `LEM_RESUME_FROM_BEST=1` discards `progress.pth`, `latest.pth`, and
     `latest_epoch` and resumes strictly from `best.pth`.
+- **[PERF] Kaggle Best-Only Checkpoint Mode**
+  (`training/checkpoint/lifecycle_manager.py`)
+  - Skipped `progress.pth`, `latest.pth`, and `vault_*.pth` writes when
+    `on_kaggle()` is true, persisting only `best.pth` to prevent
+    `/kaggle/working` disk exhaustion and cut per-epoch upload size from ~15 GB
+    to ~3 GB on LLMs.
 
 ### [v16.9.277] - 2026-12-17
 
