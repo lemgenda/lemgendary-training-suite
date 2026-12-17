@@ -34,6 +34,11 @@
     direction head receives a direct gradient against 100% `HOLD` collapse
     during Fold 3+ regime shifts while imposing zero penalty when
     `mean(P(HOLD)) <= 0.45`.
+- **[FEAT] Force Resume From `best.pth` (`LEM_RESUME_FROM_BEST=1`)**
+  (`training/checkpoint/recovery.py`)
+  - Added `_is_resume_from_best()` to `discover_checkpoints()` so setting
+    `LEM_RESUME_FROM_BEST=1` discards `progress.pth`, `latest.pth`, and
+    `latest_epoch` and resumes strictly from `best.pth`.
 
 ### [v16.9.277] - 2026-12-17
 

@@ -28,6 +28,23 @@ def _is_fresh_start() -> bool:
     return os.environ.get("LEM_FRESH_START", "").strip().lower() in {"1", "true", "yes"}
 
 
+def _is_resume_from_best() -> bool:
+    """Return True when LEM_RESUME_FROM_BEST requests resuming only from best.pth."""
+    return os.environ.get("LEM_RESUME_FROM_BEST", "").strip().lower() in {"1", "true", "yes"}
+
+
+def _apply_resume_filter(discovered: dict[str, Path]) -> dict[str, Path]:
+    """Restrict discovered checkpoints to best.pth when LEM_RESUME_FROM_BEST=1."""
+    if _is_resume_from_best() and "best" in discovered:
+        if os.environ.get("RANK", "0") == "0":
+            print(
+                "[RECOVERY] LEM_RESUME_FROM_BEST=1 set; resuming strictly from best.pth.",
+                flush=True,
+            )
+        return {"best": discovered["best"]}
+    return discovered
+
+
 def _probe_kagglehub_checkpoints(kh_mod: Any, model_name: str) -> Path | None:
     """Probe KaggleHub (5s timeout) for a published checkpoint directory of ``model_name``."""
     if _is_fresh_start():
@@ -238,11 +255,7 @@ class CheckpointRecoveryEngine:
     ) -> dict[str, Path]:
         """Index available checkpoints for the target model across candidate roots."""
         if _is_fresh_start():
-            if os.environ.get("RANK", "0") == "0":
-                print(
-                    "[RECOVERY] LEM_FRESH_START=1 set; skipping checkpoint discovery.",
-                    flush=True,
-                )
+            logger.info("LEM_FRESH_START=1 set; skipping checkpoint discovery.")
             return {}
         discovered: dict[str, Path] = {}
         epoch_ckpts: list[tuple[int, Path]] = []
@@ -279,7 +292,7 @@ class CheckpointRecoveryEngine:
         if epoch_ckpts:
             discovered["latest_epoch"] = epoch_ckpts[0][1]
 
-        return discovered
+        return _apply_resume_filter(discovered)
 
     def sync_to_local_hub(
         self,
