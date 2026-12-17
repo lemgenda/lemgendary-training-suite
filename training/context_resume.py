@@ -397,11 +397,26 @@ def _resync_train_loader(spec: RunSpec, train: TrainState, data: LoaderState) ->
     data.train_loader = rebuild_resumed_train_loader(spec, train_ds, data.train_loader, curr_batch)
     total_ds_samples = len(getattr(train_ds, "all_samples", [])) or len(train_ds)
     shown_frac = rec_frac if rec_frac is not None else 1.0
+    is_forex = (
+        spec.model_info.get("category") == "forex"
+        or spec.model_info.get("dataset_type") == "forex"
+        or spec.model_info.get("optimal_key") == "forex_predictor"
+    )
     if os.environ.get("RANK", "0") == "0" and spec.is_llm:
         ctx_len = rec_res or spec.model_info.get("input_size") or 2048
         print(
             f"[CURRICULUM] Active LLM instruction manifold: {len(train_ds)} samples "
             f"({shown_frac * 100:.0f}% data fraction) | Context: {ctx_len} tokens | "
+            f"Batch: {curr_batch} | Total Batches: {len(data.train_loader)}",
+            flush=True,
+        )
+    elif os.environ.get("RANK", "0") == "0" and is_forex:
+        fold_val = getattr(spec, "fold", None) or spec.model_info.get("fold")
+        fold_str = f"Fold: {fold_val} | " if fold_val is not None else ""
+        print(
+            "[CURRICULUM] Active Forex time-series manifold: "
+            f"{len(train_ds)}/{total_ds_samples} samples "
+            f"({shown_frac * 100:.0f}% data fraction) | {fold_str}"
             f"Batch: {curr_batch} | Total Batches: {len(data.train_loader)}",
             flush=True,
         )

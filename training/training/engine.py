@@ -58,6 +58,7 @@ from training.telemetry import EpochLosses, EpochRow, ForexRowTag, TelemetryEngi
 from training.training.batch_budget import refit_batch_for_resolution
 from training.training.context import TrainingContext
 from training.training.epoch import train_one_epoch
+from training.training.epoch_logging import format_epoch_start, format_epoch_summary
 from training.training.lr_scaling import scale_learning_rates
 from training.training.settings_switch import apply_due_settings
 from training.training.step_progress import is_main_process, progress_payload
@@ -374,11 +375,7 @@ def _train_phase(
         return _resumed_val_train_metrics(ctx, epoch)
 
     if os.environ.get("RANK", "0") == "0":
-        print(
-            f"\n[EPOCH {epoch}/{ctx.run.total_epochs}] Initiating training pass for "
-            f"{ctx.model_name}...",
-            flush=True,
-        )
+        print(format_epoch_start(ctx, epoch, _is_forex(ctx)), flush=True)
 
     # Reseed the epoch permutation (ResumableBatchSampler, RowGroupAwareSampler, ...)
     set_loader_epoch(ctx.data.train_loader, epoch)
@@ -435,43 +432,11 @@ def _score_epoch(
     )
 
 
-def _format_val_info(score: _EpochScore) -> str:
-    """Render the validation part of the epoch summary line."""
-    combined_metrics = score.combined
-    val_info = f"ValLoss: {score.current_loss:.4f}"
-    if "psnr" in combined_metrics:
-        val_info += (
-            f" | PSNR: {combined_metrics['psnr']:.2f}dB"
-            f" | SSIM: {combined_metrics.get('ssim', 0.0):.4f}"
-        )
-        if "lpips" in combined_metrics:
-            val_info += f" | LPIPS: {combined_metrics['lpips']:.4f}"
-        if "fid" in combined_metrics:
-            val_info += f" | FID: {combined_metrics['fid']:.2f}"
-    if "plcc" in combined_metrics:
-        val_info += (
-            f" | PLCC: {combined_metrics['plcc']:.4f}"
-            f" | SRCC: {combined_metrics.get('srcc', 0.0):.4f}"
-        )
-    if "dir_acc" in combined_metrics:
-        win_rate = combined_metrics.get("win_rate", 0.0)
-        val_info += f" | DirAcc: {combined_metrics['dir_acc']:.2f}% | WinRate: {win_rate:.2f}%"
-    return val_info
-
-
 def _print_epoch_summary(ctx: TrainingContext, epoch: int, score: _EpochScore) -> None:
     """Print the one-line epoch completion summary (rank 0 only)."""
     if not is_main_process():
         return
-    sota_star = " [NEW BEST]" if score.is_best else ""
-    print(
-        f"[EPOCH {epoch}/{ctx.run.total_epochs} COMPLETE] "
-        f"TrainLoss: {score.train_loss:.4f} | "
-        f"{_format_val_info(score)} | "
-        f"Quality: {score.current_quality:.2f}{sota_star} | "
-        f"EpochTime: {score.train_metrics.get('epoch_time', 0.0):.1f}s",
-        flush=True,
-    )
+    print(format_epoch_summary(ctx, epoch, score), flush=True)
 
 
 def _snapshot_governor(ctx: TrainingContext) -> _GovernorSnapshot:

@@ -45,6 +45,14 @@
     for LLM models only (`ai_helper_lemgend`, `ai_light_lemgend`, `*llm*`),
     persisting only `best.pth` (~3 GB vs ~15 GB/epoch) while preserving full
     checkpointing for `forex_predictor` and vision/restoration models.
+- **[FEAT] Standardized Domain-Aware Epoch Start/End & Curriculum Logs**
+  (`training/context_resume.py`, `training/training/engine.py`)
+  - Removed misleading `Res: 224px` from Forex curriculum logs (printing `Fold`
+    for Forex, `Context: N tokens` for LLMs, and `Res: Npx` for vision models).
+  - Standardized `_format_epoch_start()` with LR, Batch×Accum, Data %, Temp,
+    Clamp, and domain-specific context, and updated `_format_val_info()` /
+    `_print_epoch_summary()` to display every measured SOTA target metric plus
+    governor `Stress`.
 
 ### [v16.9.277] - 2026-12-17
 
