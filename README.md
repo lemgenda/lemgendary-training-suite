@@ -25,6 +25,15 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.277] - 2026-12-17
+
+- **[FEAT] Fresh-Start Checkpoint Recovery Bypass (`LEM_FRESH_START=1`)**
+  (`training/checkpoint/recovery.py`)
+  - Added `_is_fresh_start()` guard to `_probe_kagglehub_checkpoints()` and
+    `discover_checkpoints()` so setting `LEM_FRESH_START=1` skips KaggleHub
+    remote checkpoint probing and local checkpoint discovery, forcing a clean
+    Epoch 1 start.
+
 ### [v16.9.276] - 2026-12-16
 
 - **[FIX] ForexDualLoss Anti-HOLD-Collapse Class Weights**

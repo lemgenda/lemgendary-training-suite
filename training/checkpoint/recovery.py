@@ -23,8 +23,15 @@ from training.utils.paths import (
 logger = logging.getLogger("lemtrain.checkpoint.recovery")
 
 
+def _is_fresh_start() -> bool:
+    """Return True when LEM_FRESH_START requests skipping all checkpoint recovery."""
+    return os.environ.get("LEM_FRESH_START", "").strip().lower() in {"1", "true", "yes"}
+
+
 def _probe_kagglehub_checkpoints(kh_mod: Any, model_name: str) -> Path | None:
     """Probe KaggleHub (5s timeout) for a published checkpoint directory of ``model_name``."""
+    if _is_fresh_start():
+        return None
     k_user = kaggle_owner()
     k_slug = model_name.replace("_", "-")
     if "nima-aesthetic" in k_slug:
@@ -230,6 +237,13 @@ class CheckpointRecoveryEngine:
         model_name: str,
     ) -> dict[str, Path]:
         """Index available checkpoints for the target model across candidate roots."""
+        if _is_fresh_start():
+            if os.environ.get("RANK", "0") == "0":
+                print(
+                    "[RECOVERY] LEM_FRESH_START=1 set; skipping checkpoint discovery.",
+                    flush=True,
+                )
+            return {}
         discovered: dict[str, Path] = {}
         epoch_ckpts: list[tuple[int, Path]] = []
 
