@@ -384,7 +384,7 @@ class CheckpointLifecycleManager:
         The phase fraction must lie in [0.02, 0.98] and ``min_progress_interval_sec`` must
         have passed since the last save.
         """
-        if on_kaggle() or total_steps <= 0:
+        if self._is_kaggle_llm_best_only() or total_steps <= 0:
             return False
         progress_fraction = step / float(total_steps)
         if progress_fraction < 0.02 or progress_fraction > 0.98:
@@ -409,11 +409,18 @@ class CheckpointLifecycleManager:
         Avoids saving during initial warmup (<2%) or immediately before epoch completion (>98%).
         :meth:`save_progress_now` skips both (the session deadline stop saves wherever it is).
         """
-        if on_kaggle():
+        if self._is_kaggle_llm_best_only():
             return False
         if not self.progress_due(step, total_steps):
             return False
         return self.save_progress_now(epoch, phase, step, total_steps, payload_builder)
+
+    def _is_kaggle_llm_best_only(self) -> bool:
+        """Return True on Kaggle for LLM models (persisting only best.pth)."""
+        if not on_kaggle():
+            return False
+        name = self.model_name.lower()
+        return name in {"ai_helper_lemgend", "ai_light_lemgend"} or "llm" in name
 
     def save_progress_now(
         self,
@@ -428,7 +435,7 @@ class CheckpointLifecycleManager:
         Every rank calls this together: the payload builder gathers the generator state of
         all ranks (a collective call under DDP); only rank 0 writes the file.
         """
-        if on_kaggle() or total_steps <= 0:
+        if self._is_kaggle_llm_best_only() or total_steps <= 0:
             return False
 
         progress_fraction = step / float(total_steps)
@@ -475,8 +482,8 @@ class CheckpointLifecycleManager:
 
     def save_latest(self, epoch: int, payload: dict[str, Any]) -> bool:
         """Save latest.pth at epoch completion and immediately purge progress.pth (Rank 0 only)."""
-        if on_kaggle():
-            logger.info("Kaggle best-only mode: skipping latest.pth at epoch %d", epoch)
+        if self._is_kaggle_llm_best_only():
+            logger.info("Kaggle LLM best-only mode: skipping latest.pth at epoch %d", epoch)
             return True
         if dist.is_available() and dist.is_initialized() and dist.get_rank() != 0:
             return True
@@ -560,7 +567,7 @@ class CheckpointLifecycleManager:
         best score, saves vault_[metric].pth.
         Returns list of newly achieved vault metric names.
         """
-        if on_kaggle():
+        if self._is_kaggle_llm_best_only():
             return []
         if dist.is_available() and dist.is_initialized() and dist.get_rank() != 0:
             return []
