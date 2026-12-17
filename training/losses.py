@@ -279,7 +279,11 @@ class ForexDualLoss(nn.Module):
 
         mag_loss = (per_sample_err * conf_gate).sum() / conf_gate.sum().clamp(min=1e-4)
 
-        return self.direction_weight * dir_loss + self.magnitude_weight * mag_loss
+        # Anti-HOLD-collapse regularizer: penalize batch-mean P(HOLD) > 0.45
+        # so the direction head cannot collapse to 100% HOLD on regime shifts.
+        hold_penalty = 2.0 * (F.relu(torch.softmax(dir_logits, dim=-1)[:, 1].mean() - 0.45) ** 2)
+
+        return self.direction_weight * dir_loss + self.magnitude_weight * mag_loss + hold_penalty
 
     def _stabilize(self, dir_logits: torch.Tensor) -> torch.Tensor:
         """Governor stabilizers: logit clamping, then temperature scaling."""

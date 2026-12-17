@@ -25,6 +25,16 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.278] - 2026-12-17
+
+- **[FIX] ForexDualLoss Batch-Level Anti-HOLD-Collapse Regularizer**
+  (`training/losses.py`)
+  - Added a differentiable quadratic penalty
+    `2.0 * relu(mean(P(HOLD)) - 0.45)^2` to `ForexDualLoss.forward()` so the
+    direction head receives a direct gradient against 100% `HOLD` collapse
+    during Fold 3+ regime shifts while imposing zero penalty when
+    `mean(P(HOLD)) <= 0.45`.
+
 ### [v16.9.277] - 2026-12-17
 
 - **[FEAT] Fresh-Start Checkpoint Recovery Bypass (`LEM_FRESH_START=1`)**
