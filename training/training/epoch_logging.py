@@ -5,32 +5,54 @@ from __future__ import annotations
 from typing import Any
 
 
+def _resolve_batch_accum(ctx: Any, gov_state: dict[str, Any]) -> tuple[int, int]:
+    """Resolve effective batch size and gradient accumulation steps."""
+    sampler = getattr(ctx.data.train_loader, "batch_sampler", None)
+    batch = int(
+        gov_state.get("batch_size")
+        or getattr(ctx.data.train_loader, "batch_size", None)
+        or getattr(sampler, "batch_size", None)
+        or ctx.run.model_info.get("batch_size")
+        or 0
+    )
+    accum = int(
+        gov_state.get("accumulation_steps")
+        or getattr(ctx.run, "grad_accum_steps", None)
+        or getattr(ctx.state, "accum_steps", None)
+        or 1
+    )
+    return batch, accum
+
+
 def format_epoch_start(ctx: Any, epoch: int, is_forex: bool) -> str:
     """Build a standardized, domain-aware epoch start banner."""
     gov = ctx.governance.governor
+    gov_state = gov.get_state() if hasattr(gov, "get_state") else {}
     lr = ctx.models.optimizer.param_groups[0]["lr"] if ctx.models.optimizer.param_groups else 0.0
-    batch = getattr(ctx.data.train_loader, "batch_size", None) or 0
-    accum = int(getattr(ctx.run, "grad_accum_steps", 1) or 1)
-    frac = float(getattr(gov, "sample_fraction", 1.0) or 1.0) * 100.0
-    temp = float(getattr(gov, "softmax_temp", 1.0) or 1.0)
-    clamp = float(getattr(gov, "logit_clamp", 0.0) or 0.0)
+    batch, accum = _resolve_batch_accum(ctx, gov_state)
+    frac = float(gov_state.get("sample_fraction", getattr(gov, "sample_fraction", 1.0)) or 1.0)
+    temp = float(gov_state.get("softmax_temp", getattr(gov, "softmax_temp", 1.0)) or 1.0)
+    clamp = float(gov_state.get("logit_clamp", getattr(gov, "logit_clamp", 0.0)) or 0.0)
     head = f"\n[EPOCH {epoch}/{ctx.run.total_epochs}] Starting {ctx.model_name}"
     if is_forex:
         fold = getattr(ctx.run, "fold", None)
         fold_s = f" | Fold: {fold}" if fold is not None else ""
         return (
-            f"{head}{fold_s} | Data: {frac:.0f}% | LR: {lr:.6f} | "
+            f"{head}{fold_s} | Data: {frac * 100:.0f}% | LR: {lr:.6f} | "
             f"Batch: {batch}x{accum} | Temp: {temp:.2f} | Clamp: {clamp:.1f}"
         )
+    res_or_ctx = (
+        gov_state.get("current_res")
+        or getattr(gov, "current_res", None)
+        or ctx.run.model_info.get("input_size")
+    )
     if getattr(ctx.run, "is_llm", False):
-        ctx_len = getattr(gov, "current_res", None) or ctx.run.model_info.get("input_size") or 2048
         return (
-            f"{head} | Context: {ctx_len} tokens | Data: {frac:.0f}% | "
+            f"{head} | Context: {res_or_ctx or 2048} tokens | Data: {frac * 100:.0f}% | "
             f"LR: {lr:.6f} | Batch: {batch}x{accum}"
         )
-    res = getattr(gov, "current_res", None) or ctx.run.model_info.get("input_size") or 224
     return (
-        f"{head} | Res: {res}px | Data: {frac:.0f}% | LR: {lr:.6f} | "
+        f"{head} | Res: {res_or_ctx or 224}px | Data: {frac * 100:.0f}% | LR: {lr:.6f} | "
         f"Batch: {batch}x{accum} | Temp: {temp:.2f} | Clamp: {clamp:.1f}"
     )
 
