@@ -319,9 +319,13 @@ class EpochAuditMixin(EpochSignalsMixin, PropulsionMixin):
             and epochs_since_step >= min_soak
         )
         if self.cooldown_remaining != 0:
-            # Allow converged DEEPENING rungs to advance if they have soaked past
-            # 2x plateau_patience without regressing, preventing cooldown starvation.
-            return deepening_ready and epochs_since_step >= max(min_soak, self.plateau_patience * 2)
+            # Prevent cooldown starvation when a rung has already soaked past
+            # plateau_patience without progress (either converged DEEPENING or
+            # plateaued at full data fraction).
+            soak_limit = max(min_soak, self.plateau_patience)
+            if epochs_since_step < soak_limit:
+                return False
+            return deepening_ready or (trend.is_plateaued and not verdict.is_expanding)
         if verdict.is_overfitting and verdict.is_expanding:
             return True
         if trend.is_plateaued and (fraction_soak_complete or not verdict.is_expanding):

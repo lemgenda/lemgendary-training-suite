@@ -45,6 +45,14 @@
     for LLM models only (`ai_helper_lemgend`, `ai_light_lemgend`, `*llm*`),
     persisting only `best.pth` (~3 GB vs ~15 GB/epoch) while preserving full
     checkpointing for `forex_predictor` and vision/restoration models.
+- **[FIX] Resolution Jump Cooldown-Starvation Escape**
+  (`training/governance/epoch_audit.py`)
+  - Reduced the cooldown-override soak threshold from `2x plateau_patience` to
+    `plateau_patience` and allowed plateaued full-data rungs
+    (`trend.is_plateaued and not verdict.is_expanding`) to advance to the next
+    resolution even when `cooldown_remaining > 0`, preventing stabilization
+    jolts from trapping models at a saturated resolution.
+
 - **[FEAT] Standardized Domain-Aware Epoch Start/End & Curriculum Logs**
   (`training/context_resume.py`, `training/training/engine.py`,
   `training/training/epoch_logging.py`)
