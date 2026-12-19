@@ -88,6 +88,8 @@ class CurriculumState:
             return False
 
         new_frac = min(1.0, round(self.current_fraction + self.fraction_increment, 4))
+        if new_frac >= 0.90:
+            new_frac = 1.0
         if new_frac > self.current_fraction:
             old_frac = self.current_fraction
             self.current_fraction = max(self.current_fraction, new_frac)

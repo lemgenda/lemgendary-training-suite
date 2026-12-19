@@ -45,6 +45,12 @@
     for LLM models only (`ai_helper_lemgend`, `ai_light_lemgend`, `*llm*`),
     persisting only `best.pth` (~3 GB vs ~15 GB/epoch) while preserving full
     checkpointing for `forex_predictor` and vision/restoration models.
+- **[PERF] Snap Data Fraction `>= 0.90` Directly to `1.00`**
+  (`training/ratchet.py`, `training/governance/curriculum.py`)
+  - Updated `expand_fraction()` in both `ratchet.py` and `curriculum.py` to
+    snap any expanded fraction `>= 0.90` straight to `1.0`, eliminating the
+    extra soak/cooldown cycle spent at `0.95` for the final 5% of data.
+
 - **[FIX] Pinned Stable Local Batch & Accumulation for `upn_v2`**
   (`unified_models_v2.yaml`)
   - Pinned `upn_v2` to `batch_size: 16` and `accumulation_steps: 64`

@@ -68,11 +68,12 @@ def assert_pair_monotonic(trajectory: Iterable[Rung]) -> None:
 def expand_fraction(current: float, increment: float) -> float:
     """Return the next data fraction within the current resolution step.
 
-    Values within 1% of full data snap to 1.0. The result never falls below
+    Values at or above 90% snap directly to 1.0 to avoid wasting an extra
+    soak cycle on the final 5-10% of data. The result never falls below
     ``current``.
     """
     next_frac = min(1.0, round(current + increment, 4))
-    if 1.0 - next_frac < 0.01:
+    if next_frac >= 0.90:
         next_frac = 1.0
     return max(current, next_frac)
 
