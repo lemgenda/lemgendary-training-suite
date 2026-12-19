@@ -45,6 +45,12 @@
     for LLM models only (`ai_helper_lemgend`, `ai_light_lemgend`, `*llm*`),
     persisting only `best.pth` (~3 GB vs ~15 GB/epoch) while preserving full
     checkpointing for `forex_predictor` and vision/restoration models.
+- **[FIX] Pinned Stable Local Batch & Accumulation for `upn_v2`**
+  (`unified_models_v2.yaml`)
+  - Pinned `upn_v2` to `batch_size: 16` and `accumulation_steps: 64`
+    (preserving `target_effective_batch: 1024`) to stop local VRAM OOM batch
+    oscillation (`24x43` ↔ `16x8`) that blocked `192px -> 256px` promotion.
+
 - **[FIX] Resolution Jump Cooldown-Starvation Escape**
   (`training/governance/epoch_audit.py`)
   - Reduced the cooldown-override soak threshold from `2x plateau_patience` to

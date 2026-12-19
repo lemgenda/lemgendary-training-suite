@@ -769,7 +769,8 @@ upn_v2:
   category: enhance
   filename: UPN(v2)Modular
   checkpoint: UPN(v2)ModularWeights_FP32.pth
-  batch_size: 1024
+  batch_size: 16
+  accumulation_steps: 64
   input_size:
     - 3
     - 128
