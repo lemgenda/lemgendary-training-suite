@@ -113,7 +113,10 @@ def train_shooter(
 
     cfg = ShooterAgentConfig()
     model = ShooterAgentGRU(cfg).to(device)
-    ckpt_path = out_dir / "latest.pth"
+    ckpt_dir = out_dir / "checkpoints"
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    ckpt_path = ckpt_dir / "latest.pth"
+    best_path = ckpt_dir / "best.pth"
     if args.resume and ckpt_path.is_file():
         model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=True))
 
@@ -130,20 +133,42 @@ def train_shooter(
     ppo_cfg = ShooterPPOConfig(rollout_steps=args.rollout_steps, ppo_epochs=args.ppo_epochs)
 
     metrics_path = out_dir / "metrics.csv"
-    write_header = not metrics_path.is_file()
+    header = [
+        "Epoch",
+        "Train_Loss",
+        "Val_Loss",
+        "LR",
+        "win_rate",
+        "mean_episode_reward",
+        "policy_entropy",
+        "Quality_Score",
+        "Stage",
+        "Role",
+        "Data",
+    ]
+    start_epoch = 1
     best_reward = float("-inf")
+    if args.resume and metrics_path.is_file():
+        rows = [ln for ln in metrics_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        if len(rows) > 1 and rows[0].startswith("Epoch,"):
+            try:
+                last_cols = rows[-1].split(",")
+                start_epoch = int(last_cols[0]) + 1
+                best_reward = max(float(r.split(",")[5]) for r in rows[1:] if len(r.split(",")) > 5)
+            except ValueError:
+                start_epoch = 1
+    write_header = not metrics_path.is_file() or start_epoch == 1
     sota_target = float(getattr(args, "sota_reward", 50.0))
     max_epochs = int(getattr(args, "max_epochs", 2000))
-    target_epochs = int(args.epochs)
+    target_epochs = start_epoch + int(args.epochs) - 1
 
     try:
-        with metrics_path.open("a", newline="", encoding="utf-8") as handle:
+        mode = "w" if write_header else "a"
+        with metrics_path.open(mode, newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
             if write_header:
-                writer.writerow(
-                    ["epoch", "ppo_loss", "policy_entropy", "mean_reward", "best_reward"]
-                )
-            epoch = 1
+                writer.writerow(header)
+            epoch = start_epoch
             while epoch <= target_epochs:
                 if cancel_check is not None and cancel_check():
                     print(f"[HALT] Cancellation requested at epoch {epoch}; stopping cleanly.")
@@ -158,17 +183,25 @@ def train_shooter(
                 )
                 stats = ppo_update(model, optimizer, buf, ppo_cfg)
                 mean_r = float(stats["mean_reward"])
+                win_rate = min(1.0, max(0.0, mean_r / max(1.0, sota_target)))
+                quality = round(min(100.0, max(0.0, win_rate * 100.0)), 4)
                 if mean_r > best_reward:
                     best_reward = mean_r
-                    torch.save(model.state_dict(), out_dir / "best.pth")
+                    torch.save(model.state_dict(), best_path)
                 torch.save(model.state_dict(), ckpt_path)
                 writer.writerow(
                     [
                         epoch,
                         round(float(stats["ppo_loss"]), 6),
-                        round(float(stats["policy_entropy"]), 6),
-                        round(mean_r, 6),
-                        round(best_reward, 6),
+                        round(float(stats["ppo_loss"]), 6),
+                        f"{args.lr:.6f}",
+                        round(win_rate, 4),
+                        round(mean_r, 4),
+                        round(float(stats["policy_entropy"]), 4),
+                        quality,
+                        stage_name,
+                        role_name,
+                        "1.00",
                     ]
                 )
                 handle.flush()
@@ -193,17 +226,21 @@ def train_shooter(
     finally:
         env.close()
 
-    onnx_path = out_dir / "shooter_agent_gru.onnx"
-    onnx_fp16_path = out_dir / "shooter_agent_gru_fp16.onnx"
+    dist_root = out_dir / "dist" / "kaggle"
+    pt_dir = dist_root / "pytorch"
+    pt_dir.mkdir(parents=True, exist_ok=True)
+    torch.save(model.cpu().state_dict(), pt_dir / "shooter_agent_gru.pt")
+    onnx_path = dist_root / "onnx_fp32" / "shooter_agent_gru.onnx"
+    onnx_fp16_path = dist_root / "onnx_fp16" / "shooter_agent_gru_fp16.onnx"
     export_shooter_onnx(model.cpu().eval(), onnx_path, dtype=torch.float32)
     export_shooter_onnx(model.cpu().eval(), onnx_fp16_path, dtype=torch.float16)
-    print(f"[EXPORT] Saved ONNX FP32 to {onnx_path} and FP16 to {onnx_fp16_path}")
+    print(f"[EXPORT] Saved PyTorch + ONNX FP32/FP16 to {dist_root}")
     return onnx_path
 
 
 def run_default_shooter_training(
     project_root: Path,
-    epochs: int = 50,
+    epochs: int = 1000,
     cancel_check: Callable[[], bool] | None = None,
 ) -> Path:
     """Run 4-stage curriculum PPO using auto-detected StarEaterRetro and BC data."""
@@ -242,7 +279,7 @@ def run_default_shooter_training(
 def parse_args() -> argparse.Namespace:
     """Parse CLI arguments for shooter PPO training."""
     parser = argparse.ArgumentParser(description="Train ShooterAgentGRU with BC + Recurrent PPO.")
-    parser.add_argument("--epochs", type=int, default=10, help="Number of PPO iterations.")
+    parser.add_argument("--epochs", type=int, default=1000, help="Number of PPO iterations.")
     parser.add_argument("--rollout-steps", type=int, default=256, help="Steps per rollout.")
     parser.add_argument("--ppo-epochs", type=int, default=4, help="PPO update epochs per rollout.")
     parser.add_argument("--lr", type=float, default=3e-4, help="AdamW learning rate.")

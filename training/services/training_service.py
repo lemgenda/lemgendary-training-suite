@@ -230,12 +230,12 @@ class TrainingService:
         if model_key == "shooter_agent_gru":
             run_default_shooter_training(
                 self.project_root,
-                epochs=int(getattr(args, "epochs", None) or 50),
+                epochs=int(getattr(args, "epochs", None) or 1000),
                 cancel_check=cancel_check,
             )
             return TrainingSummary(
                 model_name=model_key,
-                final_epoch=int(getattr(args, "epochs", None) or 50),
+                final_epoch=int(getattr(args, "epochs", None) or 1000),
                 best_metrics={},
                 total_time=0.0,
                 status="completed",

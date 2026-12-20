@@ -25,6 +25,18 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.282] - 2026-12-20
+
+- **[FEAT] Canonical Shooter Layout, Monotonic `metrics.csv` & 1000 Epochs**
+  (`training/rl/train_shooter.py`, `training/services/training_service.py`,
+  `training/envs/shooter_gym_env.py`)
+  - Aligned `train_shooter.py` outputs with the canonical `checkpoints/` and
+    `dist/kaggle/{pytorch,onnx_fp32,onnx_fp16}/` layout and canonical SOTA
+    `metrics.csv` columns with monotonic epoch resumption.
+  - Raised default `shooter_agent_gru` curriculum budget to `1000` epochs and
+    passed `CREATE_NO_WINDOW` to `ShooterGymEnv` on Windows to suppress the
+    `node.exe` console popup.
+
 ### [v16.9.281] - 2026-12-20
 
 - **[FEAT] ShooterAgentGRU FP16 ONNX Export & SOTA Auto-Extend**
