@@ -45,6 +45,20 @@
     for LLM models only (`ai_helper_lemgend`, `ai_light_lemgend`, `*llm*`),
     persisting only `best.pth` (~3 GB vs ~15 GB/epoch) while preserving full
     checkpointing for `forex_predictor` and vision/restoration models.
+- **[FIX] Single-Process Host-RAM Cap for `forex_predictor` on Folds 5–6**
+  (`unified_models_v2.yaml`, `tools/launch_ddp.py`)
+  - Switched `forex_predictor.preferred_parallel` from `ddp` to `single` and
+    added `_cap_nproc_for_host_ram()` in `tools/launch_ddp.py` to auto-cap
+    `forex_predictor` DDP ranks to `1` when host RAM per rank is `< 20 GB`
+    (e.g. Kaggle ~30 GB), preventing cgroup `SIGKILL` (`exitcode: -9`).
+
+- **[FIX] Single-Process Host-RAM Cap for `forex_predictor` on Folds 5–6**
+  (`unified_models_v2.yaml`, `tools/launch_ddp.py`)
+  - Switched `forex_predictor.preferred_parallel` from `ddp` to `single` and
+    added `_cap_nproc_for_host_ram()` in `tools/launch_ddp.py` to auto-cap
+    `forex_predictor` DDP ranks to `1` when host RAM per rank is `< 20 GB`
+    (e.g. Kaggle ~30 GB), preventing cgroup `SIGKILL` (`exitcode: -9`).
+
 - **[FIX] Proactive Host-RAM DataLoader Worker Guard**
   (`training/data/loaders.py`)
   - Added host-RAM per-DDP-rank guard in `build_train_loader()` using

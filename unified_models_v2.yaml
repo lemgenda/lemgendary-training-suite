@@ -19,7 +19,7 @@ forex_predictor:
   learning_rate: 0.0001
   loss_fn: forex_dual
   dataset_type: forex
-  preferred_parallel: ddp
+  preferred_parallel: single
   loader:
     persistent_workers: false
     prefetch_factor: 2

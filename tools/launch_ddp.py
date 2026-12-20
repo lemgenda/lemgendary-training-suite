@@ -25,6 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import psutil
 import torch
 
 logger = logging.getLogger("lemtrain.tools.launch_ddp")
@@ -132,6 +133,24 @@ def _torchrun_env(project_root: Path) -> dict[str, str]:
     return env
 
 
+def _cap_nproc_for_host_ram(model_key: str, nproc: int) -> int:
+    """Cap DDP ranks to 1 for forex_predictor when host RAM per rank is < 20 GB."""
+    if nproc <= 1 or model_key != "forex_predictor":
+        return nproc
+    try:
+        total_gb = psutil.virtual_memory().total / (1024**3)
+    except OSError:
+        return nproc
+    if total_gb / nproc < 20.0:
+        print(
+            f"[RAM-GUARD] Capping DDP ranks {nproc} -> 1 for {model_key} "
+            f"({total_gb:.1f} GB host RAM; avoids cgroup SIGKILL on multi-year Parquet folds).",
+            flush=True,
+        )
+        return 1
+    return nproc
+
+
 def main() -> None:
     """Launch training via torchrun on all local GPUs, or single-process when none exist."""
     # Split args: known (launcher) vs forwarded (train.py).
@@ -151,6 +170,8 @@ def main() -> None:
     nproc = (
         launcher_args.nproc_per_node if launcher_args.nproc_per_node is not None else detected_gpus
     )
+    if launcher_args.nproc_per_node is None:
+        nproc = _cap_nproc_for_host_ram(launcher_args.model, nproc)
 
     if nproc <= 0:
         print(
