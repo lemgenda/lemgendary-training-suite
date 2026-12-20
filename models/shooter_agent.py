@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import torch
@@ -61,6 +62,7 @@ class ShooterAgentGRU(nn.Module):
             nn.Linear(c.embed_dim, c.embed_dim),
             nn.SiLU(),
         )
+        self.entity_attn = nn.Linear(c.embed_dim, 1)
         self.fusion = nn.Sequential(
             nn.Linear(c.embed_dim * 2, c.hidden_dim),
             nn.LayerNorm(c.hidden_dim),
@@ -78,6 +80,26 @@ class ShooterAgentGRU(nn.Module):
         self.dash_head = nn.Linear(c.hidden_dim, 1)
         self.admiral_head = nn.Linear(c.hidden_dim, c.num_admiral_orders)
         self.value_head = nn.Linear(c.hidden_dim, 1)
+        self._init_orthogonal()
+
+    def _init_orthogonal(self) -> None:
+        """Apply PPO orthogonal initialization with 0.01 policy-head scaling."""
+        for module in (self.ego_encoder, self.entity_encoder, self.fusion):
+            for layer in module:
+                if isinstance(layer, nn.Linear):
+                    nn.init.orthogonal_(layer.weight, gain=math.sqrt(2.0))
+                    nn.init.constant_(layer.bias, 0.0)
+        for head in (
+            self.move_head,
+            self.aim_head,
+            self.fire_head,
+            self.dash_head,
+            self.admiral_head,
+        ):
+            nn.init.orthogonal_(head.weight, gain=0.01)
+            nn.init.constant_(head.bias, 0.0)
+        nn.init.orthogonal_(self.value_head.weight, gain=1.0)
+        nn.init.constant_(self.value_head.bias, 0.0)
 
     def _encode_step(
         self,
@@ -86,19 +108,21 @@ class ShooterAgentGRU(nn.Module):
         entity_mask: torch.Tensor | None = None,
         role_id: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        """Encode role-conditioned ego + pooled entity set into ``[B, T, hidden_dim]``."""
+        """Encode role-conditioned ego + attention-pooled entity set into ``[B, T, H]``."""
         if role_id is None:
             role_id = torch.zeros(ego.shape[:2], dtype=torch.long, device=ego.device)
         r_emb = self.role_emb(role_id.clamp(0, self.cfg.num_roles - 1))
         ego_feat = self.ego_encoder(torch.cat([ego, r_emb], dim=-1))  # [B, T, E]
         ent_feat = self.entity_encoder(entities)  # [B, T, K, E]
+        attn_logits = self.entity_attn(ent_feat).squeeze(-1)  # [B, T, K]
         if entity_mask is not None:
-            mask = entity_mask.unsqueeze(-1).to(dtype=ent_feat.dtype)
-            ent_feat = ent_feat * mask
-            denom = mask.sum(dim=2).clamp(min=1.0)
-            pooled = ent_feat.sum(dim=2) / denom
+            valid = entity_mask > 0.5
+            attn_logits = attn_logits.masked_fill(~valid, -1e9)
+            weights = torch.softmax(attn_logits, dim=-1) * valid.to(dtype=ent_feat.dtype)
+            weights = weights / weights.sum(dim=-1, keepdim=True).clamp(min=1e-6)
         else:
-            pooled = ent_feat.mean(dim=2)
+            weights = torch.softmax(attn_logits, dim=-1)
+        pooled = (ent_feat * weights.unsqueeze(-1)).sum(dim=2)
         return self.fusion(torch.cat([ego_feat, pooled], dim=-1))
 
     def _run_masked_gru(

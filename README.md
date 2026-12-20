@@ -25,6 +25,20 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.284] - 2026-12-20
+
+- **[FEAT] Recurrent PPO SOTA Hardening (37 Implementation Details)**
+  (`models/shooter_agent.py`, `training/rl/shooter_ppo.py`,
+  `training/rl/train_shooter.py`)
+  - Added orthogonal initialization (`0.01` policy-head scaling) and masked
+    soft-attention entity pooling to `ShooterAgentGRU`.
+  - Upgraded `shooter_ppo.py` with stored rollout hidden states (`h_start`),
+    contiguous TBPTT chunks (`L=32`), value-function clipping, KL-divergence
+    early stopping (`target_kl=0.03`), role-conditioned rollouts, and
+    self-contained ONNX export (`external_data=False`).
+  - Switched `train_shooter.py` to reward-gated curriculum progression,
+    `AdamW(eps=1e-5)`, and `rollout_steps=512`.
+
 ### [v16.9.283] - 2026-12-20
 
 - **[FIX] GUI SOTA Metric Mapping for `shooter_agent_gru`**

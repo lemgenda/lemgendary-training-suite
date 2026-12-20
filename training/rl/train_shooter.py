@@ -122,7 +122,7 @@ def train_shooter(
     if args.resume and ckpt_path.is_file():
         model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=True))
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, eps=1e-5)
 
     if args.bc_jsonl:
         bc_loss = run_bc_warmstart(
@@ -181,9 +181,8 @@ def train_shooter(
                     )
                 else:
                     stage_name, role_name = "single_role", getattr(args, "role", "campaign")
-                env.reset(seed=args.seed + epoch, role=role_name)
                 buf = collect_rollout(
-                    env, model, args.rollout_steps, device, seed=args.seed + epoch
+                    env, model, args.rollout_steps, device, seed=args.seed + epoch, role=role_name
                 )
                 stats = ppo_update(model, optimizer, buf, ppo_cfg)
                 mean_r = float(stats["mean_reward"])
@@ -264,7 +263,7 @@ def run_default_shooter_training(
         epochs=epochs,
         max_epochs=2000,
         sota_reward=50.0,
-        rollout_steps=256,
+        rollout_steps=512,
         ppo_epochs=4,
         lr=3e-4,
         seed=42,

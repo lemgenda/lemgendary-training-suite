@@ -9,15 +9,16 @@ import torch
 import torch.nn.functional as F
 from torch.distributions import Bernoulli, Categorical
 
-from models.shooter_agent import ShooterAgentGRU, ShooterAgentOnnxWrapper
+from models.shooter_agent import ROLE_TO_ID, ShooterAgentGRU, ShooterAgentOnnxWrapper
 from training.envs.shooter_gym_env import ShooterGymEnv
 
 
 @dataclass(frozen=True)
 class ShooterPPOConfig:
-    """Hyperparameters for Recurrent PPO updates."""
+    """Hyperparameters for Recurrent PPO updates (37 Implementation Details)."""
 
-    rollout_steps: int = 128
+    rollout_steps: int = 512
+    tbptt_len: int = 32
     ppo_epochs: int = 4
     gamma: float = 0.99
     gae_lambda: float = 0.95
@@ -25,6 +26,7 @@ class ShooterPPOConfig:
     value_coef: float = 0.5
     entropy_coef: float = 0.01
     min_entropy_floor: float = 0.15
+    target_kl: float = 0.03
     max_grad_norm: float = 0.5
     lr: float = 3e-4
 
@@ -57,21 +59,25 @@ def collect_rollout(
     steps: int,
     device: torch.device,
     seed: int | None = None,
+    role: str = "campaign",
 ) -> dict[str, torch.Tensor]:
-    """Collect a single-environment rollout with GRU hidden-state tracking."""
-    obs, _ = env.reset(seed=seed)
+    """Collect a role-conditioned rollout storing per-step GRU hidden states."""
+    obs, _ = env.reset(seed=seed, role=role)
     h = torch.zeros(1, 1, agent.cfg.hidden_dim, device=device)
+    role_val = ROLE_TO_ID.get(role, 0)
+    role_t = torch.tensor([[role_val]], dtype=torch.long, device=device)
 
-    egos, ents, masks = [], [], []
+    egos, ents, masks, h_starts = [], [], [], []
     moves, fires, logps, vals, rews, dones = [], [], [], [], [], []
 
     agent.eval()
     with torch.no_grad():
         for _ in range(steps):
+            h_starts.append(h.squeeze(0).squeeze(0))
             ego_t = torch.from_numpy(obs["ego"]).to(device).view(1, 1, -1)
             ent_t = torch.from_numpy(obs["entities"]).to(device).unsqueeze(0).unsqueeze(0)
             msk_t = torch.from_numpy(obs["entity_mask"]).to(device).view(1, 1, -1)
-            out = agent(ego_t, ent_t, h_in=h, entity_mask=msk_t)
+            out = agent(ego_t, ent_t, h_in=h, entity_mask=msk_t, role_id=role_t)
             h = out["h_out"]
 
             move_dist = Categorical(logits=out["move_logits"].squeeze(1))
@@ -95,7 +101,7 @@ def collect_rollout(
             dones.append(torch.tensor(float(done), device=device, dtype=torch.float32))
 
             if done:
-                obs, _ = env.reset()
+                obs, _ = env.reset(role=role)
                 h = torch.zeros_like(h)
             else:
                 obs = next_obs
@@ -103,12 +109,16 @@ def collect_rollout(
         last_ego = torch.from_numpy(obs["ego"]).to(device).view(1, 1, -1)
         last_ent = torch.from_numpy(obs["entities"]).to(device).unsqueeze(0).unsqueeze(0)
         last_msk = torch.from_numpy(obs["entity_mask"]).to(device).view(1, 1, -1)
-        last_val = agent(last_ego, last_ent, h_in=h, entity_mask=last_msk)["value"].view(())
+        last_val = agent(
+            last_ego, last_ent, h_in=h, entity_mask=last_msk, role_id=role_t
+        )["value"].view(())
 
     return {
         "ego": torch.stack(egos),
         "entities": torch.stack(ents),
         "entity_mask": torch.stack(masks),
+        "h_start": torch.stack(h_starts),
+        "role_id": torch.full((steps,), role_val, dtype=torch.long, device=device),
         "move": torch.stack(moves),
         "fire": torch.stack(fires),
         "old_logp": torch.stack(logps),
@@ -139,35 +149,60 @@ def ppo_update(
     agent.train()
     last_loss = 0.0
     last_ent = 0.0
+    steps = batch["reward"].shape[0]
+    chunk = max(1, min(cfg.tbptt_len, steps))
+    starts = list(range(0, steps, chunk))
     for _ in range(cfg.ppo_epochs):
-        out = agent(
-            batch["ego"].unsqueeze(0),
-            batch["entities"].unsqueeze(0),
-            entity_mask=batch["entity_mask"].unsqueeze(0),
-            done=batch["done"].unsqueeze(0),
-        )
-        move_dist = Categorical(logits=out["move_logits"].squeeze(0))
-        fire_dist = Bernoulli(logits=out["fire_logit"].squeeze(0))
-        new_logp = move_dist.log_prob(batch["move"]) + fire_dist.log_prob(batch["fire"])
-        entropy = (move_dist.entropy() + fire_dist.entropy()).mean()
+        kl_sum = 0.0
+        for s in starts:
+            e = min(steps, s + chunk)
+            h_init = (
+                batch["h_start"][s].view(1, 1, -1)
+                if "h_start" in batch
+                else None
+            )
+            r_id = batch["role_id"][s:e].unsqueeze(0) if "role_id" in batch else None
+            out = agent(
+                batch["ego"][s:e].unsqueeze(0),
+                batch["entities"][s:e].unsqueeze(0),
+                h_in=h_init,
+                entity_mask=batch["entity_mask"][s:e].unsqueeze(0),
+                done=batch["done"][s:e].unsqueeze(0),
+                role_id=r_id,
+            )
+            move_dist = Categorical(logits=out["move_logits"].squeeze(0))
+            fire_dist = Bernoulli(logits=out["fire_logit"].squeeze(0))
+            new_logp = move_dist.log_prob(batch["move"][s:e]) + fire_dist.log_prob(
+                batch["fire"][s:e]
+            )
+            entropy = (move_dist.entropy() + fire_dist.entropy()).mean()
 
-        ratio = (new_logp - batch["old_logp"]).exp()
-        surr1 = ratio * adv
-        surr2 = ratio.clamp(1.0 - cfg.clip_eps, 1.0 + cfg.clip_eps) * adv
-        policy_loss = -torch.min(surr1, surr2).mean()
-        value_loss = F.mse_loss(out["value"].squeeze(0), ret)
+            log_ratio = new_logp - batch["old_logp"][s:e]
+            ratio = log_ratio.exp()
+            kl_sum += float(((ratio - 1.0) - log_ratio).mean().item())
+            adv_c = adv[s:e]
+            policy_loss = -torch.min(
+                ratio * adv_c, ratio.clamp(1.0 - cfg.clip_eps, 1.0 + cfg.clip_eps) * adv_c
+            ).mean()
 
-        # Entropy-collapse guard: double entropy weight if below floor
-        ent_mult = 2.0 if float(entropy.item()) < cfg.min_entropy_floor else 1.0
-        ent_coef = cfg.entropy_coef * ent_mult
-        loss = policy_loss + cfg.value_coef * value_loss - ent_coef * entropy
+            v_pred = out["value"].squeeze(0)
+            old_v = batch["value"][s:e]
+            v_clipped = old_v + (v_pred - old_v).clamp(-cfg.clip_eps, cfg.clip_eps)
+            value_loss = 0.5 * torch.max(
+                F.mse_loss(v_pred, ret[s:e]), F.mse_loss(v_clipped, ret[s:e])
+            )
 
-        optimizer.zero_grad()
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(agent.parameters(), cfg.max_grad_norm)
-        optimizer.step()
-        last_loss = float(loss.item())
-        last_ent = float(entropy.item())
+            ent_mult = 2.0 if float(entropy.item()) < cfg.min_entropy_floor else 1.0
+            loss = policy_loss + cfg.value_coef * value_loss - cfg.entropy_coef * ent_mult * entropy
+
+            optimizer.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(agent.parameters(), cfg.max_grad_norm)
+            optimizer.step()
+            last_loss = float(loss.item())
+            last_ent = float(entropy.item())
+        if kl_sum / max(1, len(starts)) > cfg.target_kl:
+            break
 
     return {
         "ppo_loss": last_loss,
