@@ -25,6 +25,16 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.283] - 2026-12-20
+
+- **[FIX] GUI SOTA Metric Mapping for `shooter_agent_gru`**
+  (`training/server/routes/gui_model_stats.py`,
+  `training/rl/train_shooter.py`)
+  - Registered `mean_episode_reward` (`MeanEpisodeReward`) and
+    `policy_entropy` (`PolicyEntropy`) in `gui_model_stats.py` and aligned
+    `train_shooter.py` `metrics.csv` headers (`WinRate`, `MeanEpisodeReward`,
+    `PolicyEntropy`) so achieved SOTA values render in the GUI.
+
 ### [v16.9.282] - 2026-12-20
 
 - **[FEAT] Canonical Shooter Layout, Monotonic `metrics.csv` & 1000 Epochs**

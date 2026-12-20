@@ -55,7 +55,7 @@ METRIC_REGISTRY: dict[str, tuple[str, bool, str, bool]] = {
     "landmark_nme": ("Landmark_NME", True, "Landmark NME", False),
     # Forex Trading Telemetry
     "dir_acc": ("DirAcc", False, "Dir Acc (%)", True),
-    "win_rate": ("WinRate", False, "Win Rate (%)", True),
+    "win_rate": ("WinRate", False, "Win Rate (%)", False),
     "profit_factor": ("ProfitFactor", False, "Profit Factor", True),
     "sharpe_ratio": ("Sharpe", False, "Sharpe Ratio", True),
     "sortino_ratio": ("Sortino", False, "Sortino Ratio", True),
@@ -66,6 +66,9 @@ METRIC_REGISTRY: dict[str, tuple[str, bool, str, bool]] = {
     "eval_loss": ("Eval_Loss", True, "Eval Loss", False),
     "perplexity": ("Perplexity", True, "Perplexity", False),
     "token_accuracy": ("Token_Accuracy", False, "Token Accuracy (%)", False),
+    # Reinforcement Learning (ShooterAgentGRU)
+    "mean_episode_reward": ("MeanEpisodeReward", False, "Mean Episode Reward", False),
+    "policy_entropy": ("PolicyEntropy", False, "Policy Entropy", False),
 }
 
 # Headline metric priority: (yaml_key, label, lower_is_better)

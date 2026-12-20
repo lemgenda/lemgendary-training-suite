@@ -199,5 +199,6 @@ def export_shooter_onnx(
         input_names=["ego", "entities", "h_in"],
         output_names=["move_logits", "aim_xy", "fire_logit", "dash_logit", "value", "h_out"],
         opset_version=18,
+        external_data=False,
     )
     return out_path

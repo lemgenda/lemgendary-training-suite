@@ -32,14 +32,16 @@ CURRICULUM_STAGES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
-def _select_curriculum_role(epoch: int, total_epochs: int) -> tuple[str, str]:
-    """Select (stage_name, role_name) across the 4-stage progressive curriculum."""
-    frac = (epoch - 1) / max(1, total_epochs)
-    if frac < 0.35:
+def _select_curriculum_role(
+    epoch: int, best_reward: float, sota_target: float
+) -> tuple[str, str]:
+    """Select (stage_name, role_name) using reward-gated mastery progression."""
+    ratio = max(0.0, best_reward) / max(1.0, sota_target)
+    if ratio < 0.50:
         stage_name, roles = CURRICULUM_STAGES[0]
-    elif frac < 0.55:
+    elif ratio < 0.70:
         stage_name, roles = CURRICULUM_STAGES[1]
-    elif frac < 0.85:
+    elif ratio < 0.90:
         stage_name, roles = CURRICULUM_STAGES[2]
     else:
         stage_name, roles = CURRICULUM_STAGES[3]
@@ -138,9 +140,9 @@ def train_shooter(
         "Train_Loss",
         "Val_Loss",
         "LR",
-        "win_rate",
-        "mean_episode_reward",
-        "policy_entropy",
+        "WinRate",
+        "MeanEpisodeReward",
+        "PolicyEntropy",
         "Quality_Score",
         "Stage",
         "Role",
@@ -174,7 +176,9 @@ def train_shooter(
                     print(f"[HALT] Cancellation requested at epoch {epoch}; stopping cleanly.")
                     break
                 if getattr(args, "curriculum", False):
-                    stage_name, role_name = _select_curriculum_role(epoch, target_epochs)
+                    stage_name, role_name = _select_curriculum_role(
+                        epoch, best_reward, sota_target
+                    )
                 else:
                     stage_name, role_name = "single_role", getattr(args, "role", "campaign")
                 env.reset(seed=args.seed + epoch, role=role_name)
