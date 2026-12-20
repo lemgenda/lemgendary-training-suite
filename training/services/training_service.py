@@ -18,6 +18,7 @@ import yaml
 from training.core_loop import build_training_context
 from training.environment.preflight import EnvironmentPreflight
 from training.governance.yolo_governor import run_governed_yolo_training
+from training.rl.train_shooter import run_default_shooter_training
 from training.services.notebook_service import NotebookService
 from training.training.engine import TrainingSummary, run_training
 from training.utils.paths import get_project_root
@@ -223,6 +224,19 @@ class TrainingService:
                 self.project_root,
                 on_epoch_end=on_epoch_end,
                 cancel_check=cancel_check,
+            )
+
+        # 3b. Intercept shooter_agent_gru - uses Recurrent PPO / StarEaterRetro bridge
+        if model_key == "shooter_agent_gru":
+            run_default_shooter_training(
+                self.project_root, epochs=int(getattr(args, "epochs", None) or 50)
+            )
+            return TrainingSummary(
+                model_name=model_key,
+                final_epoch=int(getattr(args, "epochs", None) or 50),
+                best_metrics={},
+                total_time=0.0,
+                status="completed",
             )
 
         # 4. Construct deterministic TrainingContext

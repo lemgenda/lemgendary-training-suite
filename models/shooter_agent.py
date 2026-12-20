@@ -7,6 +7,17 @@ from dataclasses import dataclass
 import torch
 from torch import nn
 
+SHOOTER_ROLES: tuple[str, ...] = (
+    "campaign",
+    "autopilot",
+    "shepherd",
+    "ant",
+    "hunter",
+    "assassin",
+    "admiral",
+)
+ROLE_TO_ID: dict[str, int] = {name: idx for idx, name in enumerate(SHOOTER_ROLES)}
+
 
 @dataclass(frozen=True)
 class ShooterAgentConfig:
@@ -18,6 +29,9 @@ class ShooterAgentConfig:
     embed_dim: int = 128
     hidden_dim: int = 256
     num_move_actions: int = 9
+    num_roles: int = len(SHOOTER_ROLES)
+    role_emb_dim: int = 16
+    num_admiral_orders: int = 6
 
 
 class ShooterAgentGRU(nn.Module):
@@ -34,8 +48,9 @@ class ShooterAgentGRU(nn.Module):
         self.cfg = cfg or ShooterAgentConfig()
         c = self.cfg
 
+        self.role_emb = nn.Embedding(c.num_roles, c.role_emb_dim)
         self.ego_encoder = nn.Sequential(
-            nn.Linear(c.ego_dim, c.embed_dim),
+            nn.Linear(c.ego_dim + c.role_emb_dim, c.embed_dim),
             nn.LayerNorm(c.embed_dim),
             nn.SiLU(),
         )
@@ -61,6 +76,7 @@ class ShooterAgentGRU(nn.Module):
         self.aim_head = nn.Linear(c.hidden_dim, 2)
         self.fire_head = nn.Linear(c.hidden_dim, 1)
         self.dash_head = nn.Linear(c.hidden_dim, 1)
+        self.admiral_head = nn.Linear(c.hidden_dim, c.num_admiral_orders)
         self.value_head = nn.Linear(c.hidden_dim, 1)
 
     def _encode_step(
@@ -68,9 +84,13 @@ class ShooterAgentGRU(nn.Module):
         ego: torch.Tensor,
         entities: torch.Tensor,
         entity_mask: torch.Tensor | None = None,
+        role_id: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        """Encode ego + pooled entity set into ``[B, T, hidden_dim]``."""
-        ego_feat = self.ego_encoder(ego)  # [B, T, E]
+        """Encode role-conditioned ego + pooled entity set into ``[B, T, hidden_dim]``."""
+        if role_id is None:
+            role_id = torch.zeros(ego.shape[:2], dtype=torch.long, device=ego.device)
+        r_emb = self.role_emb(role_id.clamp(0, self.cfg.num_roles - 1))
+        ego_feat = self.ego_encoder(torch.cat([ego, r_emb], dim=-1))  # [B, T, E]
         ent_feat = self.entity_encoder(entities)  # [B, T, K, E]
         if entity_mask is not None:
             mask = entity_mask.unsqueeze(-1).to(dtype=ent_feat.dtype)
@@ -102,15 +122,17 @@ class ShooterAgentGRU(nn.Module):
         ego: torch.Tensor,
         entities: torch.Tensor,
         h_in: torch.Tensor | None = None,
-        entity_mask: torch.Tensor | None = None,
-        done: torch.Tensor | None = None,
+        **opts: torch.Tensor | None,
     ) -> dict[str, torch.Tensor]:
-        """Run encoder + GRU temporal memory + Actor-Critic heads."""
+        """Run encoder + GRU temporal memory + multi-role Actor-Critic heads."""
+        entity_mask = opts.get("entity_mask")
+        done = opts.get("done")
+        role_id = opts.get("role_id")
         if h_in is None:
             h_in = torch.zeros(
                 1, ego.shape[0], self.cfg.hidden_dim, device=ego.device, dtype=ego.dtype
             )
-        fused = self._encode_step(ego, entities, entity_mask)
+        fused = self._encode_step(ego, entities, entity_mask, role_id)
         if done is None:
             gru_out, h_out = self.gru(fused, h_in)
         else:
@@ -121,6 +143,7 @@ class ShooterAgentGRU(nn.Module):
             "aim_xy": torch.tanh(self.aim_head(gru_out)),
             "fire_logit": self.fire_head(gru_out).squeeze(-1),
             "dash_logit": self.dash_head(gru_out).squeeze(-1),
+            "admiral_logits": self.admiral_head(gru_out),
             "value": self.value_head(gru_out).squeeze(-1),
             "h_out": h_out,
         }

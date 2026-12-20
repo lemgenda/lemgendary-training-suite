@@ -90,10 +90,12 @@ class ShooterGymEnv:
             mask[idx] = 1.0
         return {"ego": ego, "entities": entities, "entity_mask": mask}
 
-    def reset(self, seed: int | None = None) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
+    def reset(
+        self, seed: int | None = None, role: str = "campaign"
+    ) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
         """Reset episode state deterministically and return ``(obs, info)``."""
         if self._bridge_cmd:
-            resp = self._bridge_rpc({"cmd": "reset", "seed": seed})
+            resp = self._bridge_rpc({"cmd": "reset", "seed": seed, "role": role})
             return (
                 {
                     "ego": np.asarray(resp["ego"], dtype=np.float32),

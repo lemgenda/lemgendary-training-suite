@@ -25,6 +25,24 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.280] - 2026-12-20
+
+- **[FEAT] Multi-Role ShooterAgentGRU, 4-Stage Curriculum & GUI Dispatch**
+  (`models/shooter_agent.py`, `training/envs/shooter_gym_env.py`,
+  `training/rl/train_shooter.py`, `training/train.py`)
+  - Added 7-role conditioning (`campaign`, `autopilot`, `shepherd`, `ant`,
+    `hunter`, `assassin`, `admiral`) and a 6-order `admiral_head` to
+    `ShooterAgentGRU`.
+  - Added 4-stage progressive curriculum (`--curriculum`) and single-role
+    targeting (`--role`) to `train_shooter.py`, plus automatic
+    `--model shooter_agent_gru` dispatch in `training/train.py` for local GUI
+    launches.
+- **[FIX] Forex Fold 5 Host RAM OOM Hardening**
+  (`training/data/loaders.py`, `training/data/forex_cv.py`)
+  - Raised `_guard_host_ram_workers()` Forex threshold to `per_rank_gb < 32.0`,
+    wired it into `build_val_loader()`, and replaced `list(range(...))` in
+    `PurgedWalkForwardCV` with zero-copy `range(...)` sequences.
+
 ### [v16.9.279] - 2026-12-20
 
 - **[FEAT] ShooterAgentGRU BC + Recurrent PPO CLI Runner**

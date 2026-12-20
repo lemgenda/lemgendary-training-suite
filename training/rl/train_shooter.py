@@ -5,12 +5,13 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 from pathlib import Path
 
 import torch
 from torch.nn import functional as F
 
-from models.shooter_agent import ShooterAgentConfig, ShooterAgentGRU
+from models.shooter_agent import SHOOTER_ROLES, ShooterAgentConfig, ShooterAgentGRU
 from training.envs.shooter_gym_env import ShooterGymEnv
 from training.rl.shooter_ppo import (
     ShooterPPOConfig,
@@ -21,6 +22,27 @@ from training.rl.shooter_ppo import (
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUT_DIR = REPO_ROOT / "LemGendaryModels" / "shooter_agent_gru"
+
+CURRICULUM_STAGES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("stage1_campaign", ("campaign",)),
+    ("stage2_defensive", ("autopilot", "shepherd")),
+    ("stage3_endless", ("ant", "hunter", "assassin")),
+    ("stage4_skynet", ("admiral",)),
+)
+
+
+def _select_curriculum_role(epoch: int, total_epochs: int) -> tuple[str, str]:
+    """Select (stage_name, role_name) across the 4-stage progressive curriculum."""
+    frac = (epoch - 1) / max(1, total_epochs)
+    if frac < 0.35:
+        stage_name, roles = CURRICULUM_STAGES[0]
+    elif frac < 0.55:
+        stage_name, roles = CURRICULUM_STAGES[1]
+    elif frac < 0.85:
+        stage_name, roles = CURRICULUM_STAGES[2]
+    else:
+        stage_name, roles = CURRICULUM_STAGES[3]
+    return stage_name, roles[(epoch - 1) % len(roles)]
 
 
 def run_bc_warmstart(
@@ -115,6 +137,11 @@ def train_shooter(args: argparse.Namespace) -> Path:
                     ["epoch", "ppo_loss", "policy_entropy", "mean_reward", "best_reward"]
                 )
             for epoch in range(1, args.epochs + 1):
+                if getattr(args, "curriculum", False):
+                    stage_name, role_name = _select_curriculum_role(epoch, args.epochs)
+                else:
+                    stage_name, role_name = "single_role", getattr(args, "role", "campaign")
+                env.reset(seed=args.seed + epoch, role=role_name)
                 buf = collect_rollout(
                     env, model, args.rollout_steps, device, seed=args.seed + epoch
                 )
@@ -135,7 +162,7 @@ def train_shooter(args: argparse.Namespace) -> Path:
                 )
                 handle.flush()
                 print(
-                    f"[EPOCH {epoch}/{args.epochs}] "
+                    f"[EPOCH {epoch}/{args.epochs}] [{stage_name}:{role_name}] "
                     f"Loss: {stats['ppo_loss']:.4f} | "
                     f"Entropy: {stats['policy_entropy']:.4f} | "
                     f"MeanReward: {mean_r:.4f} | Best: {best_reward:.4f}"
@@ -147,6 +174,38 @@ def train_shooter(args: argparse.Namespace) -> Path:
     export_shooter_onnx(model.cpu().eval(), onnx_path)
     print(f"[EXPORT] Saved ONNX model to {onnx_path}")
     return onnx_path
+
+
+def run_default_shooter_training(project_root: Path, epochs: int = 50) -> Path:
+    """Run 4-stage curriculum PPO using auto-detected StarEaterRetro and BC data."""
+    bridge_env = os.environ.get("LEM_STAREATER_DIR", "").strip()
+    sibling_repo = project_root.parents[2] / "StarEaterRetro"
+    bridge_cwd = (
+        bridge_env
+        if bridge_env and Path(bridge_env).is_dir()
+        else str(sibling_repo)
+        if (sibling_repo / "scripts" / "headless_bridge.mjs").is_file()
+        else None
+    )
+    bc_candidate = (
+        project_root.parent / "LemGendaryDatasets" / "LemGendizedShooterBC" / "train.jsonl"
+    )
+    rl_args = argparse.Namespace(
+        epochs=epochs,
+        rollout_steps=256,
+        ppo_epochs=4,
+        lr=3e-4,
+        seed=42,
+        bridge_cwd=bridge_cwd,
+        bc_jsonl=str(bc_candidate) if bc_candidate.is_file() else None,
+        bc_epochs=5,
+        out_dir=str(DEFAULT_OUT_DIR),
+        role="campaign",
+        curriculum=True,
+        resume=True,
+        cpu=False,
+    )
+    return train_shooter(rl_args)
 
 
 def parse_args() -> argparse.Namespace:
@@ -161,6 +220,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--bc-jsonl", type=str, default=None, help="Optional BC .jsonl trajectory.")
     parser.add_argument("--bc-epochs", type=int, default=5, help="BC warm-start epochs.")
     parser.add_argument("--out-dir", type=str, default=str(DEFAULT_OUT_DIR), help="Output folder.")
+    parser.add_argument(
+        "--role", type=str, default="campaign", choices=SHOOTER_ROLES, help="Target role."
+    )
+    parser.add_argument(
+        "--curriculum", action="store_true", help="Run 4-stage progressive role curriculum."
+    )
     parser.add_argument("--resume", action="store_true", help="Resume from latest.pth if present.")
     parser.add_argument("--cpu", action="store_true", help="Force CPU execution.")
     return parser.parse_args()
