@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 import torch
@@ -101,7 +102,10 @@ def run_bc_warmstart(
     return last_loss
 
 
-def train_shooter(args: argparse.Namespace) -> Path:
+def train_shooter(
+    args: argparse.Namespace,
+    cancel_check: Callable[[], bool] | None = None,
+) -> Path:
     """Run optional BC warm-start followed by Recurrent PPO and ONNX export."""
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     out_dir = Path(args.out_dir)
@@ -128,6 +132,9 @@ def train_shooter(args: argparse.Namespace) -> Path:
     metrics_path = out_dir / "metrics.csv"
     write_header = not metrics_path.is_file()
     best_reward = float("-inf")
+    sota_target = float(getattr(args, "sota_reward", 50.0))
+    max_epochs = int(getattr(args, "max_epochs", 2000))
+    target_epochs = int(args.epochs)
 
     try:
         with metrics_path.open("a", newline="", encoding="utf-8") as handle:
@@ -136,9 +143,13 @@ def train_shooter(args: argparse.Namespace) -> Path:
                 writer.writerow(
                     ["epoch", "ppo_loss", "policy_entropy", "mean_reward", "best_reward"]
                 )
-            for epoch in range(1, args.epochs + 1):
+            epoch = 1
+            while epoch <= target_epochs:
+                if cancel_check is not None and cancel_check():
+                    print(f"[HALT] Cancellation requested at epoch {epoch}; stopping cleanly.")
+                    break
                 if getattr(args, "curriculum", False):
-                    stage_name, role_name = _select_curriculum_role(epoch, args.epochs)
+                    stage_name, role_name = _select_curriculum_role(epoch, target_epochs)
                 else:
                     stage_name, role_name = "single_role", getattr(args, "role", "campaign")
                 env.reset(seed=args.seed + epoch, role=role_name)
@@ -162,11 +173,23 @@ def train_shooter(args: argparse.Namespace) -> Path:
                 )
                 handle.flush()
                 print(
-                    f"[EPOCH {epoch}/{args.epochs}] [{stage_name}:{role_name}] "
+                    f"[EPOCH {epoch}/{target_epochs}] [{stage_name}:{role_name}] "
                     f"Loss: {stats['ppo_loss']:.4f} | "
                     f"Entropy: {stats['policy_entropy']:.4f} | "
                     f"MeanReward: {mean_r:.4f} | Best: {best_reward:.4f}"
                 )
+                if (
+                    epoch == target_epochs
+                    and best_reward < sota_target
+                    and target_epochs < max_epochs
+                ):
+                    target_epochs = min(max_epochs, target_epochs + 50)
+                    print(
+                        f"[GOVERNOR] [AUTO-EXTEND] Best reward {best_reward:.2f} < "
+                        f"SOTA target {sota_target:.1f}; extending target epochs to "
+                        f"{target_epochs}/{max_epochs}."
+                    )
+                epoch += 1
     finally:
         env.close()
 
@@ -178,7 +201,11 @@ def train_shooter(args: argparse.Namespace) -> Path:
     return onnx_path
 
 
-def run_default_shooter_training(project_root: Path, epochs: int = 50) -> Path:
+def run_default_shooter_training(
+    project_root: Path,
+    epochs: int = 50,
+    cancel_check: Callable[[], bool] | None = None,
+) -> Path:
     """Run 4-stage curriculum PPO using auto-detected StarEaterRetro and BC data."""
     bridge_env = os.environ.get("LEM_STAREATER_DIR", "").strip()
     sibling_repo = project_root.parents[2] / "StarEaterRetro"
@@ -194,6 +221,8 @@ def run_default_shooter_training(project_root: Path, epochs: int = 50) -> Path:
     )
     rl_args = argparse.Namespace(
         epochs=epochs,
+        max_epochs=2000,
+        sota_reward=50.0,
         rollout_steps=256,
         ppo_epochs=4,
         lr=3e-4,
@@ -207,7 +236,7 @@ def run_default_shooter_training(project_root: Path, epochs: int = 50) -> Path:
         resume=True,
         cpu=False,
     )
-    return train_shooter(rl_args)
+    return train_shooter(rl_args, cancel_check=cancel_check)
 
 
 def parse_args() -> argparse.Namespace:

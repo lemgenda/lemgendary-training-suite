@@ -62,6 +62,7 @@ class ShooterGymEnv:
                 stdout=subprocess.PIPE,
                 text=True,
                 bufsize=1,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         return self._proc
 

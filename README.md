@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.281] - 2026-12-20
+
+- **[FEAT] ShooterAgentGRU FP16 ONNX Export & SOTA Auto-Extend**
+  (`training/rl/shooter_ppo.py`, `training/rl/train_shooter.py`,
+  `training/services/training_service.py`)
+  - Added automatic FP16 ONNX export (`shooter_agent_gru_fp16.onnx`) alongside
+    FP32 (`shooter_agent_gru.onnx`) in `export_shooter_onnx()`.
+  - Added SOTA Auto-Extend (`+50` epoch blocks up to `max_epochs=2000` while
+    `best_reward < 50.0`) and `cancel_check` halt handling to `train_shooter()`
+    and `TrainingService.train()`.
+
 ### [v16.9.280] - 2026-12-20
 
 - **[FEAT] Multi-Role ShooterAgentGRU, 4-Stage Curriculum & GUI Dispatch**

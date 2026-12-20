@@ -229,7 +229,9 @@ class TrainingService:
         # 3b. Intercept shooter_agent_gru - uses Recurrent PPO / StarEaterRetro bridge
         if model_key == "shooter_agent_gru":
             run_default_shooter_training(
-                self.project_root, epochs=int(getattr(args, "epochs", None) or 50)
+                self.project_root,
+                epochs=int(getattr(args, "epochs", None) or 50),
+                cancel_check=cancel_check,
             )
             return TrainingSummary(
                 model_name=model_key,
