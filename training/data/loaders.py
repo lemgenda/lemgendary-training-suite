@@ -2,6 +2,7 @@
 
 import dataclasses
 import logging
+import os
 import sys
 from collections.abc import Sequence, Sized
 from dataclasses import dataclass
@@ -129,6 +130,40 @@ def _resolve_mp_context() -> Any:
     return None
 
 
+def _guard_host_ram_workers(
+    workers: int, persistent: bool, is_forex: bool
+) -> tuple[int, bool]:
+    """Clamp DataLoader workers proactively when host RAM per DDP rank is tight."""
+    if workers <= 0:
+        return 0, False
+    try:
+        import psutil
+
+        avail_gb = psutil.virtual_memory().available / (1024**3)
+    except (ImportError, OSError):
+        return workers, persistent
+    world_size = max(1, int(os.environ.get("WORLD_SIZE", "1") or 1))
+    per_rank_gb = avail_gb / world_size
+    if (is_forex and per_rank_gb < 16.0) or per_rank_gb < 6.0:
+        logger.warning(
+            "[RAM-GUARD] Host RAM tight (%.1f GB avail / %d rank(s) = %.1f GB/rank); "
+            "clamping DataLoader workers %d -> 0 to prevent cgroup OOM.",
+            avail_gb,
+            world_size,
+            per_rank_gb,
+            workers,
+        )
+        return 0, False
+    if per_rank_gb < 10.0 and workers > 1:
+        logger.warning(
+            "[RAM-GUARD] Moderate host RAM (%.1f GB/rank); clamping workers %d -> 1.",
+            per_rank_gb,
+            workers,
+        )
+        return 1, False
+    return workers, persistent
+
+
 def build_train_loader(
     dataset: Dataset[Any],
     batch_size: int,
@@ -156,6 +191,7 @@ def build_train_loader(
     persistent = (
         topology.persistent_workers if over.persistent_workers is None else over.persistent_workers
     )
+    workers, persistent = _guard_host_ram_workers(workers, persistent, is_forex)
     if workers == 0:
         persistent = False
 

@@ -45,6 +45,14 @@
     for LLM models only (`ai_helper_lemgend`, `ai_light_lemgend`, `*llm*`),
     persisting only `best.pth` (~3 GB vs ~15 GB/epoch) while preserving full
     checkpointing for `forex_predictor` and vision/restoration models.
+- **[FIX] Proactive Host-RAM DataLoader Worker Guard**
+  (`training/data/loaders.py`)
+  - Added host-RAM per-DDP-rank guard in `build_train_loader()` using
+    `psutil.virtual_memory().available / WORLD_SIZE`: clamps `num_workers` to
+    `0` (`persistent_workers=False`) when `per_rank_gb < 16.0` on Forex Parquet
+    manifolds (or `< 6.0` generally) and to `1` when `< 10.0`, preventing
+    Kaggle cgroup CPU RAM OOM restarts on Fold 3+.
+
 - **[PERF] Snap Data Fraction `>= 0.90` Directly to `1.00`**
   (`training/ratchet.py`, `training/governance/curriculum.py`)
   - Updated `expand_fraction()` in both `ratchet.py` and `curriculum.py` to
