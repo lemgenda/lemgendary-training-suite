@@ -176,13 +176,21 @@ def ppo_update(
     }
 
 
-def export_shooter_onnx(agent: ShooterAgentGRU, out_path: Path) -> Path:
-    """Export single-step stateless ONNX graph for onnxruntime / onnxruntime-web."""
-    wrapper = ShooterAgentOnnxWrapper(agent).eval()
+def export_shooter_onnx(
+    agent: ShooterAgentGRU,
+    out_path: Path,
+    dtype: torch.dtype = torch.float32,
+) -> Path:
+    """Export single-step stateless ONNX graph (FP32 or FP16) for onnxruntime."""
+    export_agent = ShooterAgentGRU(agent.cfg).to(dtype=dtype).eval()
+    export_agent.load_state_dict(
+        {k: v.detach().cpu().to(dtype=dtype) for k, v in agent.state_dict().items()}
+    )
+    wrapper = ShooterAgentOnnxWrapper(export_agent).eval()
     c = agent.cfg
-    ego = torch.zeros(1, c.ego_dim)
-    entities = torch.zeros(1, c.max_entities, c.entity_dim)
-    h_in = torch.zeros(1, 1, c.hidden_dim)
+    ego = torch.zeros(1, c.ego_dim, dtype=dtype)
+    entities = torch.zeros(1, c.max_entities, c.entity_dim, dtype=dtype)
+    h_in = torch.zeros(1, 1, c.hidden_dim, dtype=dtype)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     torch.onnx.export(
         wrapper,

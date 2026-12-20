@@ -171,8 +171,10 @@ def train_shooter(args: argparse.Namespace) -> Path:
         env.close()
 
     onnx_path = out_dir / "shooter_agent_gru.onnx"
-    export_shooter_onnx(model.cpu().eval(), onnx_path)
-    print(f"[EXPORT] Saved ONNX model to {onnx_path}")
+    onnx_fp16_path = out_dir / "shooter_agent_gru_fp16.onnx"
+    export_shooter_onnx(model.cpu().eval(), onnx_path, dtype=torch.float32)
+    export_shooter_onnx(model.cpu().eval(), onnx_fp16_path, dtype=torch.float16)
+    print(f"[EXPORT] Saved ONNX FP32 to {onnx_path} and FP16 to {onnx_fp16_path}")
     return onnx_path
 
 
