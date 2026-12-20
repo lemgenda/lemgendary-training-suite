@@ -1,0 +1,151 @@
+"""Recurrent Actor-Critic agent (Encoder + GRU) for StarEaterRetro top-down shooter."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import torch
+from torch import nn
+
+
+@dataclass(frozen=True)
+class ShooterAgentConfig:
+    """Dimensions and head configuration for :class:`ShooterAgentGRU`."""
+
+    ego_dim: int = 16
+    entity_dim: int = 8
+    max_entities: int = 32
+    embed_dim: int = 128
+    hidden_dim: int = 256
+    num_move_actions: int = 9
+
+
+class ShooterAgentGRU(nn.Module):
+    """Entity-set encoder + 1-layer GRU temporal memory + multi-head Actor-Critic.
+
+    Accepts player-relative ego features ``ego [B, T, ego_dim]`` and entity sets
+    ``entities [B, T, K, entity_dim]`` with optional ``entity_mask [B, T, K]``
+    and episode boundary ``done [B, T]``. Returns multi-head policy outputs,
+    state value, and next GRU hidden state ``h_out [1, B, hidden_dim]``.
+    """
+
+    def __init__(self, cfg: ShooterAgentConfig | None = None) -> None:
+        super().__init__()
+        self.cfg = cfg or ShooterAgentConfig()
+        c = self.cfg
+
+        self.ego_encoder = nn.Sequential(
+            nn.Linear(c.ego_dim, c.embed_dim),
+            nn.LayerNorm(c.embed_dim),
+            nn.SiLU(),
+        )
+        self.entity_encoder = nn.Sequential(
+            nn.Linear(c.entity_dim, c.embed_dim),
+            nn.LayerNorm(c.embed_dim),
+            nn.SiLU(),
+            nn.Linear(c.embed_dim, c.embed_dim),
+            nn.SiLU(),
+        )
+        self.fusion = nn.Sequential(
+            nn.Linear(c.embed_dim * 2, c.hidden_dim),
+            nn.LayerNorm(c.hidden_dim),
+            nn.SiLU(),
+        )
+        self.gru = nn.GRU(
+            input_size=c.hidden_dim,
+            hidden_size=c.hidden_dim,
+            num_layers=1,
+            batch_first=True,
+        )
+        self.move_head = nn.Linear(c.hidden_dim, c.num_move_actions)
+        self.aim_head = nn.Linear(c.hidden_dim, 2)
+        self.fire_head = nn.Linear(c.hidden_dim, 1)
+        self.dash_head = nn.Linear(c.hidden_dim, 1)
+        self.value_head = nn.Linear(c.hidden_dim, 1)
+
+    def _encode_step(
+        self,
+        ego: torch.Tensor,
+        entities: torch.Tensor,
+        entity_mask: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        """Encode ego + pooled entity set into ``[B, T, hidden_dim]``."""
+        ego_feat = self.ego_encoder(ego)  # [B, T, E]
+        ent_feat = self.entity_encoder(entities)  # [B, T, K, E]
+        if entity_mask is not None:
+            mask = entity_mask.unsqueeze(-1).to(dtype=ent_feat.dtype)
+            ent_feat = ent_feat * mask
+            denom = mask.sum(dim=2).clamp(min=1.0)
+            pooled = ent_feat.sum(dim=2) / denom
+        else:
+            pooled = ent_feat.mean(dim=2)
+        return self.fusion(torch.cat([ego_feat, pooled], dim=-1))
+
+    def _run_masked_gru(
+        self,
+        fused: torch.Tensor,
+        h_in: torch.Tensor,
+        done: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Step the GRU sequentially while zeroing hidden state at done boundaries."""
+        bsz, seq_len, _ = fused.shape
+        outputs: list[torch.Tensor] = []
+        h_cur = h_in
+        for t in range(seq_len):
+            reset = (1.0 - done[:, t].to(dtype=h_cur.dtype)).view(1, bsz, 1)
+            step_out, h_cur = self.gru(fused[:, t : t + 1, :], h_cur * reset)
+            outputs.append(step_out)
+        return torch.cat(outputs, dim=1), h_cur
+
+    def forward(
+        self,
+        ego: torch.Tensor,
+        entities: torch.Tensor,
+        h_in: torch.Tensor | None = None,
+        entity_mask: torch.Tensor | None = None,
+        done: torch.Tensor | None = None,
+    ) -> dict[str, torch.Tensor]:
+        """Run encoder + GRU temporal memory + Actor-Critic heads."""
+        if h_in is None:
+            h_in = torch.zeros(
+                1, ego.shape[0], self.cfg.hidden_dim, device=ego.device, dtype=ego.dtype
+            )
+        fused = self._encode_step(ego, entities, entity_mask)
+        if done is None:
+            gru_out, h_out = self.gru(fused, h_in)
+        else:
+            gru_out, h_out = self._run_masked_gru(fused, h_in, done)
+
+        return {
+            "move_logits": self.move_head(gru_out),
+            "aim_xy": torch.tanh(self.aim_head(gru_out)),
+            "fire_logit": self.fire_head(gru_out).squeeze(-1),
+            "dash_logit": self.dash_head(gru_out).squeeze(-1),
+            "value": self.value_head(gru_out).squeeze(-1),
+            "h_out": h_out,
+        }
+
+
+class ShooterAgentOnnxWrapper(nn.Module):
+    """Single-step stateless ONNX wrapper: ``(ego, entities, h_in) -> tuple``."""
+
+    def __init__(self, agent: ShooterAgentGRU) -> None:
+        super().__init__()
+        self.agent = agent
+
+    def forward(
+        self,
+        ego: torch.Tensor,
+        entities: torch.Tensor,
+        h_in: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Single-tick inference for onnxruntime / onnxruntime-web."""
+        out = self.agent(ego.unsqueeze(1), entities.unsqueeze(1), h_in=h_in)
+        return (
+            out["move_logits"].squeeze(1),
+            out["aim_xy"].squeeze(1),
+            out["fire_logit"].squeeze(1),
+            out["dash_logit"].squeeze(1),
+            out["value"].squeeze(1),
+            out["h_out"],
+        )

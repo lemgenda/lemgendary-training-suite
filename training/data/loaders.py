@@ -144,7 +144,7 @@ def _guard_host_ram_workers(
         return workers, persistent
     world_size = max(1, int(os.environ.get("WORLD_SIZE", "1") or 1))
     per_rank_gb = avail_gb / world_size
-    if (is_forex and per_rank_gb < 16.0) or per_rank_gb < 6.0:
+    if (is_forex and per_rank_gb < 32.0) or per_rank_gb < 6.0:
         logger.warning(
             "[RAM-GUARD] Host RAM tight (%.1f GB avail / %d rank(s) = %.1f GB/rank); "
             "clamping DataLoader workers %d -> 0 to prevent cgroup OOM.",
@@ -271,6 +271,14 @@ def build_val_loader(
     over = opts.workers
     workers = topology.val_num_workers if over.num_workers is None else over.num_workers
     pin = topology.pin_memory if over.pin_memory is None else over.pin_memory
+    val_persistent = (
+        topology.persistent_workers
+        if over.persistent_workers is None
+        else over.persistent_workers
+    )
+    workers, val_persistent = _guard_host_ram_workers(workers, val_persistent, is_forex)
+    if workers == 0:
+        val_persistent = False
 
     val_batch_sampler = ResumableBatchSampler(
         _dataset_len(dataset), batch_size, shuffle=False, drop_last=False
@@ -283,12 +291,7 @@ def build_val_loader(
         # Validation runs every epoch over a dataset that is never resized, so its workers
         # are kept alive instead of re-spawned (and the dataset re-pickled) each epoch, when
         # the host has the RAM for it (the train loader's persistent-worker gate).
-        "persistent_workers": workers > 0
-        and (
-            topology.persistent_workers
-            if over.persistent_workers is None
-            else over.persistent_workers
-        ),
+        "persistent_workers": workers > 0 and val_persistent,
         "pin_memory": pin,
     }
 

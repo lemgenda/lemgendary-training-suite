@@ -2686,3 +2686,29 @@ ai_light_lemgend:
   seed: 42
   optimization:
     target_effective_batch: 2048
+
+shooter_agent_gru:
+  status: PLANNED
+  name: LemGendary StarEaterRetro Shooter Agent (GRU Actor-Critic)
+  class_name: ShooterAgentGRU
+  parameters_m: 0.42
+  category: rl_agent
+  filename: ShooterAgentGRU
+  checkpoint: ShooterAgentGRU_FP32.pth
+  input_size: null
+  batch_size: 64
+  learning_rate: 0.0003
+  loss_fn: shooter_bc_multihead
+  dataset_type: shooter_bc
+  preferred_parallel: single
+  optimal_key: shooter_agent_gru
+  description: Recurrent Entity-Set Encoder + GRU Actor-Critic PPO agent for StarEaterRetro top-down arcade shooter
+  sota_targets:
+    win_rate: 0.75
+    mean_episode_reward: 50.0
+    policy_entropy: 0.15
+  optimization:
+    enabled: true
+    plateau_patience: 4
+    absolute_patience: 15
+    target_effective_batch: 64

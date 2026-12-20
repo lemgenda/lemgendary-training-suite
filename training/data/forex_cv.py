@@ -75,14 +75,14 @@ class PurgedWalkForwardCV:
         for fold in range(self.num_folds):
             val_start = warmup_samples + fold * fold_size
             val_end = val_start + fold_size if fold < self.num_folds - 1 else self.num_samples
-            val_indices = list(range(val_start, val_end))
+            val_indices = range(val_start, val_end)
 
             # In walk-forward training, candidate training data precedes validation: [0, val_start)
             # Purging: remove training bars within purge_window of val_start
             train_end = max(0, val_start - self.purge_window)
             purged_count = val_start - train_end
 
-            train_indices = list(range(train_end))
+            train_indices = range(train_end)
             embargoed_count = 0  # Preceding walk-forward does not evaluate after val_end
 
             yield FoldSplit(

@@ -25,6 +25,16 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.279] - 2026-12-20
+
+- **[FEAT] ShooterAgentGRU BC + Recurrent PPO CLI Runner**
+  (`training/rl/train_shooter.py`)
+  - Added `train_shooter.py` supporting optional Behavioral Cloning warm-start
+    (`--bc-jsonl`), Recurrent PPO self-play against the `StarEaterRetro`
+    Node.js bridge (`--bridge-cwd`), `metrics.csv` logging, `best.pth` /
+    `latest.pth` checkpointing, and stateless ONNX export
+    (`shooter_agent_gru.onnx`).
+
 ### [v16.9.278] - 2026-12-17
 
 - **[FIX] ForexDualLoss Batch-Level Anti-HOLD-Collapse Regularizer**
@@ -45,12 +55,42 @@
     for LLM models only (`ai_helper_lemgend`, `ai_light_lemgend`, `*llm*`),
     persisting only `best.pth` (~3 GB vs ~15 GB/epoch) while preserving full
     checkpointing for `forex_predictor` and vision/restoration models.
+- **[FEAT] Recurrent Actor-Critic `ShooterAgentGRU` & Test Battery**
+  (`models/shooter_agent.py`, `tests/test_shooter_agent.py`)
+  - Implemented `ShooterAgentGRU` (entity-set encoder + 1-layer `nn.GRU`
+    temporal memory with episode-boundary `done` masking + multi-head
+    Actor-Critic policy for move/aim/fire/dash) and `ShooterAgentOnnxWrapper`
+    for stateless `(ego, entities, h_in) -> (outputs, h_out)` ONNX export.
+  - Added unit, GRU episode-masking, BC micro-batch overfit, and ONNX parity
+    tests in `tests/test_shooter_agent.py`.
+  - Added deterministic `ShooterGymEnv` (`training/envs/shooter_gym_env.py`)
+    with StarEaterRetro Node.js JSON-lines bridge, fixed-seed determinism tests
+    (`tests/test_shooter_gym_env.py`), `shooter_agent_gru` registry entry in
+    `unified_models_v2.yaml`, and Recurrent PPO trainer
+    (`training/rl/shooter_ppo.py`, `tests/test_shooter_ppo.py`) with GAE,
+    entropy-collapse guard, and stateless ONNX export.
+
 - **[FIX] Single-Process Host-RAM Cap for `forex_predictor` on Folds 5–6**
   (`unified_models_v2.yaml`, `tools/launch_ddp.py`)
   - Switched `forex_predictor.preferred_parallel` from `ddp` to `single` and
     added `_cap_nproc_for_host_ram()` in `tools/launch_ddp.py` to auto-cap
     `forex_predictor` DDP ranks to `1` when host RAM per rank is `< 20 GB`
     (e.g. Kaggle ~30 GB), preventing cgroup `SIGKILL` (`exitcode: -9`).
+
+- **[FEAT] Recurrent Actor-Critic `ShooterAgentGRU` & Test Battery**
+  (`models/shooter_agent.py`, `tests/test_shooter_agent.py`)
+  - Implemented `ShooterAgentGRU` (entity-set encoder + 1-layer `nn.GRU`
+    temporal memory with episode-boundary `done` masking + multi-head
+    Actor-Critic policy for move/aim/fire/dash) and `ShooterAgentOnnxWrapper`
+    for stateless `(ego, entities, h_in) -> (outputs, h_out)` ONNX export.
+  - Added unit, GRU episode-masking, BC micro-batch overfit, and ONNX parity
+    tests in `tests/test_shooter_agent.py`.
+  - Added deterministic `ShooterGymEnv` (`training/envs/shooter_gym_env.py`)
+    with StarEaterRetro Node.js JSON-lines bridge, fixed-seed determinism tests
+    (`tests/test_shooter_gym_env.py`), `shooter_agent_gru` registry entry in
+    `unified_models_v2.yaml`, and Recurrent PPO trainer
+    (`training/rl/shooter_ppo.py`, `tests/test_shooter_ppo.py`) with GAE,
+    entropy-collapse guard, and stateless ONNX export.
 
 - **[FIX] Single-Process Host-RAM Cap for `forex_predictor` on Folds 5–6**
   (`unified_models_v2.yaml`, `tools/launch_ddp.py`)
