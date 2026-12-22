@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import os
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -115,6 +116,7 @@ def train_shooter(
     ppo_cfg = ShooterPPOConfig(rollout_steps=args.rollout_steps, ppo_epochs=args.ppo_epochs)
 
     metrics_path = out_dir / "metrics.csv"
+    history_path = out_dir / "history.csv"
     header = [
         "Epoch",
         "Train_Loss",
@@ -128,6 +130,7 @@ def train_shooter(
         "Role",
         "Data",
     ]
+    history_header = [*header, "RolloutSteps", "Timestamp"]
     start_epoch = 1
     best_reward = float("-inf")
     if args.resume and metrics_path.is_file():
@@ -158,29 +161,38 @@ def train_shooter(
 
     try:
         mode = "w" if write_header else "a"
-        with metrics_path.open(mode, newline="", encoding="utf-8") as handle:
+        write_hist_header = not history_path.is_file() or write_header
+        with (
+            metrics_path.open(mode, newline="", encoding="utf-8") as handle,
+            history_path.open(mode, newline="", encoding="utf-8") as hist_handle,
+        ):
             writer = csv.writer(handle)
+            hist_writer = csv.writer(hist_handle)
             if write_header:
                 writer.writerow(header)
+            if write_hist_header:
+                hist_writer.writerow(history_header)
             epoch = start_epoch
             while epoch <= target_epochs:
                 if cancel_check is not None and cancel_check():
                     print(f"[HALT] Cancellation requested at epoch {epoch}; stopping cleanly.")
                     break
                 if getattr(args, "curriculum", False):
-                    stage_name, role_name = governor.select_stage(epoch)
+                    stage_name, role_name, active_steps = governor.select_stage(epoch)
                 else:
                     stage_name, role_name = "single_role", getattr(args, "role", "campaign")
+                    active_steps = int(args.rollout_steps)
                 buf = collect_rollout(
-                    env, model, args.rollout_steps, device, seed=args.seed + epoch, role=role_name
+                    env, model, active_steps, device, seed=args.seed + epoch, role=role_name
                 )
                 step_ppo_cfg = ShooterPPOConfig(
-                    rollout_steps=args.rollout_steps,
+                    rollout_steps=active_steps,
                     ppo_epochs=args.ppo_epochs,
                     entropy_coef=active_ent,
                 )
                 stats = ppo_update(model, optimizer, buf, step_ppo_cfg)
-                mean_r = float(stats["mean_reward"])
+                # Normalize reward to per-512-step rate across horizon rungs
+                mean_r = float(stats["mean_reward"]) * (512.0 / max(1, active_steps))
                 win_rate = min(1.0, max(0.0, mean_r / max(1.0, sota_target)))
                 quality = round(min(100.0, max(0.0, win_rate * 100.0)), 4)
                 if mean_r > best_reward:
@@ -200,32 +212,33 @@ def train_shooter(
                     if v_val > vault_bests.get(v_key, float("-inf")):
                         vault_bests[v_key] = v_val
                         torch.save(model.state_dict(), ckpt_dir / f"vault_{v_key}.pth")
-                decision = governor.step(epoch, mean_r, float(stats["policy_entropy"]))
+                decision = governor.step(epoch, mean_r, cur_ent)
                 active_lr, active_ent = decision.lr, decision.entropy_coef
                 for group in optimizer.param_groups:
                     group["lr"] = active_lr
-                writer.writerow(
-                    [
-                        epoch,
-                        round(float(stats["ppo_loss"]), 6),
-                        round(float(stats["ppo_loss"]), 6),
-                        f"{active_lr:.6f}",
-                        round(win_rate, 4),
-                        round(mean_r, 4),
-                        round(float(stats["policy_entropy"]), 4),
-                        quality,
-                        stage_name,
-                        role_name,
-                        "1.00",
-                    ]
-                )
+                row = [
+                    epoch,
+                    round(float(stats["ppo_loss"]), 6),
+                    round(float(stats["ppo_loss"]), 6),
+                    f"{active_lr:.6f}",
+                    round(win_rate, 4),
+                    round(mean_r, 4),
+                    round(cur_ent, 4),
+                    quality,
+                    stage_name,
+                    role_name,
+                    "1.00",
+                ]
+                writer.writerow(row)
+                hist_writer.writerow([*row, active_steps, int(time.time())])
                 handle.flush()
+                hist_handle.flush()
                 last_epoch = epoch
                 nudge_tag = f" | Gov: {decision.nudge_note}" if decision.nudge_note else ""
                 print(
-                    f"[EPOCH {epoch}/{target_epochs}] [{stage_name}:{role_name}] "
+                    f"[EPOCH {epoch}/{target_epochs}] [{stage_name}:{role_name}@{active_steps}] "
                     f"Loss: {stats['ppo_loss']:.4f} | LR: {active_lr:.6f} | "
-                    f"Entropy: {stats['policy_entropy']:.4f} | "
+                    f"Entropy: {cur_ent:.4f} | "
                     f"MeanReward: {mean_r:.4f} | Best: {best_reward:.4f}{nudge_tag}"
                 )
                 can_extend = max_epochs is None or target_epochs < max_epochs

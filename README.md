@@ -25,6 +25,19 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.287] - 2026-12-22
+
+- **[FEAT] ShooterAgentGRU Vault Checkpoints & Calibrated `18.0` SOTA Target**
+  (`unified_models_v2.yaml`, `training/rl/train_shooter.py`,
+  `training/rl/shooter_governor.py`)
+  - Calibrated `mean_episode_reward` SOTA target to `18.0` for 512-step (8.5s)
+    rollouts and added SOTA + per-role `vault_*.pth` checkpoint saving.
+- **[FIX] Unified Local & Kaggle Checkpoint Policy**
+  (`training/checkpoint/lifecycle_manager.py`, `training/rl/train_shooter.py`)
+  - Cleared `latest.pth` and `progress.pth` whenever a new `best.pth` is saved
+    for non-LLM models, and enforced LLM best-only saving on both local and
+    Kaggle runs.
+
 ### [v16.9.286] - 2026-12-22
 
 - **[FIX] Forex Curriculum Cross-Fold Plateau Reset & Minimum Fold Floor**

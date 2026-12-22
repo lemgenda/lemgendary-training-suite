@@ -18,6 +18,7 @@ class GovernorDecision:
 
     lr: float
     entropy_coef: float
+    rollout_steps: int
     stage_name: str
     role_name: str
     nudge_note: str
@@ -45,18 +46,18 @@ class ShooterRLGovernor:
         self.stagnant_epochs = 0
         self.nudge_remaining = 0
 
-    def select_stage(self, epoch: int) -> tuple[str, str]:
-        """Return ``(stage_name, role_name)`` gated by mastery of prior stages."""
+    def select_stage(self, epoch: int) -> tuple[str, str, int]:
+        """Return ``(stage_name, role_name, rollout_steps)`` gated by mastery."""
         ratio = max(0.0, self.best_reward) / self.sota_target
         if ratio < 0.50:
-            stage_name, roles = CURRICULUM_STAGES[0]
+            stage_name, roles, horizon = CURRICULUM_STAGES[0][0], CURRICULUM_STAGES[0][1], 512
         elif ratio < 0.70:
-            stage_name, roles = CURRICULUM_STAGES[1]
+            stage_name, roles, horizon = CURRICULUM_STAGES[1][0], CURRICULUM_STAGES[1][1], 1024
         elif ratio < 0.90:
-            stage_name, roles = CURRICULUM_STAGES[2]
+            stage_name, roles, horizon = CURRICULUM_STAGES[2][0], CURRICULUM_STAGES[2][1], 1024
         else:
-            stage_name, roles = CURRICULUM_STAGES[3]
-        return stage_name, roles[(epoch - 1) % len(roles)]
+            stage_name, roles, horizon = CURRICULUM_STAGES[3][0], CURRICULUM_STAGES[3][1], 2048
+        return stage_name, roles[(epoch - 1) % len(roles)], horizon
 
     def step(
         self,
@@ -91,10 +92,11 @@ class ShooterRLGovernor:
             if not note:
                 note = f"nudge_active({self.nudge_remaining})"
 
-        stage_name, role_name = self.select_stage(epoch + 1)
+        stage_name, role_name, rollout_steps = self.select_stage(epoch + 1)
         return GovernorDecision(
             lr=lr,
             entropy_coef=ent,
+            rollout_steps=rollout_steps,
             stage_name=stage_name,
             role_name=role_name,
             nudge_note=note,
