@@ -5,11 +5,19 @@ from __future__ import annotations
 import json
 import logging
 import tarfile
+import time
 from pathlib import Path
 
 logger = logging.getLogger("lemtrain.data.directory_shards")
 
 MARKER_FILENAME = "directory_shards_manifest.json"
+
+
+def _format_bar(current: int, total: int, width: int = 24) -> str:
+    safe_total = max(1, total)
+    ratio = min(1.0, max(0.0, current / safe_total))
+    filled = round(ratio * width)
+    return f"[{'#' * filled}{'-' * (width - filled)}] {ratio * 100.0:5.1f}% ({current}/{total})"
 
 
 def _safe_extract(tar_path: Path, dest_dir: Path) -> int:
@@ -51,13 +59,30 @@ def ensure_unpacked_directory_dataset(
 
     target_root.mkdir(parents=True, exist_ok=True)
     shards = list(manifest.get("shards") or [])
+    expected_files = int(manifest.get("file_count") or 0)
+    print(
+        f"[EXTRACTING] Unpacking {len(shards)} .data shard(s) "
+        f"({expected_files} files) to {target_root}...",
+        flush=True,
+    )
+    t_start = time.monotonic()
     total = 0
-    for shard_name in shards:
+    for idx, shard_name in enumerate(shards, start=1):
         shard_path = dataset_dir / shard_name
         if not shard_path.is_file():
             raise FileNotFoundError(f"Missing directory shard: {shard_path}")
         total += _safe_extract(shard_path, target_root)
+        bar = _format_bar(
+            total if expected_files else idx,
+            expected_files if expected_files else len(shards),
+        )
+        print(f"[EXTRACTING] {bar} | {shard_name}", flush=True)
 
     done_flag.write_text(f"unpacked={total}\n", encoding="utf-8")
+    elapsed = time.monotonic() - t_start
+    print(
+        f"[EXTRACTING] Unpacked {total} files from {len(shards)} .data shard(s) in {elapsed:.1f}s.",
+        flush=True,
+    )
     logger.info("Unpacked %d files from %d .data shards into %s", total, len(shards), target_root)
     return target_root

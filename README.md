@@ -25,6 +25,14 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.297] - 2026-12-22
+
+- **[FEAT] Progress Bar Output for `.data` Shard NVMe Extraction**
+  (`training/data/directory_shards.py`)
+  - Added `[EXTRACTING]` status lines and pure-ASCII progress bars
+    (`[####----] XX.X% (N/Total)`) in `ensure_unpacked_directory_dataset()` so
+    Kaggle and CLI logs show live extraction progress.
+
 ### [v16.9.296] - 2026-12-22
 
 - **[FEAT] Intra-Epoch `progress.pth` Checkpointing for YOLO Governor**
