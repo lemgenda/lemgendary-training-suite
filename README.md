@@ -25,6 +25,14 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.290] - 2026-12-22
+
+- **[FEAT] Per-Stage Mastery Tracking in `ShooterRLGovernor`**
+  (`training/rl/shooter_governor.py`, `training/rl/train_shooter.py`)
+  - Tracked per-stage `stage_bests` (restored from `metrics.csv` on resume) so
+    `stage2_defensive` and `stage3_endless` must each reach mastery before
+    unlocking `stage4_skynet`.
+
 ### [v16.9.289] - 2026-12-22
 
 - **[FIX] YOLOv8n Multi-GPU DDP NCCL Deadlock Hardening**

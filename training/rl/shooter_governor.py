@@ -45,21 +45,24 @@ class ShooterRLGovernor:
         self.stagnation_patience = stagnation_patience
         self.horizon_ladder = horizon_ladder or (512, 1024, 2048)
         self.best_reward = float("-inf")
+        self.stage_bests: dict[str, float] = {}
         self.stagnant_epochs = 0
         self.nudge_remaining = 0
 
     def select_stage(self, epoch: int) -> tuple[str, str, int]:
-        """Return ``(stage_name, role_name, rollout_steps)`` gated by mastery."""
+        """Return ``(stage_name, role_name, rollout_steps)`` via per-stage mastery."""
         rungs = self.horizon_ladder
         r0 = rungs[0]
         r1 = rungs[min(1, len(rungs) - 1)]
         r2 = rungs[-1]
-        ratio = max(0.0, self.best_reward) / self.sota_target
-        if ratio < 0.50:
+        s1 = self.stage_bests.get("stage1_campaign", float("-inf"))
+        s2 = self.stage_bests.get("stage2_defensive", float("-inf"))
+        s3 = self.stage_bests.get("stage3_endless", float("-inf"))
+        if s1 < 0.50 * self.sota_target:
             stage_name, roles, horizon = CURRICULUM_STAGES[0][0], CURRICULUM_STAGES[0][1], r0
-        elif ratio < 0.70:
+        elif s2 < 0.65 * self.sota_target:
             stage_name, roles, horizon = CURRICULUM_STAGES[1][0], CURRICULUM_STAGES[1][1], r1
-        elif ratio < 0.90:
+        elif s3 < 0.85 * self.sota_target:
             stage_name, roles, horizon = CURRICULUM_STAGES[2][0], CURRICULUM_STAGES[2][1], r1
         else:
             stage_name, roles, horizon = CURRICULUM_STAGES[3][0], CURRICULUM_STAGES[3][1], r2
@@ -70,8 +73,12 @@ class ShooterRLGovernor:
         epoch: int,
         mean_reward: float,
         policy_entropy: float,
+        stage_name: str = "stage1_campaign",
     ) -> GovernorDecision:
         """Update governor state after an epoch and return next-epoch nudges."""
+        prev_stage_best = self.stage_bests.get(stage_name, float("-inf"))
+        if mean_reward > prev_stage_best:
+            self.stage_bests[stage_name] = mean_reward
         if mean_reward > self.best_reward:
             self.best_reward = mean_reward
             self.stagnant_epochs = 0

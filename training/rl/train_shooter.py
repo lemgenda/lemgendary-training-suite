@@ -134,13 +134,20 @@ def train_shooter(
     history_header = [*header, "RolloutSteps", "Timestamp"]
     start_epoch = 1
     best_reward = float("-inf")
+    stage_bests: dict[str, float] = {}
     if args.resume and metrics_path.is_file():
         rows = [ln for ln in metrics_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
         if len(rows) > 1 and rows[0].startswith("Epoch,"):
             try:
                 last_cols = rows[-1].split(",")
                 start_epoch = int(last_cols[0]) + 1
-                best_reward = max(float(r.split(",")[5]) for r in rows[1:] if len(r.split(",")) > 5)
+                for raw_row in rows[1:]:
+                    cols = raw_row.split(",")
+                    if len(cols) > 8:
+                        val = float(cols[5])
+                        best_reward = max(best_reward, val)
+                        st = cols[8]
+                        stage_bests[st] = max(stage_bests.get(st, float("-inf")), val)
             except ValueError:
                 start_epoch = 1
     write_header = not metrics_path.is_file() or start_epoch == 1
@@ -154,6 +161,7 @@ def train_shooter(
     )
     if best_reward > float("-inf"):
         governor.best_reward = best_reward
+    governor.stage_bests.update(stage_bests)
     active_lr = args.lr
     active_ent = ppo_cfg.entropy_coef
     last_epoch = start_epoch - 1
@@ -216,7 +224,7 @@ def train_shooter(
                     if v_val > vault_bests.get(v_key, float("-inf")):
                         vault_bests[v_key] = v_val
                         torch.save(model.state_dict(), ckpt_dir / f"vault_{v_key}.pth")
-                decision = governor.step(epoch, mean_r, cur_ent)
+                decision = governor.step(epoch, mean_r, cur_ent, stage_name=stage_name)
                 active_lr, active_ent = decision.lr, decision.entropy_coef
                 for group in optimizer.param_groups:
                     group["lr"] = active_lr
