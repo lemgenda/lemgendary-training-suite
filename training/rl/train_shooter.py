@@ -134,6 +134,8 @@ def train_shooter(
     history_header = [*header, "RolloutSteps", "Timestamp"]
     start_epoch = 1
     best_reward = float("-inf")
+    best_win_rate = 0.0
+    last_entropy = 0.0
     stage_bests: dict[str, float] = {}
     if args.resume and metrics_path.is_file():
         rows = [ln for ln in metrics_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
@@ -144,14 +146,18 @@ def train_shooter(
                 for raw_row in rows[1:]:
                     cols = raw_row.split(",")
                     if len(cols) > 8:
+                        best_win_rate = max(best_win_rate, float(cols[4]))
                         val = float(cols[5])
                         best_reward = max(best_reward, val)
+                        last_entropy = float(cols[6])
                         st = cols[8]
                         stage_bests[st] = max(stage_bests.get(st, float("-inf")), val)
             except ValueError:
                 start_epoch = 1
     write_header = not metrics_path.is_file() or start_epoch == 1
     sota_target = float(getattr(args, "sota_reward", 18.0))
+    sota_win_rate = float(getattr(args, "sota_win_rate", 0.75))
+    sota_entropy = float(getattr(args, "sota_entropy", 0.15))
     horizon_ladder = tuple(int(x) for x in getattr(args, "horizon_ladder", (512, 1024, 2048)))
     max_epochs_raw = getattr(args, "max_epochs", None)
     max_epochs: int | None = int(max_epochs_raw) if max_epochs_raw else None
@@ -206,6 +212,7 @@ def train_shooter(
                 # Normalize reward to per-512-step rate across horizon rungs
                 mean_r = float(stats["mean_reward"]) * (512.0 / max(1, active_steps))
                 win_rate = min(1.0, max(0.0, mean_r / max(1.0, sota_target)))
+                best_win_rate = max(best_win_rate, win_rate)
                 quality = round(min(100.0, max(0.0, win_rate * 100.0)), 4)
                 if mean_r > best_reward:
                     best_reward = mean_r
@@ -215,6 +222,7 @@ def train_shooter(
                 else:
                     torch.save(model.state_dict(), ckpt_path)
                 cur_ent = float(stats["policy_entropy"])
+                last_entropy = cur_ent
                 for v_key, v_val in (
                     ("win_rate", win_rate),
                     ("mean_episode_reward", mean_r),
@@ -254,7 +262,12 @@ def train_shooter(
                     f"MeanReward: {mean_r:.4f} | Best: {best_reward:.4f}{nudge_tag}"
                 )
                 can_extend = max_epochs is None or target_epochs < max_epochs
-                if epoch == target_epochs and best_reward < sota_target and can_extend:
+                all_sota_met = (
+                    best_reward >= sota_target
+                    and best_win_rate >= sota_win_rate
+                    and last_entropy >= sota_entropy
+                )
+                if epoch == target_epochs and not all_sota_met and can_extend:
                     target_epochs = (
                         target_epochs + 50
                         if max_epochs is None
@@ -262,9 +275,11 @@ def train_shooter(
                     )
                     cap_str = "unlimited" if max_epochs is None else str(max_epochs)
                     print(
-                        f"[GOVERNOR] [AUTO-EXTEND] Best reward {best_reward:.2f} < "
-                        f"SOTA target {sota_target:.1f}; extending target epochs to "
-                        f"{target_epochs}/{cap_str}."
+                        f"[GOVERNOR] [AUTO-EXTEND] SOTA unmet "
+                        f"(Reward={best_reward:.2f}/{sota_target:.1f}, "
+                        f"WinRate={best_win_rate:.4f}/{sota_win_rate:.2f}, "
+                        f"Entropy={last_entropy:.4f}/{sota_entropy:.2f}); "
+                        f"extending target epochs to {target_epochs}/{cap_str}."
                     )
                 epoch += 1
     finally:
@@ -279,7 +294,12 @@ def train_shooter(
     export_shooter_onnx(model.cpu().eval(), onnx_path, dtype=torch.float32)
     export_shooter_onnx(model.cpu().eval(), onnx_fp16_path, dtype=torch.float16)
     print(f"[EXPORT] Saved PyTorch + ONNX FP32/FP16 to {dist_root}")
-    return onnx_path, last_epoch, best_reward >= sota_target
+    final_sota_met = (
+        best_reward >= sota_target
+        and best_win_rate >= sota_win_rate
+        and last_entropy >= sota_entropy
+    )
+    return onnx_path, last_epoch, final_sota_met
 
 
 def run_default_shooter_training(
@@ -302,14 +322,17 @@ def run_default_shooter_training(
     )
     spec_path = project_root / "unified_models_v2.yaml"
     sota_reward = 18.0
+    sota_win_rate = 0.75
+    sota_entropy = 0.15
     horizon_ladder = (512, 1024, 2048)
     if spec_path.is_file():
         spec_data = (yaml.safe_load(spec_path.read_text(encoding="utf-8")) or {}).get(
             "shooter_agent_gru", {}
         )
-        sota_reward = float(
-            (spec_data.get("sota_targets") or {}).get("mean_episode_reward", sota_reward)
-        )
+        targets = spec_data.get("sota_targets") or {}
+        sota_reward = float(targets.get("mean_episode_reward", sota_reward))
+        sota_win_rate = float(targets.get("win_rate", sota_win_rate))
+        sota_entropy = float(targets.get("policy_entropy", sota_entropy))
         raw_ladder = (spec_data.get("optimization") or {}).get("horizon_ladder")
         if isinstance(raw_ladder, list) and raw_ladder:
             horizon_ladder = tuple(int(x) for x in raw_ladder)
@@ -317,6 +340,8 @@ def run_default_shooter_training(
         epochs=epochs,
         max_epochs=None,
         sota_reward=sota_reward,
+        sota_win_rate=sota_win_rate,
+        sota_entropy=sota_entropy,
         horizon_ladder=horizon_ladder,
         rollout_steps=horizon_ladder[0],
         ppo_epochs=4,

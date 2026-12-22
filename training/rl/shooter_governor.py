@@ -82,8 +82,7 @@ class ShooterRLGovernor:
             self.stagnant_epochs = 0
         else:
             self.stagnant_epochs += 1
-        if mean_reward > self.best_reward:
-            self.best_reward = mean_reward
+        self.best_reward = max(self.best_reward, mean_reward)
 
         # Anneal LR/entropy from the active stage's mastery, not a prior stage's peak.
         stage_best = self.stage_bests.get(stage_name, 0.0)

@@ -25,6 +25,19 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.295] - 2026-12-22
+
+- **[FIX] Console Stream UTF-8 Safety & All-Targets SOTA Completion Gate**
+  (`training/server/job_output.py`, `training/rl/train_shooter.py`)
+  - Reconfigured `stdout`/`stderr` to UTF-8 (`errors="replace"`) on tee
+    installation and added `UnicodeEncodeError` fallback encoding in
+    `_GlobalOutputTee._write_original()`, eliminating `charmap` encoding
+    failures during `torch.onnx.export`.
+  - Updated `train_shooter.py` to load all three `sota_targets` (`win_rate`,
+    `mean_episode_reward`, `policy_entropy`) from `unified_models_v2.yaml`,
+    restore `best_win_rate` and `last_entropy` on resume, and require all
+    targets met before stopping auto-extension or reporting completion.
+
 ### [v16.9.294] - 2026-12-22
 
 - **[FIX] Per-Stage LR/Entropy Annealing in `ShooterRLGovernor`**

@@ -94,7 +94,12 @@ class _GlobalOutputTee:
     def _write_original(self, s: str | None) -> None:
         try:
             if s is not None:
-                self.original_stream.write(s)
+                try:
+                    self.original_stream.write(s)
+                except UnicodeEncodeError:
+                    enc = getattr(self.original_stream, "encoding", None) or "ascii"
+                    safe = s.encode(enc, errors="replace").decode(enc, errors="replace")
+                    self.original_stream.write(safe)
             self.original_stream.flush()
         except _STREAM_ERRORS as exc:
             self._report("Console stream write failed", exc)
@@ -171,7 +176,14 @@ def _ensure_output_tees() -> tuple[_GlobalOutputTee, _GlobalOutputTee]:
     """Install the stdout/stderr tees on first use and return them."""
     for name in ("stdout", "stderr"):
         if name not in _INSTALLED_TEES:
-            tee = _GlobalOutputTee(getattr(sys, name))
+            stream = getattr(sys, name)
+            reconfigure = getattr(stream, "reconfigure", None)
+            if callable(reconfigure):
+                try:
+                    reconfigure(encoding="utf-8", errors="replace")
+                except (OSError, ValueError) as exc:
+                    logger.debug("Stream reconfigure skipped for %s: %s", name, exc)
+            tee = _GlobalOutputTee(stream)
             _INSTALLED_TEES[name] = tee
             setattr(sys, name, tee)
     return _INSTALLED_TEES["stdout"], _INSTALLED_TEES["stderr"]
