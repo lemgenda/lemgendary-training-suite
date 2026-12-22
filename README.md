@@ -25,6 +25,15 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.289] - 2026-12-22
+
+- **[FIX] YOLOv8n Multi-GPU DDP NCCL Deadlock Hardening**
+  (`training/governance/yolo_run.py`)
+  - Configured `TORCH_NCCL_HEARTBEAT_TIMEOUT_SEC=10800`, `NCCL_TIMEOUT=10800`,
+    `TORCH_NCCL_ASYNC_ERROR_HANDLING=1`, and `TORCH_NCCL_ENABLE_MONITORING=0`
+    before multi-GPU `model.train()` calls so Rank 1 does not deadlock while
+    Rank 0 scans large read-only `/kaggle/input/` label directories.
+
 ### [v16.9.288] - 2026-12-22
 
 - **[FEAT] SSOT Horizon Ladder (`512 -> 1024 -> 2048`) & `history.csv`**

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import shutil
 import time
 from collections.abc import Callable
@@ -589,6 +590,12 @@ class YoloRunMixin:
         self, model: Any, train_kwargs: dict[str, Any], interrupted_msg: str, cancelled_msg: str
     ) -> bool:
         """Run ``model.train``; True (after printing why) when the run was cancelled."""
+        if "," in str(train_kwargs.get("device", "")):
+            # Prevent NCCL barrier deadlocks during slow Kaggle /kaggle/input label scans.
+            os.environ.setdefault("TORCH_NCCL_HEARTBEAT_TIMEOUT_SEC", "10800")
+            os.environ.setdefault("TORCH_NCCL_ASYNC_ERROR_HANDLING", "1")
+            os.environ.setdefault("TORCH_NCCL_ENABLE_MONITORING", "0")
+            os.environ.setdefault("NCCL_TIMEOUT", "10800")
         try:
             model.train(**train_kwargs)
         except (InterruptedError, KeyboardInterrupt):
