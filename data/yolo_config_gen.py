@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 
 from data.yolo_shard_cache import has_shards, materialise_yolo_cache
+from training.data.directory_shards import ensure_unpacked_directory_dataset
 from training.data.manifold import ManifoldResolver
 
 logger = logging.getLogger("lemtrain.data.yolo_config_gen")
@@ -233,6 +234,9 @@ def generate_yolo_yaml(config, model_key, unified_models_registry):
     resolver = ManifoldResolver(env=config.get("env", "local"), config=config)
     resolved_path = resolver.resolve_manifold(dataset_names[0])
     suite_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    if resolved_path is not None and resolved_path.is_dir():
+        resolved_path = ensure_unpacked_directory_dataset(resolved_path)
 
     if resolved_path is not None and resolved_path.is_dir() and has_shards(resolved_path):
         return _shard_cache_yaml(resolved_path, suite_root, model_key)

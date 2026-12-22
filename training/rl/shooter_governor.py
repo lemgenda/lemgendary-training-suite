@@ -79,13 +79,15 @@ class ShooterRLGovernor:
         prev_stage_best = self.stage_bests.get(stage_name, float("-inf"))
         if mean_reward > prev_stage_best:
             self.stage_bests[stage_name] = mean_reward
-        if mean_reward > self.best_reward:
-            self.best_reward = mean_reward
             self.stagnant_epochs = 0
         else:
             self.stagnant_epochs += 1
+        if mean_reward > self.best_reward:
+            self.best_reward = mean_reward
 
-        progress = min(1.0, max(0.0, self.best_reward / self.sota_target))
+        # Anneal LR/entropy from the active stage's mastery, not a prior stage's peak.
+        stage_best = self.stage_bests.get(stage_name, 0.0)
+        progress = min(1.0, max(0.0, stage_best / self.sota_target))
         lr = self.base_lr - (self.base_lr - self.min_lr) * progress
         ent = self.base_entropy - (self.base_entropy - self.min_entropy) * progress
         note = ""

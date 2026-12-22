@@ -25,6 +25,33 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.294] - 2026-12-22
+
+- **[FIX] Per-Stage LR/Entropy Annealing in `ShooterRLGovernor`**
+  (`training/rl/shooter_governor.py`)
+  - Computed LR/entropy annealing and stagnation patience from the active
+    stage's `stage_bests[stage_name]` instead of global `best_reward`, so new
+    stages (`stage2_defensive`, `stage3_endless`, `stage4_skynet`) start at
+    full learning rate (`3e-4`) instead of being pinned at `min_lr` (`5e-5`).
+
+### [v16.9.293] - 2026-12-22
+
+- **[FEAT] Wire `.data` Directory-Shard Auto-Unpack into `yolo_config_gen.py`**
+  (`data/yolo_config_gen.py`)
+  - Invoked `ensure_unpacked_directory_dataset()` inside `generate_yolo_yaml()`
+    so `.data` directory-shard bundles auto-unpack onto Kaggle NVMe while local
+    loose `images/`+`labels/` directories remain untouched.
+
+### [v16.9.292] - 2026-12-22
+
+- **[FEAT] Automatic `.data` Directory-Shard NVMe Unpacker**
+  (`training/data/directory_shards.py`,
+  `tests/test_directory_shards_unpack.py`)
+  - Added `ensure_unpacked_directory_dataset()` to detect
+    `directory_shards_manifest.json` bundles and extract `.data` shards once
+    into fast local NVMe (`/kaggle/temp/yolo_unpacked/`) with `.unpacked_ok`
+    caching and path-traversal guards.
+
 ### [v16.9.291] - 2026-12-22
 
 - **[FIX] Latest-Epoch Evaluation for `policy_entropy` SOTA Floor**
