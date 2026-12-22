@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.296] - 2026-12-22
+
+- **[FEAT] Intra-Epoch `progress.pth` Checkpointing for YOLO Governor**
+  (`training/governance/yolo_callbacks.py`, `training/governance/yolo_run.py`,
+  `tests/test_yolo_progress_checkpoint.py`)
+  - Added `make_progress_checkpoint_hook()` on `on_train_batch_end` (rank-0
+    only, DDP-safe, atomic `progress.pth.tmp` -> `progress.pth` mirror every
+    `progress_checkpoint_interval_sec`, default 300s), wired into
+    `_attach_epoch_hooks()` so long YOLO epochs save resumable intra-epoch
+    progress that is automatically purged on `on_fit_epoch_end`.
+
 ### [v16.9.295] - 2026-12-22
 
 - **[FIX] Console Stream UTF-8 Safety & All-Targets SOTA Completion Gate**

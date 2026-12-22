@@ -9,6 +9,9 @@ quality plateau or on overfitting, never on an epoch count, and only ever forwar
 from __future__ import annotations
 
 import logging
+import os
+import shutil
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,6 +47,51 @@ def stop_if_cancelled(
         if hasattr(target, "stop"):
             target.stop = True
         raise InterruptedError(message)
+
+
+def make_progress_checkpoint_hook(
+    hub_ckpt_dir: Path,
+    interval_sec: float = 300.0,
+) -> Callable[[Any], None]:
+    """Build an ``on_train_batch_end`` hook that saves intra-epoch ``progress.pth``.
+
+    Runs on rank 0 only (DDP-safe), triggers every ``interval_sec`` seconds, and
+    atomically mirrors Ultralytics' ``last.pt`` to ``hub_ckpt_dir / 'progress.pth'``.
+    Superseded automatically when ``on_fit_epoch_end`` saves ``latest.pth``/``best.pth``.
+    """
+    last_saved = [time.monotonic()]
+
+    def on_train_batch_end(trainer: Any) -> None:
+        if int(getattr(trainer, "rank", -1)) not in (-1, 0):
+            return
+        now = time.monotonic()
+        if now - last_saved[0] < interval_sec:
+            return
+        save_model = getattr(trainer, "save_model", None)
+        last_pt = getattr(trainer, "last", None)
+        if not callable(save_model) or last_pt is None:
+            return
+        try:
+            save_model()
+            src = Path(last_pt)
+            if not src.is_file():
+                return
+            hub_ckpt_dir.mkdir(parents=True, exist_ok=True)
+            dst = hub_ckpt_dir / "progress.pth"
+            tmp = hub_ckpt_dir / "progress.pth.tmp"
+            shutil.copy2(src, tmp)
+            os.replace(tmp, dst)
+            last_saved[0] = now
+            epoch_idx = int(getattr(trainer, "epoch", 0)) + 1
+            logger.info(
+                "[PROGRESS] Saved intra-epoch YOLO checkpoint: %s (epoch %d)",
+                dst.name,
+                epoch_idx,
+            )
+        except _EPOCH_CALLBACK_ERRORS as exc:
+            logger.warning("Intra-epoch YOLO progress checkpoint failed: %s", exc)
+
+    return on_train_batch_end
 
 
 def make_cancel_hook(

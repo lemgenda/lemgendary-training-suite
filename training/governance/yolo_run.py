@@ -30,6 +30,7 @@ from training.governance.yolo_callbacks import (
     make_cancel_hook,
     make_epoch_start_hook,
     make_pretrain_routine_end,
+    make_progress_checkpoint_hook,
 )
 from training.governance.yolo_checkpoint_sync import YoloHubSync
 from training.governance.yolo_ladder import (
@@ -533,6 +534,11 @@ class YoloRunMixin:
         )
         model.add_callback("on_fit_epoch_end", epoch_hook)
         model.add_callback("on_model_save", self._export_if_new_best)
+        interval_sec = float(self.opt_config.get("progress_checkpoint_interval_sec", 300.0))
+        model.add_callback(
+            "on_train_batch_end",
+            make_progress_checkpoint_hook(self.models_hub_ckpt_dir, interval_sec=interval_sec),
+        )
 
     def build_train_kwargs(
         self, plan: _RunPlan, stage: YOLOLadderStage, project_dir: Path, epochs: int
