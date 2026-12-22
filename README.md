@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.288] - 2026-12-22
+
+- **[FEAT] SSOT Horizon Ladder (`512 -> 1024 -> 2048`) & `history.csv`**
+  (`unified_models_v2.yaml`, `training/rl/shooter_governor.py`,
+  `training/rl/train_shooter.py`)
+  - Defined `optimization.horizon_ladder: [512, 1024, 2048]` in
+    `unified_models_v2.yaml` and wired `train_shooter.py` and
+    `ShooterRLGovernor` to read `horizon_ladder` and `sota_targets` dynamically
+    with per-512-step reward normalization.
+  - Added `history.csv` epoch telemetry logging alongside `metrics.csv`.
+
 ### [v16.9.287] - 2026-12-22
 
 - **[FEAT] ShooterAgentGRU Vault Checkpoints & Calibrated `18.0` SOTA Target**

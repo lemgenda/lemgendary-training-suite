@@ -11,6 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import torch
+import yaml
 from torch.nn import functional as F
 
 from models.shooter_agent import SHOOTER_ROLES, ShooterAgentConfig, ShooterAgentGRU
@@ -144,10 +145,13 @@ def train_shooter(
                 start_epoch = 1
     write_header = not metrics_path.is_file() or start_epoch == 1
     sota_target = float(getattr(args, "sota_reward", 18.0))
+    horizon_ladder = tuple(int(x) for x in getattr(args, "horizon_ladder", (512, 1024, 2048)))
     max_epochs_raw = getattr(args, "max_epochs", None)
     max_epochs: int | None = int(max_epochs_raw) if max_epochs_raw else None
     target_epochs = start_epoch + int(args.epochs) - 1
-    governor = ShooterRLGovernor(base_lr=args.lr, sota_target=sota_target)
+    governor = ShooterRLGovernor(
+        base_lr=args.lr, sota_target=sota_target, horizon_ladder=horizon_ladder
+    )
     if best_reward > float("-inf"):
         governor.best_reward = best_reward
     active_lr = args.lr
@@ -288,11 +292,25 @@ def run_default_shooter_training(
     bc_candidate = (
         project_root.parent / "LemGendaryDatasets" / "LemGendizedShooterBC" / "train.jsonl"
     )
+    spec_path = project_root / "unified_models_v2.yaml"
+    sota_reward = 18.0
+    horizon_ladder = (512, 1024, 2048)
+    if spec_path.is_file():
+        spec_data = (yaml.safe_load(spec_path.read_text(encoding="utf-8")) or {}).get(
+            "shooter_agent_gru", {}
+        )
+        sota_reward = float(
+            (spec_data.get("sota_targets") or {}).get("mean_episode_reward", sota_reward)
+        )
+        raw_ladder = (spec_data.get("optimization") or {}).get("horizon_ladder")
+        if isinstance(raw_ladder, list) and raw_ladder:
+            horizon_ladder = tuple(int(x) for x in raw_ladder)
     rl_args = argparse.Namespace(
         epochs=epochs,
         max_epochs=None,
-        sota_reward=18.0,
-        rollout_steps=512,
+        sota_reward=sota_reward,
+        horizon_ladder=horizon_ladder,
+        rollout_steps=horizon_ladder[0],
         ppo_epochs=4,
         lr=3e-4,
         seed=42,

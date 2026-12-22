@@ -2744,3 +2744,7 @@ shooter_agent_gru:
     plateau_patience: 4
     absolute_patience: 15
     target_effective_batch: 64
+    horizon_ladder:
+      - 512
+      - 1024
+      - 2048

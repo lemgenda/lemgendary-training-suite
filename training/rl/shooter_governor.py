@@ -35,6 +35,7 @@ class ShooterRLGovernor:
         min_entropy: float = 0.001,
         sota_target: float = 18.0,
         stagnation_patience: int = 25,
+        horizon_ladder: tuple[int, ...] = (512, 1024, 2048),
     ) -> None:
         self.base_lr = base_lr
         self.min_lr = min_lr
@@ -42,21 +43,26 @@ class ShooterRLGovernor:
         self.min_entropy = min_entropy
         self.sota_target = max(1.0, sota_target)
         self.stagnation_patience = stagnation_patience
+        self.horizon_ladder = horizon_ladder or (512, 1024, 2048)
         self.best_reward = float("-inf")
         self.stagnant_epochs = 0
         self.nudge_remaining = 0
 
     def select_stage(self, epoch: int) -> tuple[str, str, int]:
         """Return ``(stage_name, role_name, rollout_steps)`` gated by mastery."""
+        rungs = self.horizon_ladder
+        r0 = rungs[0]
+        r1 = rungs[min(1, len(rungs) - 1)]
+        r2 = rungs[-1]
         ratio = max(0.0, self.best_reward) / self.sota_target
         if ratio < 0.50:
-            stage_name, roles, horizon = CURRICULUM_STAGES[0][0], CURRICULUM_STAGES[0][1], 512
+            stage_name, roles, horizon = CURRICULUM_STAGES[0][0], CURRICULUM_STAGES[0][1], r0
         elif ratio < 0.70:
-            stage_name, roles, horizon = CURRICULUM_STAGES[1][0], CURRICULUM_STAGES[1][1], 1024
+            stage_name, roles, horizon = CURRICULUM_STAGES[1][0], CURRICULUM_STAGES[1][1], r1
         elif ratio < 0.90:
-            stage_name, roles, horizon = CURRICULUM_STAGES[2][0], CURRICULUM_STAGES[2][1], 1024
+            stage_name, roles, horizon = CURRICULUM_STAGES[2][0], CURRICULUM_STAGES[2][1], r1
         else:
-            stage_name, roles, horizon = CURRICULUM_STAGES[3][0], CURRICULUM_STAGES[3][1], 2048
+            stage_name, roles, horizon = CURRICULUM_STAGES[3][0], CURRICULUM_STAGES[3][1], r2
         return stage_name, roles[(epoch - 1) % len(roles)], horizon
 
     def step(
