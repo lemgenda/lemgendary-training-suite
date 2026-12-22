@@ -26,6 +26,27 @@ from training.utils.paths import get_project_root
 logger = logging.getLogger("lemtrain.services.training_service")
 
 
+def _train_shooter_summary(
+    project_root: Path,
+    args: argparse.Namespace,
+    cancel_check: Callable[[], bool] | None,
+) -> TrainingSummary:
+    """Run shooter_agent_gru RL curriculum and map SOTA status to TrainingSummary."""
+    _, last_ep, sota_met = run_default_shooter_training(
+        project_root,
+        epochs=int(getattr(args, "epochs", None) or 1000),
+        cancel_check=cancel_check,
+    )
+    return TrainingSummary(
+        model_name="shooter_agent_gru",
+        final_epoch=last_ep,
+        best_metrics={},
+        total_time=0.0,
+        status="completed" if sota_met else "halted",
+        stop_reason="" if sota_met else "sota_not_reached",
+    )
+
+
 @dataclass(frozen=True)
 class TrainHyperparams:
     """Run-size overrides; ``None`` keeps the preset/config value.
@@ -228,18 +249,7 @@ class TrainingService:
 
         # 3b. Intercept shooter_agent_gru - uses Recurrent PPO / StarEaterRetro bridge
         if model_key == "shooter_agent_gru":
-            run_default_shooter_training(
-                self.project_root,
-                epochs=int(getattr(args, "epochs", None) or 1000),
-                cancel_check=cancel_check,
-            )
-            return TrainingSummary(
-                model_name=model_key,
-                final_epoch=int(getattr(args, "epochs", None) or 1000),
-                best_metrics={},
-                total_time=0.0,
-                status="completed",
-            )
+            return _train_shooter_summary(self.project_root, args, cancel_check)
 
         # 4. Construct deterministic TrainingContext
         ctx = build_training_context(args)

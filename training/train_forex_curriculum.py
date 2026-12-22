@@ -503,6 +503,35 @@ def _clear_cross_fold_progress(ckpt_dir: str, fold: int) -> None:
             )
         except OSError as exc:
             logger.warning("Could not remove stale progress.pth %s: %s", progress_path, exc)
+        _reset_cross_fold_plateau(ckpt_dir, saved_fold, fold)
+
+
+def _reset_cross_fold_plateau(ckpt_dir: str, saved_fold: int, new_fold: int) -> None:
+    """Reset carried-over best_val_loss/plateau counters when advancing to a new fold."""
+    latest_path = os.path.join(ckpt_dir, "latest.pth")
+    if not os.path.isfile(latest_path):
+        return
+    try:
+        ckpt = torch.load(latest_path, map_location="cpu", weights_only=False)
+        if not isinstance(ckpt, dict):
+            return
+        changed = False
+        for key in ("best_val_loss", "best_loss"):
+            if key in ckpt:
+                ckpt[key] = float("inf")
+                changed = True
+        for key in ("plateau_counter", "no_improve_epochs", "epochs_without_improvement"):
+            if key in ckpt:
+                ckpt[key] = 0
+                changed = True
+        if changed:
+            torch.save(ckpt, latest_path)
+            print(
+                f" [ORCHESTRATOR] Reset cross-fold plateau/best-loss baseline "
+                f"(Fold {saved_fold} -> Fold {new_fold})."
+            )
+    except (OSError, RuntimeError, ValueError, TypeError) as exc:
+        logger.warning("Could not reset cross-fold plateau state in %s: %s", latest_path, exc)
 
 
 def _execute_fold(cur: _Curriculum, fold: int, cmd: list[str], start_epoch: int) -> None:
@@ -528,14 +557,17 @@ def _execute_fold(cur: _Curriculum, fold: int, cmd: list[str], start_epoch: int)
             sys.exit(0)
 
         completed_epoch = get_latest_epoch(MODEL_KEY, cur.paths.project_root)
-        if completed_epoch <= start_epoch:
+        epochs_run = completed_epoch - start_epoch
+        min_fold_epochs = 5
+        if epochs_run < min_fold_epochs:
             cur.state.setdefault(fold_key, {})["completed"] = False
             cur.save_state()
             print(
-                f"\n [ERROR] Fold {fold} exited without completing any epochs "
-                f"(epoch {completed_epoch}). Leaving fold incomplete."
+                f"\n [WARN] Fold {fold} exited after only {epochs_run} epoch(s) "
+                f"(min required: {min_fold_epochs}; epoch {completed_epoch}). "
+                "Leaving fold incomplete so next session continues it."
             )
-            sys.exit(1)
+            sys.exit(0)
 
         print(f" [ORCHESTRATOR] Fold {fold} completed at Epoch {completed_epoch}.")
 

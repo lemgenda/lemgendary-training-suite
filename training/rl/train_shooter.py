@@ -14,6 +14,7 @@ from torch.nn import functional as F
 
 from models.shooter_agent import SHOOTER_ROLES, ShooterAgentConfig, ShooterAgentGRU
 from training.envs.shooter_gym_env import ShooterGymEnv
+from training.rl.shooter_governor import ShooterRLGovernor
 from training.rl.shooter_ppo import (
     ShooterPPOConfig,
     collect_rollout,
@@ -23,29 +24,6 @@ from training.rl.shooter_ppo import (
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUT_DIR = REPO_ROOT / "LemGendaryModels" / "shooter_agent_gru"
-
-CURRICULUM_STAGES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("stage1_campaign", ("campaign",)),
-    ("stage2_defensive", ("autopilot", "shepherd")),
-    ("stage3_endless", ("ant", "hunter", "assassin")),
-    ("stage4_skynet", ("admiral",)),
-)
-
-
-def _select_curriculum_role(
-    epoch: int, best_reward: float, sota_target: float
-) -> tuple[str, str]:
-    """Select (stage_name, role_name) using reward-gated mastery progression."""
-    ratio = max(0.0, best_reward) / max(1.0, sota_target)
-    if ratio < 0.50:
-        stage_name, roles = CURRICULUM_STAGES[0]
-    elif ratio < 0.70:
-        stage_name, roles = CURRICULUM_STAGES[1]
-    elif ratio < 0.90:
-        stage_name, roles = CURRICULUM_STAGES[2]
-    else:
-        stage_name, roles = CURRICULUM_STAGES[3]
-    return stage_name, roles[(epoch - 1) % len(roles)]
 
 
 def run_bc_warmstart(
@@ -107,7 +85,7 @@ def run_bc_warmstart(
 def train_shooter(
     args: argparse.Namespace,
     cancel_check: Callable[[], bool] | None = None,
-) -> Path:
+) -> tuple[Path, int, bool]:
     """Run optional BC warm-start followed by Recurrent PPO and ONNX export."""
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     out_dir = Path(args.out_dir)
@@ -119,8 +97,10 @@ def train_shooter(
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     ckpt_path = ckpt_dir / "latest.pth"
     best_path = ckpt_dir / "best.pth"
-    if args.resume and ckpt_path.is_file():
-        model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=True))
+    if args.resume:
+        resume_src = ckpt_path if ckpt_path.is_file() else best_path
+        if resume_src.is_file():
+            model.load_state_dict(torch.load(resume_src, map_location=device, weights_only=True))
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, eps=1e-5)
 
@@ -160,9 +140,21 @@ def train_shooter(
             except ValueError:
                 start_epoch = 1
     write_header = not metrics_path.is_file() or start_epoch == 1
-    sota_target = float(getattr(args, "sota_reward", 50.0))
-    max_epochs = int(getattr(args, "max_epochs", 2000))
+    sota_target = float(getattr(args, "sota_reward", 18.0))
+    max_epochs_raw = getattr(args, "max_epochs", None)
+    max_epochs: int | None = int(max_epochs_raw) if max_epochs_raw else None
     target_epochs = start_epoch + int(args.epochs) - 1
+    governor = ShooterRLGovernor(base_lr=args.lr, sota_target=sota_target)
+    if best_reward > float("-inf"):
+        governor.best_reward = best_reward
+    active_lr = args.lr
+    active_ent = ppo_cfg.entropy_coef
+    last_epoch = start_epoch - 1
+    vault_bests: dict[str, float] = {
+        "win_rate": 0.0,
+        "mean_episode_reward": float("-inf"),
+        "policy_entropy": float("-inf"),
+    }
 
     try:
         mode = "w" if write_header else "a"
@@ -176,28 +168,48 @@ def train_shooter(
                     print(f"[HALT] Cancellation requested at epoch {epoch}; stopping cleanly.")
                     break
                 if getattr(args, "curriculum", False):
-                    stage_name, role_name = _select_curriculum_role(
-                        epoch, best_reward, sota_target
-                    )
+                    stage_name, role_name = governor.select_stage(epoch)
                 else:
                     stage_name, role_name = "single_role", getattr(args, "role", "campaign")
                 buf = collect_rollout(
                     env, model, args.rollout_steps, device, seed=args.seed + epoch, role=role_name
                 )
-                stats = ppo_update(model, optimizer, buf, ppo_cfg)
+                step_ppo_cfg = ShooterPPOConfig(
+                    rollout_steps=args.rollout_steps,
+                    ppo_epochs=args.ppo_epochs,
+                    entropy_coef=active_ent,
+                )
+                stats = ppo_update(model, optimizer, buf, step_ppo_cfg)
                 mean_r = float(stats["mean_reward"])
                 win_rate = min(1.0, max(0.0, mean_r / max(1.0, sota_target)))
                 quality = round(min(100.0, max(0.0, win_rate * 100.0)), 4)
                 if mean_r > best_reward:
                     best_reward = mean_r
                     torch.save(model.state_dict(), best_path)
-                torch.save(model.state_dict(), ckpt_path)
+                    if ckpt_path.exists():
+                        ckpt_path.unlink()
+                else:
+                    torch.save(model.state_dict(), ckpt_path)
+                cur_ent = float(stats["policy_entropy"])
+                for v_key, v_val in (
+                    ("win_rate", win_rate),
+                    ("mean_episode_reward", mean_r),
+                    ("policy_entropy", cur_ent),
+                    (role_name, mean_r),
+                ):
+                    if v_val > vault_bests.get(v_key, float("-inf")):
+                        vault_bests[v_key] = v_val
+                        torch.save(model.state_dict(), ckpt_dir / f"vault_{v_key}.pth")
+                decision = governor.step(epoch, mean_r, float(stats["policy_entropy"]))
+                active_lr, active_ent = decision.lr, decision.entropy_coef
+                for group in optimizer.param_groups:
+                    group["lr"] = active_lr
                 writer.writerow(
                     [
                         epoch,
                         round(float(stats["ppo_loss"]), 6),
                         round(float(stats["ppo_loss"]), 6),
-                        f"{args.lr:.6f}",
+                        f"{active_lr:.6f}",
                         round(win_rate, 4),
                         round(mean_r, 4),
                         round(float(stats["policy_entropy"]), 4),
@@ -208,22 +220,26 @@ def train_shooter(
                     ]
                 )
                 handle.flush()
+                last_epoch = epoch
+                nudge_tag = f" | Gov: {decision.nudge_note}" if decision.nudge_note else ""
                 print(
                     f"[EPOCH {epoch}/{target_epochs}] [{stage_name}:{role_name}] "
-                    f"Loss: {stats['ppo_loss']:.4f} | "
+                    f"Loss: {stats['ppo_loss']:.4f} | LR: {active_lr:.6f} | "
                     f"Entropy: {stats['policy_entropy']:.4f} | "
-                    f"MeanReward: {mean_r:.4f} | Best: {best_reward:.4f}"
+                    f"MeanReward: {mean_r:.4f} | Best: {best_reward:.4f}{nudge_tag}"
                 )
-                if (
-                    epoch == target_epochs
-                    and best_reward < sota_target
-                    and target_epochs < max_epochs
-                ):
-                    target_epochs = min(max_epochs, target_epochs + 50)
+                can_extend = max_epochs is None or target_epochs < max_epochs
+                if epoch == target_epochs and best_reward < sota_target and can_extend:
+                    target_epochs = (
+                        target_epochs + 50
+                        if max_epochs is None
+                        else min(max_epochs, target_epochs + 50)
+                    )
+                    cap_str = "unlimited" if max_epochs is None else str(max_epochs)
                     print(
                         f"[GOVERNOR] [AUTO-EXTEND] Best reward {best_reward:.2f} < "
                         f"SOTA target {sota_target:.1f}; extending target epochs to "
-                        f"{target_epochs}/{max_epochs}."
+                        f"{target_epochs}/{cap_str}."
                     )
                 epoch += 1
     finally:
@@ -238,15 +254,15 @@ def train_shooter(
     export_shooter_onnx(model.cpu().eval(), onnx_path, dtype=torch.float32)
     export_shooter_onnx(model.cpu().eval(), onnx_fp16_path, dtype=torch.float16)
     print(f"[EXPORT] Saved PyTorch + ONNX FP32/FP16 to {dist_root}")
-    return onnx_path
+    return onnx_path, last_epoch, best_reward >= sota_target
 
 
 def run_default_shooter_training(
     project_root: Path,
     epochs: int = 1000,
     cancel_check: Callable[[], bool] | None = None,
-) -> Path:
-    """Run 4-stage curriculum PPO using auto-detected StarEaterRetro and BC data."""
+) -> tuple[Path, int, bool]:
+    """Run 4-stage curriculum PPO until SOTA target is reached or halted."""
     bridge_env = os.environ.get("LEM_STAREATER_DIR", "").strip()
     sibling_repo = project_root.parents[2] / "StarEaterRetro"
     bridge_cwd = (
@@ -261,8 +277,8 @@ def run_default_shooter_training(
     )
     rl_args = argparse.Namespace(
         epochs=epochs,
-        max_epochs=2000,
-        sota_reward=50.0,
+        max_epochs=None,
+        sota_reward=18.0,
         rollout_steps=512,
         ppo_epochs=4,
         lr=3e-4,

@@ -1,0 +1,101 @@
+"""Smart RL Governor for ShooterAgentGRU: annealing, stagnation nudges, and stage gates."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+CURRICULUM_STAGES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("stage1_campaign", ("campaign",)),
+    ("stage2_defensive", ("autopilot", "shepherd")),
+    ("stage3_endless", ("ant", "hunter", "assassin")),
+    ("stage4_skynet", ("admiral",)),
+)
+
+
+@dataclass(frozen=True)
+class GovernorDecision:
+    """Hyperparameter and curriculum adjustments emitted by :class:`ShooterRLGovernor`."""
+
+    lr: float
+    entropy_coef: float
+    stage_name: str
+    role_name: str
+    nudge_note: str
+
+
+class ShooterRLGovernor:
+    """Autonomous RL governor managing LR/entropy annealing and stagnation nudges."""
+
+    def __init__(
+        self,
+        base_lr: float = 3e-4,
+        min_lr: float = 5e-5,
+        base_entropy: float = 0.01,
+        min_entropy: float = 0.001,
+        sota_target: float = 18.0,
+        stagnation_patience: int = 25,
+    ) -> None:
+        self.base_lr = base_lr
+        self.min_lr = min_lr
+        self.base_entropy = base_entropy
+        self.min_entropy = min_entropy
+        self.sota_target = max(1.0, sota_target)
+        self.stagnation_patience = stagnation_patience
+        self.best_reward = float("-inf")
+        self.stagnant_epochs = 0
+        self.nudge_remaining = 0
+
+    def select_stage(self, epoch: int) -> tuple[str, str]:
+        """Return ``(stage_name, role_name)`` gated by mastery of prior stages."""
+        ratio = max(0.0, self.best_reward) / self.sota_target
+        if ratio < 0.50:
+            stage_name, roles = CURRICULUM_STAGES[0]
+        elif ratio < 0.70:
+            stage_name, roles = CURRICULUM_STAGES[1]
+        elif ratio < 0.90:
+            stage_name, roles = CURRICULUM_STAGES[2]
+        else:
+            stage_name, roles = CURRICULUM_STAGES[3]
+        return stage_name, roles[(epoch - 1) % len(roles)]
+
+    def step(
+        self,
+        epoch: int,
+        mean_reward: float,
+        policy_entropy: float,
+    ) -> GovernorDecision:
+        """Update governor state after an epoch and return next-epoch nudges."""
+        if mean_reward > self.best_reward:
+            self.best_reward = mean_reward
+            self.stagnant_epochs = 0
+        else:
+            self.stagnant_epochs += 1
+
+        progress = min(1.0, max(0.0, self.best_reward / self.sota_target))
+        lr = self.base_lr - (self.base_lr - self.min_lr) * progress
+        ent = self.base_entropy - (self.base_entropy - self.min_entropy) * progress
+        note = ""
+
+        if policy_entropy < 0.35:
+            ent = max(ent, 0.025)
+            note = "entropy_shield"
+        elif self.stagnant_epochs >= self.stagnation_patience and self.nudge_remaining == 0:
+            self.nudge_remaining = 10
+            self.stagnant_epochs = 0
+            note = "stagnation_nudge_start"
+
+        if self.nudge_remaining > 0:
+            lr = min(self.base_lr * 1.25, lr * 1.25)
+            ent = min(0.025, ent * 1.5)
+            self.nudge_remaining -= 1
+            if not note:
+                note = f"nudge_active({self.nudge_remaining})"
+
+        stage_name, role_name = self.select_stage(epoch + 1)
+        return GovernorDecision(
+            lr=lr,
+            entropy_coef=ent,
+            stage_name=stage_name,
+            role_name=role_name,
+            nudge_note=note,
+        )

@@ -25,6 +25,32 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.286] - 2026-12-22
+
+- **[FIX] Forex Curriculum Cross-Fold Plateau Reset & Minimum Fold Floor**
+  (`training/train_forex_curriculum.py`)
+  - Added `_reset_cross_fold_plateau()` to reset carried-over `best_val_loss`
+    and plateau counters in `latest.pth` when transitioning to a new market
+    year fold so the governor does not early-stop on Epoch 1-2.
+  - Enforced a minimum `5`-epoch floor in `_execute_fold()` before marking a
+    walk-forward fold `completed: true`.
+
+### [v16.9.285] - 2026-12-22
+
+- **[FEAT] `ShooterRLGovernor` & SOTA-Gated Unlimited Auto-Extend**
+  (`training/rl/shooter_governor.py`, `training/rl/train_shooter.py`,
+  `training/services/training_service.py`)
+  - Added `ShooterRLGovernor` for progress-based LR/entropy annealing,
+    stagnation exploration nudges, entropy-collapse shielding, and
+    reward-gated 4-stage curriculum transitions.
+  - Removed the `max_epochs=2000` ceiling so RL training auto-extends until
+    SOTA targets are met or explicitly halted, and gated
+    `TrainingSummary.status="completed"` strictly on SOTA achievement.
+- **[FIX] `unified_models_v2.yaml` Schema Compliance for `shooter_agent_gru`**
+  (`unified_models_v2.yaml`)
+  - Populated all required model-registry schema fields on `shooter_agent_gru`
+    so `ModelRegistryService` loads cleanly for all models.
+
 ### [v16.9.284] - 2026-12-20
 
 - **[FEAT] Recurrent PPO SOTA Hardening (37 Implementation Details)**

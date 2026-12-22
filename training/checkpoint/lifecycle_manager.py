@@ -60,7 +60,6 @@ from training.governance.quality_score import (
     payload_quality_scheme,
 )
 from training.model_card import build_model_readme
-from training.platform_paths import on_kaggle
 from training.utils.paths import get_model_hub_dir, get_project_root
 
 logger = logging.getLogger("lemtrain.checkpoint.lifecycle")
@@ -416,9 +415,7 @@ class CheckpointLifecycleManager:
         return self.save_progress_now(epoch, phase, step, total_steps, payload_builder)
 
     def _is_kaggle_llm_best_only(self) -> bool:
-        """Return True on Kaggle for LLM models (persisting only best.pth)."""
-        if not on_kaggle():
-            return False
+        """Return True for LLM models (local and Kaggle) so only best.pth is persisted."""
         name = self.model_name.lower()
         return name in {"ai_helper_lemgend", "ai_light_lemgend"} or "llm" in name
 
@@ -533,6 +530,15 @@ class CheckpointLifecycleManager:
         if not success:
             logger.error("Failed saving best checkpoint at epoch %d", epoch)
             return False
+
+        # New best supersedes both latest.pth and intra-epoch progress.pth.
+        for obsolete in (self.paths.latest_path, self.paths.progress_path):
+            if obsolete.exists():
+                try:
+                    obsolete.unlink()
+                    logger.info("Cleared %s after saving new best.pth", obsolete.name)
+                except OSError as unlink_err:
+                    logger.warning("Could not clear %s: %s", obsolete, unlink_err)
 
         logger.info(
             "Saved new best checkpoint to %s (Epoch %d, Quality Score: %.4f)",

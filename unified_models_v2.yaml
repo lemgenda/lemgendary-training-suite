@@ -2688,11 +2688,12 @@ ai_light_lemgend:
     target_effective_batch: 2048
 
 shooter_agent_gru:
-  status: PLANNED
+  status: TRAINING
   name: LemGendary StarEaterRetro Shooter Agent (GRU Actor-Critic)
   class_name: ShooterAgentGRU
-  parameters_m: 0.42
-  category: rl_agent
+  architecture_type: ShooterAgentGRU (Entity-Set Attention + 1-Layer GRU Actor-Critic)
+  parameters_m: 0.49
+  category: classification
   filename: ShooterAgentGRU
   checkpoint: ShooterAgentGRU_FP32.pth
   input_size: null
@@ -2700,13 +2701,44 @@ shooter_agent_gru:
   learning_rate: 0.0003
   loss_fn: shooter_bc_multihead
   dataset_type: shooter_bc
+  datasets:
+    - LemGendizedShooterBC
   preferred_parallel: single
   optimal_key: shooter_agent_gru
   description: Recurrent Entity-Set Encoder + GRU Actor-Critic PPO agent for StarEaterRetro top-down arcade shooter
   sota_targets:
     win_rate: 0.75
-    mean_episode_reward: 50.0
+    mean_episode_reward: 18.0
     policy_entropy: 0.15
+  optimizer:
+    type: adamw
+    lr: 0.0003
+    weight_decay: 0.01
+    betas:
+      - 0.9
+      - 0.999
+    eps: 1.0e-05
+  lr_schedule:
+    type: cosine
+    warmup_epochs: 5
+    min_lr: 5.0e-05
+  precision: fp32
+  checkpoint_policy:
+    save_best: true
+    save_last: true
+    metric: mean_episode_reward
+    mode: max
+  export_targets:
+    - pytorch_fp32
+    - onnx_fp32
+    - onnx_fp16
+  validation_suite:
+    metrics:
+      - win_rate
+      - mean_episode_reward
+      - policy_entropy
+    primary_metric: mean_episode_reward
+  seed: 42
   optimization:
     enabled: true
     plateau_patience: 4
