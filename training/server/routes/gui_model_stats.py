@@ -405,7 +405,11 @@ def _sota_detail(
     achieved: float | None = None
     passed = False
     if achieved_vals:
-        achieved = min(achieved_vals) if is_low else max(achieved_vals)
+        if ykey == "policy_entropy":
+            # Entropy is a live collapse-floor health check, not a historical peak.
+            achieved = achieved_vals[-1]
+        else:
+            achieved = min(achieved_vals) if is_low else max(achieved_vals)
         try:
             tgt_num = float(tgt_val)
             passed = (achieved <= tgt_num) if is_low else (achieved >= tgt_num)

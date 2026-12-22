@@ -25,6 +25,14 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.291] - 2026-12-22
+
+- **[FIX] Latest-Epoch Evaluation for `policy_entropy` SOTA Floor**
+  (`training/server/routes/gui_model_stats.py`)
+  - Updated `_sota_detail()` to evaluate `policy_entropy` using the latest
+    epoch value (`achieved_vals[-1]`) instead of historical `max()`, so
+    entropy collapse is immediately surfaced rather than masked by Epoch 1.
+
 ### [v16.9.290] - 2026-12-22
 
 - **[FEAT] Per-Stage Mastery Tracking in `ShooterRLGovernor`**
