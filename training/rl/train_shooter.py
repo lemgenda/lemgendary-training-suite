@@ -262,10 +262,14 @@ def train_shooter(
                     f"MeanReward: {mean_r:.4f} | Best: {best_reward:.4f}{nudge_tag}"
                 )
                 can_extend = max_epochs is None or target_epochs < max_epochs
+                stages_ok = (
+                    not getattr(args, "curriculum", False) or governor.all_stages_mastered()
+                )
                 all_sota_met = (
                     best_reward >= sota_target
                     and best_win_rate >= sota_win_rate
                     and last_entropy >= sota_entropy
+                    and stages_ok
                 )
                 if epoch == target_epochs and not all_sota_met and can_extend:
                     target_epochs = (
@@ -275,10 +279,11 @@ def train_shooter(
                     )
                     cap_str = "unlimited" if max_epochs is None else str(max_epochs)
                     print(
-                        f"[GOVERNOR] [AUTO-EXTEND] SOTA unmet "
+                        f"[GOVERNOR] [AUTO-EXTEND] SOTA/stages unmet "
                         f"(Reward={best_reward:.2f}/{sota_target:.1f}, "
                         f"WinRate={best_win_rate:.4f}/{sota_win_rate:.2f}, "
-                        f"Entropy={last_entropy:.4f}/{sota_entropy:.2f}); "
+                        f"Entropy={last_entropy:.4f}/{sota_entropy:.2f}, "
+                        f"AllStages={stages_ok}); "
                         f"extending target epochs to {target_epochs}/{cap_str}."
                     )
                 epoch += 1
@@ -294,10 +299,12 @@ def train_shooter(
     export_shooter_onnx(model.cpu().eval(), onnx_path, dtype=torch.float32)
     export_shooter_onnx(model.cpu().eval(), onnx_fp16_path, dtype=torch.float16)
     print(f"[EXPORT] Saved PyTorch + ONNX FP32/FP16 to {dist_root}")
+    final_stages_ok = not getattr(args, "curriculum", False) or governor.all_stages_mastered()
     final_sota_met = (
         best_reward >= sota_target
         and best_win_rate >= sota_win_rate
         and last_entropy >= sota_entropy
+        and final_stages_ok
     )
     return onnx_path, last_epoch, final_sota_met
 

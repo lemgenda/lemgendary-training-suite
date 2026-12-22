@@ -68,6 +68,15 @@ class ShooterRLGovernor:
             stage_name, roles, horizon = CURRICULUM_STAGES[3][0], CURRICULUM_STAGES[3][1], r2
         return stage_name, roles[(epoch - 1) % len(roles)], horizon
 
+    def all_stages_mastered(self) -> bool:
+        """Return True only when all 4 curriculum stages meet their mastery thresholds."""
+        return (
+            self.stage_bests.get("stage1_campaign", float("-inf")) >= 0.50 * self.sota_target
+            and self.stage_bests.get("stage2_defensive", float("-inf")) >= 0.65 * self.sota_target
+            and self.stage_bests.get("stage3_endless", float("-inf")) >= 0.85 * self.sota_target
+            and self.stage_bests.get("stage4_skynet", float("-inf")) >= 0.85 * self.sota_target
+        )
+
     def step(
         self,
         epoch: int,

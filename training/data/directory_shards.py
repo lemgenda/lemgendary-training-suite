@@ -72,11 +72,11 @@ def ensure_unpacked_directory_dataset(
         if not shard_path.is_file():
             raise FileNotFoundError(f"Missing directory shard: {shard_path}")
         total += _safe_extract(shard_path, target_root)
-        bar = _format_bar(
+        progress_bar = _format_bar(
             total if expected_files else idx,
             expected_files if expected_files else len(shards),
         )
-        print(f"[EXTRACTING] {bar} | {shard_name}", flush=True)
+        print(f"[EXTRACTING] {progress_bar} | {shard_name}", flush=True)
 
     done_flag.write_text(f"unpacked={total}\n", encoding="utf-8")
     elapsed = time.monotonic() - t_start

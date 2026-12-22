@@ -25,6 +25,15 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.298] - 2026-12-22
+
+- **[FEAT] All-4-Stage Mastery Gate for `ShooterAgentGRU` Completion**
+  (`training/rl/shooter_governor.py`, `training/rl/train_shooter.py`)
+  - Added `ShooterRLGovernor.all_stages_mastered()` and required all 4
+    curriculum stages (`stage1_campaign`, `stage2_defensive`,
+    `stage3_endless`, `stage4_skynet`) to cross their mastery thresholds
+    before curriculum training can stop extending or report completion.
+
 ### [v16.9.297] - 2026-12-22
 
 - **[FEAT] Progress Bar Output for `.data` Shard NVMe Extraction**
