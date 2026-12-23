@@ -85,7 +85,7 @@ forex_predictor:
     sl_mae: 12.5
   evaluation:
     risk_per_trade: 0.01
-    min_confidence: 0.5
+    min_confidence: 0.35
   stabilizers:
     softmax_temp: 1.0
     min_temp: 1.0

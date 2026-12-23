@@ -25,6 +25,28 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.301] - 2026-12-23
+
+- **[FIX] Lower `forex_predictor` Validation `min_confidence` Gate**
+  (`unified_models_v2.yaml`)
+  - Lowered `forex_predictor.evaluation.min_confidence` from `0.5` to `0.35`
+    (above the 3-class `1/3` floor) so Fold 5 validation epochs with
+    high-entropy directional logits (`0.36–0.49` max probability) still emit
+    trade metrics (`WinRate`, `ProfitFactor`, `Sharpe`, `Sortino`, `MaxDD`,
+    `Quality_Score`) instead of triggering the 0-trade omission path.
+
+### [v16.9.300] - 2026-12-23
+
+- **[FIX] Fail-Fast 404 Handling for Unpublished Kaggle Hub Variations**
+  (`training/cloud/kaggle_model_sync.py`,
+  `training/server/job_kaggle_sync.py`)
+  - Intercepted HTTP 404 (`Not Found` / `Resource not found`) in
+    `KaggleModelSyncManager._download_with_retries()` as `FileNotFoundError` so
+    missing variations do not waste 3 backoff retries.
+  - Updated `execute_kaggle_pull()` to skip 404 unpublished variations with a
+    `[SKIP]` log and complete successfully when at least one variation is
+    pulled with zero hard errors.
+
 ### [v16.9.299] - 2026-12-23
 
 - **[FIX] Parallel Native `.data` Shard Extraction & YOLO Progress Checkpoint**

@@ -289,8 +289,8 @@ class KaggleSyncJobsMixin:
             f"{failed_count} skipped/failed out of {total_models} models (100%).",
         )
 
-    def _pull_one(self, run: _PullRun, i: int, var_key: str) -> str | None:
-        """Pull one variation; return its error, or None when it was pulled."""
+    def _pull_one(self, run: _PullRun, i: int, var_key: str) -> tuple[str, str | None]:
+        """Pull one variation; return ``('ok'|'missing'|'error', error_msg)``."""
         model_key, total = run.model_key, run.total
         pct_start = int(((i - 1) / total) * 100)
         handle = run.sync_mgr.get_handle(model_key, var_key)
@@ -303,9 +303,11 @@ class KaggleSyncJobsMixin:
         )
 
         try:
-            ok = run.sync_mgr.pull_variation(model_key, var_key, force_download=run.force_download)
+            result = run.sync_mgr.pull_variation_detailed(
+                model_key, var_key, force_download=run.force_download
+            )
             pct_done = int((i / total) * 100)
-            if ok:
+            if result.success:
                 target_dir = run.sync_mgr.pull_destination(model_key, var_key)
                 self._broadcast_log(
                     run.job_id,
@@ -314,34 +316,68 @@ class KaggleSyncJobsMixin:
                         f"{target_dir} ({pct_done}%)"
                     ),
                 )
-                return None
-            self._broadcast_log(run.job_id, f"[ERROR] {model_key} [{var_key}]: pull returned False")
-            return f"[{var_key}] Pull returned False"
+                return "ok", None
+            err_text = result.error or "pull returned False"
+            if "404" in err_text:
+                self._broadcast_log(
+                    run.job_id,
+                    (
+                        f"[SKIP] [Step {i}/{total}] {model_key} [{var_key}]: "
+                        f"not published on Kaggle Hub (404) ({pct_done}%)"
+                    ),
+                )
+                return "missing", None
+            self._broadcast_log(run.job_id, f"[ERROR] {model_key} [{var_key}]: {err_text}")
+            return "error", f"[{var_key}] {err_text}"
         except (*kagglehub_errors(), RuntimeError) as exc:
-            # RuntimeError: kagglehub SDK missing (raised by pull_variation).
+            # RuntimeError: kagglehub SDK missing (raised by pull_variation_detailed).
             logger.warning("Kaggle pull failed for %s [%s]: %s", model_key, var_key, exc)
             self._broadcast_log(run.job_id, f"[ERROR] {model_key} [{var_key}]: {exc}")
-            return f"[{var_key}] {exc}"
+            return "error", f"[{var_key}] {exc}"
 
-    def _finish_pull(self, run: _PullRun, success_count: int, errors: list[str]) -> None:
+    def _finish_pull(
+        self,
+        run: _PullRun,
+        success_count: int,
+        missing_count: int,
+        errors: list[str],
+    ) -> None:
         job_id, model_key, total = run.job_id, run.model_key, run.total
-        if success_count == total:
+        if success_count > 0 and not errors:
             self.state.update_job_status(
                 job_id=job_id,
                 status="completed",
-                metrics={"model_key": model_key, "variations_pulled": total},
+                metrics={
+                    "model_key": model_key,
+                    "variations_pulled": success_count,
+                    "variations_missing": missing_count,
+                },
+            )
+            suffix = (
+                f" ({success_count}/{total} variations; {missing_count} not published)"
+                if missing_count > 0
+                else f" ({total} variations)"
             )
             self._broadcast_log(
                 job_id,
-                f"[SUCCESS] Model {model_key} pulled successfully from Kaggle ({total} variations)",
+                f"[SUCCESS] Model {model_key} pulled successfully from Kaggle{suffix}",
             )
         else:
-            err_summary = "; ".join(errors)
+            err_summary = (
+                "; ".join(errors)
+                if errors
+                else f"No published variations found on Kaggle Hub (0/{total})"
+            )
             self.state.update_job_status(
                 job_id=job_id,
                 status="failed",
                 error_message=err_summary,
-                metrics={"model_key": model_key, "success_count": success_count, "errors": errors},
+                metrics={
+                    "model_key": model_key,
+                    "success_count": success_count,
+                    "missing_count": missing_count,
+                    "errors": errors,
+                },
             )
             self._broadcast_log(
                 job_id,
@@ -359,9 +395,10 @@ class KaggleSyncJobsMixin:
         cancel_event: threading.Event,
     ) -> None:
         """Download all 4 model variations from Kaggle Models Hub with live telemetry."""
-        variation = params.get("variation", "all")
         sync_mgr = KaggleModelSyncManager(username=params.get("username"))
-        vars_to_pull = selected_variations(variation, include_int8=sync_mgr.is_llm(model_key))
+        vars_to_pull = selected_variations(
+            params.get("variation", "all"), include_int8=sync_mgr.is_llm(model_key)
+        )
         run = _PullRun(
             job_id, sync_mgr, model_key, params.get("force_download", False), len(vars_to_pull)
         )
@@ -372,15 +409,15 @@ class KaggleSyncJobsMixin:
             "from Kaggle Models Hub...",
         )
 
-        success_count = 0
+        counts = {"ok": 0, "missing": 0}
         errors: list[str] = []
         for i, var_key in enumerate(vars_to_pull, 1):
             if cancel_event.is_set():
                 raise InterruptedError("Pull cancelled")
-            error = self._pull_one(run, i, var_key)
-            if error is None:
-                success_count += 1
-            else:
+            outcome, error = self._pull_one(run, i, var_key)
+            if outcome in counts:
+                counts[outcome] += 1
+            elif error is not None:
                 errors.append(error)
 
-        self._finish_pull(run, success_count, errors)
+        self._finish_pull(run, counts["ok"], counts["missing"], errors)

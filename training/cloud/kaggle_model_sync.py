@@ -780,6 +780,10 @@ class KaggleModelSyncManager:
                         "finish training, then push a new Hub version and "
                         "retry the pull."
                     ) from exc
+                if "404" in msg and ("Not Found" in msg or "Resource not found" in msg):
+                    raise FileNotFoundError(
+                        f"Kaggle Hub variation not found (404): {handle}"
+                    ) from exc
                 raise
 
         downloaded = retry_with_backoff(
@@ -822,6 +826,17 @@ class KaggleModelSyncManager:
             retries_count = 0
             try:
                 downloaded, retries_count = self._download_with_retries(handle, Path(tmp))
+            except FileNotFoundError as exc:
+                logger.info("Variation not published on Kaggle Hub (404): %s", handle)
+                return VariationPullResult(
+                    variation=variation,
+                    handle=handle,
+                    success=False,
+                    destination=dest_dir,
+                    error=str(exc),
+                    version=version,
+                    retries=retries_count,
+                )
             except PermissionError as exc:
                 # HTTP 403 from GCS: stub checkpoint or consent required.
                 # Surface a clear diagnostic without retrying.
