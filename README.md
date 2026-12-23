@@ -25,6 +25,20 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.299] - 2026-12-23
+
+- **[FIX] Parallel Native `.data` Shard Extraction & YOLO Progress Checkpoint**
+  (`training/data/directory_shards.py`, `training/governance/yolo_callbacks.py`,
+  `tests/test_yolo_progress_checkpoint.py`)
+  - Replaced sequential `tar.getmembers()` + per-file `resolve()`/`mkdir()` in
+    `ensure_unpacked_directory_dataset()` with parallel native `tar -xf`
+    extraction on Linux/Kaggle (up to 4 workers) and a single-pass streaming
+    `tarfile` fallback (`r|*`) with cached directory creation.
+  - Fixed `make_progress_checkpoint_hook()` to guard `trainer.metrics is None`
+    during epoch 1 before first validation and advance the interval timestamp
+    before `save_model()` so failures back off instead of spamming every batch;
+    restricted `on_train_epoch_start` banner printing to DDP rank 0.
+
 ### [v16.9.298] - 2026-12-22
 
 - **[FEAT] All-4-Stage Mastery Gate for `ShooterAgentGRU` Completion**

@@ -71,7 +71,11 @@ def make_progress_checkpoint_hook(
         last_pt = getattr(trainer, "last", None)
         if not callable(save_model) or last_pt is None:
             return
+        last_saved[0] = now
+        had_none_metrics = hasattr(trainer, "metrics") and trainer.metrics is None
         try:
+            if had_none_metrics:
+                trainer.metrics = {}
             save_model()
             src = Path(last_pt)
             if not src.is_file():
@@ -81,7 +85,6 @@ def make_progress_checkpoint_hook(
             tmp = hub_ckpt_dir / "progress.pth.tmp"
             shutil.copy2(src, tmp)
             os.replace(tmp, dst)
-            last_saved[0] = now
             epoch_idx = int(getattr(trainer, "epoch", 0)) + 1
             logger.info(
                 "[PROGRESS] Saved intra-epoch YOLO checkpoint: %s (epoch %d)",
@@ -90,6 +93,9 @@ def make_progress_checkpoint_hook(
             )
         except _EPOCH_CALLBACK_ERRORS as exc:
             logger.warning("Intra-epoch YOLO progress checkpoint failed: %s", exc)
+        finally:
+            if had_none_metrics:
+                trainer.metrics = None
 
     return on_train_batch_end
 
@@ -163,11 +169,12 @@ def make_epoch_start_hook(
         # Epoch count is not a stage boundary: keep the global ceiling ahead of training
         if curr_global + 1 >= int(getattr(trainer, "epochs", default_total)):
             trainer.epochs = int(trainer.epochs) + 100
-        print(
-            f"\n[GOVERNOR] >>> Global Epoch {curr_global}/{int(trainer.epochs)} | "
-            f"{describe(curr_global)}",
-            flush=True,
-        )
+        if int(getattr(trainer, "rank", -1)) in (-1, 0):
+            print(
+                f"\n[GOVERNOR] >>> Global Epoch {curr_global}/{int(trainer.epochs)} | "
+                f"{describe(curr_global)}",
+                flush=True,
+            )
 
     return on_train_epoch_start
 
