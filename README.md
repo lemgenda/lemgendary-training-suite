@@ -25,6 +25,18 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.313] - 2026-12-24
+
+- **[FEAT] Dynamic Governor `[MAP50 BOOST]` Anti-Shock Polish for YOLOv8n**
+  - **What:** Extracted `_apply_map50_boost()` in
+    `training/governance/yolo_run.py` to dynamically set `lr0=0.0015`,
+    `lrf=0.01`, `warmup_epochs=1.0`, `mixup=0.1`, `copy_paste=0.1`,
+    `cos_lr=True`, `multi_scale=True`, and `close_mosaic >= 10` on top-rung
+    near-SOTA stages and extension cycles.
+  - **Why:** Eliminates the `-0.12` to `-0.17` `mAP50` cold-restart shock on
+    extension cycles while lifting `mAP50-95` via mild pre-polish augmentation
+    and clean cosine decay.
+
 ### [v16.9.312] - 2026-12-24
 
 - **[FEAT] Governor-Driven `aim_std` Annealing (`0.25 -> 0.08`) for Shooter RL**

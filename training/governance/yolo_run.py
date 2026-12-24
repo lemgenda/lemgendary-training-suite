@@ -570,19 +570,6 @@ class YoloRunMixin:
         label_smoothing_val = float(opt.get("label_smoothing", 0.0))
         cos_lr_flag = bool(opt.get("cos_lr", False))
 
-        boost_active, is_extension = self._needs_map50_boost(stage, plan)
-        if boost_active:
-            cos_lr_flag = True
-            multi_scale_flag = True
-            close_mosaic_val = max(close_mosaic_val, 10)
-            print(
-                f"[GOVERNOR] [MAP50 BOOST] Enabling cos_lr=True, multi_scale=True, "
-                f"close_mosaic={close_mosaic_val} "
-                f"(mAP50={float(self.best_overall_metrics.get('map50', 0.0)):.4f}/"
-                f"{float(self.sota_targets.get('map50', 0.54)):.4f})",
-                flush=True,
-            )
-
         train_kwargs: dict[str, Any] = {
             "data": plan.yolo_yaml,
             "epochs": epochs,
@@ -605,9 +592,39 @@ class YoloRunMixin:
         }
         if getattr(self.args, "lr", None) is not None:
             train_kwargs["lr0"] = float(self.args.lr)
-        elif boost_active and is_extension:
-            train_kwargs["lr0"] = float(opt.get("boost_lr0", 0.002))
+        self._apply_map50_boost(train_kwargs, stage, plan, opt)
         return train_kwargs
+
+    def _apply_map50_boost(
+        self,
+        train_kwargs: dict[str, Any],
+        stage: YOLOLadderStage,
+        plan: _RunPlan,
+        opt: dict[str, Any],
+    ) -> None:
+        """Dynamically enable cosine/multi-scale/polish boost on top-rung stages."""
+        boost_active, _ = self._needs_map50_boost(stage, plan)
+        if not boost_active:
+            return
+        train_kwargs["cos_lr"] = True
+        train_kwargs["multi_scale"] = True
+        train_kwargs["close_mosaic"] = max(int(train_kwargs.get("close_mosaic", 0)), 10)
+        train_kwargs["mixup"] = float(opt.get("boost_mixup", 0.1))
+        train_kwargs["copy_paste"] = float(opt.get("boost_copy_paste", 0.1))
+        train_kwargs["lrf"] = float(opt.get("boost_lrf", 0.01))
+        train_kwargs["warmup_epochs"] = float(opt.get("boost_warmup_epochs", 1.0))
+        if getattr(self.args, "lr", None) is None:
+            train_kwargs["lr0"] = float(opt.get("boost_lr0", 0.0015))
+        print(
+            f"[GOVERNOR] [MAP50 BOOST] cos_lr=True, multi_scale=True, "
+            f"close_mosaic={train_kwargs['close_mosaic']}, "
+            f"lr0={train_kwargs.get('lr0', 'default')}, "
+            f"warmup_epochs={train_kwargs['warmup_epochs']}, "
+            f"mixup={train_kwargs['mixup']}, copy_paste={train_kwargs['copy_paste']} "
+            f"(mAP50={float(self.best_overall_metrics.get('map50', 0.0)):.4f}/"
+            f"{float(self.sota_targets.get('map50', 0.54)):.4f})",
+            flush=True,
+        )
 
     def _needs_map50_boost(
         self, stage: YOLOLadderStage, plan: _RunPlan
