@@ -19,6 +19,7 @@ from typing import Any
 import torch
 
 from training.checkpoint.manager import CHECKPOINT_LOAD_ERRORS
+from training.checkpoint.recovery import is_fresh_start, is_resume_from_best
 from training.governance.yolo_ladder import YOLOLadderStage
 
 logger = logging.getLogger("lemtrain.governance.yolo")
@@ -50,14 +51,29 @@ def wipe_clean_run(models_hub_dir: Path, models_hub_ckpt_dir: Path) -> None:
 
 def discover_checkpoint(models_hub_dir: Path, models_hub_ckpt_dir: Path) -> Path | None:
     """Return the first non-empty hub checkpoint in resume priority order, if any."""
-    for c in [
-        models_hub_ckpt_dir / "last.pt",
-        models_hub_ckpt_dir / "progress.pth",
-        models_hub_ckpt_dir / "best.pt",
-        models_hub_ckpt_dir / "best.pth",
-        models_hub_dir / "yolov8n.pt",
-    ]:
+    if is_fresh_start():
+        return None
+    if is_resume_from_best():
+        candidates = [
+            models_hub_ckpt_dir / "best.pt",
+            models_hub_ckpt_dir / "best.pth",
+            models_hub_dir / "yolov8n.pt",
+        ]
+    else:
+        candidates = [
+            models_hub_ckpt_dir / "last.pt",
+            models_hub_ckpt_dir / "progress.pth",
+            models_hub_ckpt_dir / "best.pt",
+            models_hub_ckpt_dir / "best.pth",
+            models_hub_dir / "yolov8n.pt",
+        ]
+    for c in candidates:
         if c.exists() and c.stat().st_size > 0:
+            if is_resume_from_best():
+                print(
+                    f"[GOVERNOR] LEM_RESUME_FROM_BEST=1 set; resuming strictly from {c.name}.",
+                    flush=True,
+                )
             return c
     return None
 

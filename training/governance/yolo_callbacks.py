@@ -204,13 +204,26 @@ class DetectionLosses:
 
 @dataclass(frozen=True)
 class EpochMetrics:
-    """Losses, mAP, per-class AP and learning rate Ultralytics reports at the end of an epoch."""
+    """Losses, mAP, P/R/F1, tightness, per-class AP and LR at epoch end."""
 
     map50: float
     map50_95: float
     losses: DetectionLosses
     lr: float
+    precision: float = 0.0
+    recall: float = 0.0
     class_ap: ClassAPMetrics = field(default_factory=ClassAPMetrics)
+
+    @property
+    def f1(self) -> float:
+        """Harmonic mean of precision and recall."""
+        denom = self.precision + self.recall
+        return (2.0 * self.precision * self.recall / denom) if denom > 0.0 else 0.0
+
+    @property
+    def tightness(self) -> float:
+        """Localization tightness ratio (mAP50-95 / mAP50)."""
+        return (self.map50_95 / self.map50) if self.map50 > 0.0 else 0.0
 
     @property
     def box_loss(self) -> float:
@@ -271,6 +284,8 @@ class EpochMetrics:
         return cls(
             map50=float(raw.get("metrics/mAP50(B)", 0.0)),
             map50_95=float(raw.get("metrics/mAP50-95(B)", 0.0)),
+            precision=float(raw.get("metrics/precision(B)", 0.0)),
+            recall=float(raw.get("metrics/recall(B)", 0.0)),
             losses=DetectionLosses(
                 box_loss=box_loss,
                 cls_loss=cls_loss,
@@ -461,13 +476,23 @@ class GovernedEpochHook:
         """Update best metrics, write the telemetry row, print the summary and sync."""
         gov, stage = self.governor, self.stage
         best = gov.best_overall_metrics
-        if m.map50 > best.get("map50", 0.0):
-            best["map50"] = m.map50
-        if m.map50_95 > best.get("map50_95", 0.0):
-            best["map50_95"] = m.map50_95
+        for key, val in (
+            ("map50", m.map50),
+            ("map50_95", m.map50_95),
+            ("precision", m.precision),
+            ("recall", m.recall),
+            ("f1", m.f1),
+            ("tightness", m.tightness),
+        ):
+            if val > best.get(key, 0.0):
+                best[key] = val
         telemetry_metrics: dict[str, float] = {
             "map50": m.map50,
             "map50_95": m.map50_95,
+            "precision": m.precision,
+            "recall": m.recall,
+            "f1": m.f1,
+            "tightness": m.tightness,
             "box_loss": m.box_loss,
             "cls_loss": m.cls_loss,
             "dfl_loss": m.dfl_loss,
@@ -499,11 +524,14 @@ class GovernedEpochHook:
             "SUMMARY] "
             f"Train Loss: {m.train_loss:.4f} | Val Loss: {m.val_loss:.4f} "
             f"(Box: {m.box_loss:.4f}, Cls: {m.cls_loss:.4f}, Dfl: {m.dfl_loss:.4f}) | "
-            f"mAP50: {m.map50:.4f} | mAP50-95: {m.map50_95:.4f}"
+            f"mAP50: {m.map50:.4f} | mAP50-95: {m.map50_95:.4f} | "
+            f"P: {m.precision:.4f} | R: {m.recall:.4f} | F1: {m.f1:.4f} | "
+            f"Tight: {m.tightness:.3f}"
         )
         if m.class_ap50:
-            c_summaries = [f"{c}: {m.class_ap50[c]:.3f}" for c in sorted(m.class_ap50.keys())[:5]]
-            summary_msg += f" | Top Classes mAP50: [{', '.join(c_summaries)}]"
+            ranked = sorted(m.class_ap50.items(), key=lambda kv: kv[1])
+            worst = [f"{c}: {v:.3f}" for c, v in ranked[:3]]
+            summary_msg += f" | Worst Classes mAP50: [{', '.join(worst)}]"
         print(summary_msg, flush=True)
         # Synchronize checkpoints and metrics CSV to the models hub
         gov.synchronize_checkpoints(
@@ -515,10 +543,16 @@ class GovernedEpochHook:
         )
 
     def _sota_reached(self, m: EpochMetrics) -> bool:
-        """Mark SOTA on the governor when targets are met on a qualifying rung."""
+        """Mark SOTA on the governor when all targets are met on a qualifying rung."""
         gov, stage = self.governor, self.stage
-        met = m.map50 >= gov.sota_targets.get("map50", 0.54) and m.map50_95 >= (
-            gov.sota_targets.get("map50_95", 0.39)
+        targets = gov.sota_targets
+        met = (
+            m.map50 >= targets.get("map50", 0.54)
+            and m.map50_95 >= targets.get("map50_95", 0.39)
+            and m.precision >= targets.get("precision", 0.0)
+            and m.recall >= targets.get("recall", 0.0)
+            and m.f1 >= targets.get("f1", 0.0)
+            and m.tightness >= targets.get("tightness", 0.0)
         )
         if self.spec.top_res is not None:
             met = met and stage.resolution >= self.spec.top_res and stage.fraction >= 0.99
@@ -532,6 +566,10 @@ class GovernedEpochHook:
             "epoch": float(global_epoch),
             "map50": m.map50,
             "map50_95": m.map50_95,
+            "precision": m.precision,
+            "recall": m.recall,
+            "f1": m.f1,
+            "tightness": m.tightness,
             "train_loss": m.train_loss,
             "val_loss": m.val_loss,
             "resolution": float(stage.resolution),

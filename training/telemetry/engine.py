@@ -212,7 +212,7 @@ _QUALITY_TECHNICAL_METRICS = ("plcc", "srcc", "rank_margin")
 _CLASSIFICATION_METRICS = ("accuracy",)
 _SEGMENTATION_METRICS = ("miou",)
 _PARAMETER_PREDICTION_METRICS = ("mae",)
-_DETECTION_METRICS = ("map50", "map50_95")
+_DETECTION_METRICS = ("map50", "map50_95", "precision", "recall", "f1", "tightness")
 _LLM_METRICS = ("eval_loss", "perplexity", "token_accuracy")
 
 FOREX_LAYOUT = CsvLayout(
@@ -266,7 +266,10 @@ PARAMETER_PREDICTION_LAYOUT = CsvLayout(
 )
 
 DETECTION_LAYOUT = CsvLayout(
-    header="Epoch,Train_Loss,Val_Loss,LR,mAP50,mAP50-95," + _SPATIAL_TAIL,
+    header=(
+        "Epoch,Train_Loss,Val_Loss,LR,mAP50,mAP50-95,Precision,Recall,F1,Tightness,"
+        + _SPATIAL_TAIL
+    ),
     line=_detection_line,
 )
 

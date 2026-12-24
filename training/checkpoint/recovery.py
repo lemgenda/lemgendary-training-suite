@@ -23,14 +23,18 @@ from training.utils.paths import (
 logger = logging.getLogger("lemtrain.checkpoint.recovery")
 
 
-def _is_fresh_start() -> bool:
+def is_fresh_start() -> bool:
     """Return True when LEM_FRESH_START requests skipping all checkpoint recovery."""
     return os.environ.get("LEM_FRESH_START", "").strip().lower() in {"1", "true", "yes"}
 
 
-def _is_resume_from_best() -> bool:
-    """Return True when LEM_RESUME_FROM_BEST requests resuming only from best.pth."""
+def is_resume_from_best() -> bool:
+    """Return True when LEM_RESUME_FROM_BEST requests resuming only from best checkpoint."""
     return os.environ.get("LEM_RESUME_FROM_BEST", "").strip().lower() in {"1", "true", "yes"}
+
+
+_is_fresh_start = is_fresh_start
+_is_resume_from_best = is_resume_from_best
 
 
 def _apply_resume_filter(discovered: dict[str, Path]) -> dict[str, Path]:

@@ -20,6 +20,7 @@ from typing import Any
 
 import torch
 
+from training.checkpoint.recovery import is_fresh_start
 from training.governance.delegation import Delegated
 from training.governance.yolo_callbacks import (
     TRAINING_CANCELLED,
@@ -252,7 +253,7 @@ class YoloRunMixin:
         return self._finalize(progress, start_time)
 
     def _is_clean(self) -> bool:
-        return bool(getattr(self.args, "clean", False))
+        return bool(getattr(self.args, "clean", False)) or is_fresh_start()
 
     def _cancel_requested(self) -> bool:
         return self.cancel_check is not None and self.cancel_check()
@@ -602,7 +603,7 @@ class YoloRunMixin:
         plan: _RunPlan,
         opt: dict[str, Any],
     ) -> None:
-        """Dynamically enable cosine/multi-scale/polish boost on top-rung stages."""
+        """Dynamically tune LR, augmentations, and loss gains for SOTA metrics."""
         boost_active, _ = self._needs_map50_boost(stage, plan)
         if not boost_active:
             return
@@ -615,14 +616,28 @@ class YoloRunMixin:
         train_kwargs["warmup_epochs"] = float(opt.get("boost_warmup_epochs", 1.0))
         if getattr(self.args, "lr", None) is None:
             train_kwargs["lr0"] = float(opt.get("boost_lr0", 0.0015))
+
+        best = self.best_overall_metrics
+        targets = self.sota_targets
+        if 0.0 < float(best.get("recall", 0.0)) < float(targets.get("recall", 0.0)):
+            train_kwargs["copy_paste"] = max(float(train_kwargs["copy_paste"]), 0.15)
+        if 0.0 < float(best.get("precision", 0.0)) < float(targets.get("precision", 0.0)):
+            train_kwargs["cls"] = float(opt.get("boost_cls_gain", 0.75))
+        if 0.0 < float(best.get("tightness", 0.0)) < float(targets.get("tightness", 0.0)):
+            train_kwargs["box"] = float(opt.get("boost_box_gain", 8.5))
+            train_kwargs["close_mosaic"] = max(int(train_kwargs["close_mosaic"]), 12)
+
         print(
             f"[GOVERNOR] [MAP50 BOOST] cos_lr=True, multi_scale=True, "
             f"close_mosaic={train_kwargs['close_mosaic']}, "
             f"lr0={train_kwargs.get('lr0', 'default')}, "
             f"warmup_epochs={train_kwargs['warmup_epochs']}, "
             f"mixup={train_kwargs['mixup']}, copy_paste={train_kwargs['copy_paste']} "
-            f"(mAP50={float(self.best_overall_metrics.get('map50', 0.0)):.4f}/"
-            f"{float(self.sota_targets.get('map50', 0.54)):.4f})",
+            f"(mAP50={float(best.get('map50', 0.0)):.4f}/"
+            f"{float(targets.get('map50', 0.54)):.4f}, "
+            f"P={float(best.get('precision', 0.0)):.3f}, "
+            f"R={float(best.get('recall', 0.0)):.3f}, "
+            f"Tight={float(best.get('tightness', 0.0)):.3f})",
             flush=True,
         )
 

@@ -1956,8 +1956,12 @@ yolov8n:
   datasets:
     - LemGendizedYoloV8n
   sota_targets:
-    map50: 0.74
-    map50_95: 0.55
+    map50: 0.78
+    map50_95: 0.66
+    precision: 0.78
+    recall: 0.72
+    f1: 0.75
+    tightness: 0.84
   val_resolution: 640
   kaggle_accelerator: gpu-t4x2
   architecture_type: YOLOv8n (CSPDarknet53 + PANet)

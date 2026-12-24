@@ -16,6 +16,7 @@ import yaml
 from torch.nn import functional as F
 
 from models.shooter_agent import SHOOTER_ROLES, ShooterAgentConfig, ShooterAgentGRU
+from training.checkpoint.recovery import is_fresh_start, is_resume_from_best
 from training.envs.shooter_gym_env import ShooterGymEnv
 from training.rl.opponent_pool import OpponentLeaguePool
 from training.rl.shooter_governor import ShooterRLGovernor
@@ -117,8 +118,18 @@ def train_shooter(
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     ckpt_path = ckpt_dir / "latest.pth"
     best_path = ckpt_dir / "best.pth"
+    if is_fresh_start():
+        args.resume = False
+        print("[SHOOTER-RL] LEM_FRESH_START=1 set; starting fresh from epoch 1.", flush=True)
     if args.resume:
-        resume_src = ckpt_path if ckpt_path.is_file() else best_path
+        if is_resume_from_best() and best_path.is_file():
+            resume_src = best_path
+            print(
+                "[SHOOTER-RL] LEM_RESUME_FROM_BEST=1 set; resuming strictly from best.pth.",
+                flush=True,
+            )
+        else:
+            resume_src = ckpt_path if ckpt_path.is_file() else best_path
         if resume_src.is_file():
             model.load_state_dict(torch.load(resume_src, map_location=device, weights_only=True))
 

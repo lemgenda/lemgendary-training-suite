@@ -97,9 +97,15 @@ YOLO_METRIC_COLUMNS: tuple[str, ...] = (
     "dfl_loss",
     "map50",
     "map50_95",
+    "precision",
+    "recall",
+    "f1",
+    "tightness",
     "top_class_name",
     "top_class_ap50",
     "top_class_ap50_95",
+    "worst_class_name",
+    "worst_class_ap50",
 )
 
 FACE_DETECTION_METRIC_COLUMNS: tuple[str, ...] = (

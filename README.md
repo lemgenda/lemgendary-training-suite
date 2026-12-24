@@ -25,6 +25,32 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.315] - 2026-12-24
+
+- **[FEAT] Universal `LEM_RESUME_FROM_BEST=1` & `LEM_FRESH_START=1` Flags**
+  - **What:** Exported `is_fresh_start()` and `is_resume_from_best()` from
+    `training/checkpoint/recovery.py` and wired both environment variables into
+    `training/governance/yolo_resume.py`, `training/governance/yolo_run.py`,
+    and `training/rl/train_shooter.py` (in addition to `context_resume.py`).
+  - **Why:** Allows a single notebook one-liner
+    (`os.environ["LEM_RESUME_FROM_BEST"] = "1"` or
+    `os.environ["LEM_FRESH_START"] = "1"`) to restart from the best checkpoint
+    or start fresh from epoch 1 across every model in the suite (Vision,
+    Restoration, Forex, LLM, YOLOv8n, and ShooterAgentGRU).
+
+### [v16.9.314] - 2026-12-24
+
+- **[FEAT] Full SOTA Detection Telemetry & Metric-Aware YOLO Governor**
+  - **What:** Wired `Precision`, `Recall`, `F1`, and `Tightness` (`mAP50-95 /
+    mAP50`) plus worst-3 class APs into `training/governance/yolo_callbacks.py`
+    and `training/telemetry/{engine,schemas}.py` (`metrics.csv` &
+    `history.csv`). Raised `yolov8n.sota_targets` in `unified_models_v2.yaml`
+    to `0.78 / 0.66 / 0.78 / 0.72 / 0.75 / 0.84` and upgraded
+    `_apply_map50_boost()` in `yolo_run.py` to dynamically adapt `copy_paste`,
+    `cls`, `box`, and `close_mosaic` to lagging metrics.
+  - **Why:** Gives full paper-grade detection diagnostics and closes the loop
+    between recall/precision/localization bottlenecks and governor tuning.
+
 ### [v16.9.313] - 2026-12-24
 
 - **[FEAT] Dynamic Governor `[MAP50 BOOST]` Anti-Shock Polish for YOLOv8n**
