@@ -25,6 +25,83 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.310] - 2026-12-24
+
+- **[FEAT] Bake `RunningMeanStd` Into Shooter ONNX Export & Resume Persistence**
+  (`training/rl/shooter_ppo.py`, `training/rl/train_shooter.py`)
+  - Added `_NormalizedShooterOnnxWrapper` in `export_shooter_onnx()` so
+    `(ego - mean) / std` is baked directly into FP32/FP16 ONNX graphs for
+    `StarEaterOnnxBot` browser inference.
+  - Persisted and restored `checkpoints/obs_rms.pt` across `--resume` runs in
+    `train_shooter.py`.
+
+### [v16.9.309] - 2026-12-24
+
+- **[FEAT] Live `RunningMeanStd` Normalization & Active `stage4_skynet`
+  Self-Play**
+  (`training/rl/shooter_ppo.py`, `training/rl/train_shooter.py`)
+  - Activated `RunningMeanStd` ego observation normalization inside
+    `collect_batched_rollout()` and wired `OpponentLeaguePool` sampled
+    opponents into `stage4_skynet` rollouts (`opponent_move`).
+  - Extended `StarEaterRetro/scripts/headless_bridge.mjs` with `rusher` /
+    `sniper` / `standard` enemy archetypes and every-5th-wave boss spawns.
+
+### [v16.9.308] - 2026-12-24
+
+- **[FIX] Observation Feature-Index Parity & `stage4_skynet` Mastery Gate**
+  (`training/envs/shooter_gym_env.py`, `training/rl/shooter_governor.py`)
+  - Aligned `ShooterGymEnv._build_obs()` 1:1 with `headless_bridge.mjs`
+    (`ego[6]=hp`, `ego[8]=fireCd`, distance-sorted entities, `entities[:,6]=hp`)
+    so Python-sim and Node-bridge weights transfer cleanly to browser WASM.
+  - Adjusted `stage4_skynet` (`admiral`) mastery threshold to
+    `0.50 * sota_target` to match its adversarial reward scale.
+
+### [v16.9.307] - 2026-12-24
+
+- **[FEAT] Auto-Discover `StarEaterRetro` Bridge & Multi-Bridge Parallelism**
+  (`training/rl/train_shooter.py`)
+  - Added `_resolve_bridge()` to auto-discover sibling
+    `StarEaterRetro/scripts/headless_bridge.mjs` when `node` is available,
+    eliminating the sim-to-real gap against browser flight physics.
+  - Enabled `n_envs` (default 4) parallel `headless_bridge.mjs` instances in
+    `collect_batched_rollout()` for 4x faster authentic rollouts.
+
+### [v16.9.306] - 2026-12-24
+
+- **[FEAT] Full 5-Component Action PPO Training (`aim_xy` + `dash_logit`)**
+  (`training/rl/shooter_ppo.py`)
+  - Extended `collect_rollout()`, `collect_batched_rollout()`, and
+    `ppo_update()` to sample, pass (`move_dir`, `aim_x`, `aim_y`, `fire`,
+    `dash`), and train all 4 policy heads (`move_logits`, `fire_logit`,
+    `dash_logit`, `aim_xy`) so `StarEaterOnnxBot` receives trained aim and
+    dash/shield outputs in browser deployment.
+
+### [v16.9.305] - 2026-12-24
+
+- **[FEAT] Batched Multi-Env Rollouts, Self-Play League Pool & Domain
+  Randomization**
+  (`training/rl/shooter_ppo.py`, `training/rl/opponent_pool.py`,
+  `training/rl/train_shooter.py`, `training/envs/shooter_gym_env.py`)
+  - Added `collect_batched_rollout()` and `RunningMeanStd` online Welford
+    observation normalizer in `shooter_ppo.py`, and wired `n_envs` parallel
+    rollouts + periodic `OpponentLeaguePool` snapshots into `train_shooter.py`.
+  - Added `stage_bests.json` checkpoint persistence/restore in
+    `train_shooter.py` alongside `metrics.csv` replay.
+  - Added `OpponentLeaguePool` (`training/rl/opponent_pool.py`) for rolling
+    self-play snapshots (50% latest self, 30% historical, 20% scripted bot).
+  - Added episode domain randomization (enemy count, speed, lateral drift) and
+    potential-based reward shaping (PBRS) to `ShooterGymEnv`.
+
+### [v16.9.304] - 2026-12-24
+
+- **[FEAT] Shooter RL PPO Shuffled TBPTT, Smooth-L1 Critic & Replay Mixing**
+  (`training/rl/shooter_ppo.py`, `training/rl/shooter_governor.py`)
+  - Shuffled TBPTT chunk order per PPO epoch and switched the clipped critic
+    objective to Smooth-L1 (`F.smooth_l1_loss`) in `ppo_update()` to break
+    temporal gradient correlation and stabilize value updates across stages.
+  - Added 20% anti-forgetting curriculum replay (every 5th epoch on stages 2–4
+    revisits an earlier stage) in `ShooterRLGovernor.select_stage()`.
+
 ### [v16.9.303] - 2026-12-24
 
 - **[CHORE] Set Kaggle Session Deadline Margin to 10 Minutes**

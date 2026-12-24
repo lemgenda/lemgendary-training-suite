@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import os
+import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -16,9 +17,12 @@ from torch.nn import functional as F
 
 from models.shooter_agent import SHOOTER_ROLES, ShooterAgentConfig, ShooterAgentGRU
 from training.envs.shooter_gym_env import ShooterGymEnv
+from training.rl.opponent_pool import OpponentLeaguePool
 from training.rl.shooter_governor import ShooterRLGovernor
 from training.rl.shooter_ppo import (
+    RunningMeanStd,
     ShooterPPOConfig,
+    collect_batched_rollout,
     collect_rollout,
     export_shooter_onnx,
     ppo_update,
@@ -84,6 +88,20 @@ def run_bc_warmstart(
     return last_loss
 
 
+def _resolve_bridge(bridge_cwd: str | None) -> tuple[list[str] | None, str | None]:
+    """Resolve StarEaterRetro Node.js headless bridge if explicitly set or auto-discovered."""
+    if bridge_cwd:
+        return ["node", "scripts/headless_bridge.mjs"], bridge_cwd
+    if not shutil.which("node"):
+        return None, None
+    here = Path(__file__).resolve()
+    for ancestor in here.parents:
+        cand = ancestor / "StarEaterRetro"
+        if (cand / "scripts" / "headless_bridge.mjs").is_file():
+            return ["node", "scripts/headless_bridge.mjs"], str(cand)
+    return None, None
+
+
 def train_shooter(
     args: argparse.Namespace,
     cancel_check: Callable[[], bool] | None = None,
@@ -112,8 +130,8 @@ def train_shooter(
         )
         print(f"[BC] Warm-start finished ({args.bc_epochs} epochs) | Loss: {bc_loss:.4f}")
 
-    bridge_cmd = ["node", "scripts/headless_bridge.mjs"] if args.bridge_cwd else None
-    env = ShooterGymEnv(bridge_cmd=bridge_cmd, bridge_cwd=args.bridge_cwd)
+    bridge_cmd, resolved_cwd = _resolve_bridge(args.bridge_cwd)
+    env = ShooterGymEnv(bridge_cmd=bridge_cmd, bridge_cwd=resolved_cwd)
     ppo_cfg = ShooterPPOConfig(rollout_steps=args.rollout_steps, ppo_epochs=args.ppo_epochs)
 
     metrics_path = out_dir / "metrics.csv"
@@ -165,6 +183,17 @@ def train_shooter(
     governor = ShooterRLGovernor(
         base_lr=args.lr, sota_target=sota_target, horizon_ladder=horizon_ladder
     )
+    stage_bests_path = ckpt_dir / "stage_bests.json"
+    if args.resume and stage_bests_path.is_file():
+        try:
+            saved_sb = json.loads(stage_bests_path.read_text(encoding="utf-8"))
+            if isinstance(saved_sb, dict):
+                for st_k, st_v in saved_sb.items():
+                    stage_bests[str(st_k)] = max(
+                        stage_bests.get(str(st_k), float("-inf")), float(st_v)
+                    )
+        except (OSError, ValueError, TypeError) as exc:
+            print(f"[WARN] Could not restore stage_bests.json: {exc}")
     if best_reward > float("-inf"):
         governor.best_reward = best_reward
     governor.stage_bests.update(stage_bests)
@@ -177,6 +206,25 @@ def train_shooter(
         "policy_entropy": float("-inf"),
     }
 
+    n_envs = max(1, int(getattr(args, "n_envs", 4)))
+    envs = [env] + [
+        ShooterGymEnv(bridge_cmd=bridge_cmd, bridge_cwd=resolved_cwd)
+        for _ in range(n_envs - 1)
+    ]
+    opponent_pool = OpponentLeaguePool(max_size=8, seed=int(args.seed))
+    opponent_pool.add_snapshot(model)
+    opponent_model = ShooterAgentGRU(cfg).to(device).eval()
+    obs_rms = RunningMeanStd((cfg.ego_dim,))
+    obs_rms_path = ckpt_dir / "obs_rms.pt"
+    if args.resume and obs_rms_path.is_file():
+        try:
+            saved_rms = torch.load(obs_rms_path, map_location="cpu", weights_only=True)
+            if isinstance(saved_rms, dict) and "mean" in saved_rms and "var" in saved_rms:
+                obs_rms.mean = saved_rms["mean"].float()
+                obs_rms.var = saved_rms["var"].float()
+                obs_rms.count = float(saved_rms.get("count", 1.0))
+        except (OSError, RuntimeError, ValueError, TypeError) as exc:
+            print(f"[WARN] Could not restore obs_rms.pt: {exc}")
     try:
         mode = "w" if write_header else "a"
         write_hist_header = not history_path.is_file() or write_header
@@ -200,9 +248,30 @@ def train_shooter(
                 else:
                     stage_name, role_name = "single_role", getattr(args, "role", "campaign")
                     active_steps = int(args.rollout_steps)
-                buf = collect_rollout(
-                    env, model, active_steps, device, seed=args.seed + epoch, role=role_name
-                )
+                if len(envs) > 1:
+                    steps_per_env = max(1, active_steps // len(envs))
+                    active_opp = None
+                    if stage_name == "stage4_skynet":
+                        opp_sd = opponent_pool.sample_state()
+                        if opp_sd is not None:
+                            opponent_model.load_state_dict(opp_sd)
+                            active_opp = opponent_model
+                    buf = collect_batched_rollout(
+                        envs,
+                        model,
+                        steps_per_env,
+                        device,
+                        seed=args.seed + epoch,
+                        role=role_name,
+                        obs_rms=obs_rms,
+                        opponent=active_opp,
+                    )
+                else:
+                    buf = collect_rollout(
+                        env, model, active_steps, device, seed=args.seed + epoch, role=role_name
+                    )
+                if epoch % 10 == 0:
+                    opponent_pool.add_snapshot(model)
                 step_ppo_cfg = ShooterPPOConfig(
                     rollout_steps=active_steps,
                     ppo_epochs=args.ppo_epochs,
@@ -233,6 +302,17 @@ def train_shooter(
                         vault_bests[v_key] = v_val
                         torch.save(model.state_dict(), ckpt_dir / f"vault_{v_key}.pth")
                 decision = governor.step(epoch, mean_r, cur_ent, stage_name=stage_name)
+                try:
+                    stage_bests_path.write_text(
+                        json.dumps(governor.stage_bests, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
+                    torch.save(
+                        {"mean": obs_rms.mean, "var": obs_rms.var, "count": obs_rms.count},
+                        obs_rms_path,
+                    )
+                except OSError as exc:
+                    print(f"[WARN] Could not persist stage_bests/obs_rms: {exc}")
                 active_lr, active_ent = decision.lr, decision.entropy_coef
                 for group in optimizer.param_groups:
                     group["lr"] = active_lr
@@ -288,7 +368,8 @@ def train_shooter(
                     )
                 epoch += 1
     finally:
-        env.close()
+        for e_inst in envs:
+            e_inst.close()
 
     dist_root = out_dir / "dist" / "kaggle"
     pt_dir = dist_root / "pytorch"
@@ -296,8 +377,8 @@ def train_shooter(
     torch.save(model.cpu().state_dict(), pt_dir / "shooter_agent_gru.pt")
     onnx_path = dist_root / "onnx_fp32" / "shooter_agent_gru.onnx"
     onnx_fp16_path = dist_root / "onnx_fp16" / "shooter_agent_gru_fp16.onnx"
-    export_shooter_onnx(model.cpu().eval(), onnx_path, dtype=torch.float32)
-    export_shooter_onnx(model.cpu().eval(), onnx_fp16_path, dtype=torch.float16)
+    export_shooter_onnx(model.cpu().eval(), onnx_path, dtype=torch.float32, obs_rms=obs_rms)
+    export_shooter_onnx(model.cpu().eval(), onnx_fp16_path, dtype=torch.float16, obs_rms=obs_rms)
     print(f"[EXPORT] Saved PyTorch + ONNX FP32/FP16 to {dist_root}")
     final_stages_ok = not getattr(args, "curriculum", False) or governor.all_stages_mastered()
     final_sota_met = (

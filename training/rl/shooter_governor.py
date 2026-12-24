@@ -59,13 +59,20 @@ class ShooterRLGovernor:
         s2 = self.stage_bests.get("stage2_defensive", float("-inf"))
         s3 = self.stage_bests.get("stage3_endless", float("-inf"))
         if s1 < 0.50 * self.sota_target:
-            stage_name, roles, horizon = CURRICULUM_STAGES[0][0], CURRICULUM_STAGES[0][1], r0
+            active_idx, horizon = 0, r0
         elif s2 < 0.65 * self.sota_target:
-            stage_name, roles, horizon = CURRICULUM_STAGES[1][0], CURRICULUM_STAGES[1][1], r1
+            active_idx, horizon = 1, r1
         elif s3 < 0.85 * self.sota_target:
-            stage_name, roles, horizon = CURRICULUM_STAGES[2][0], CURRICULUM_STAGES[2][1], r1
+            active_idx, horizon = 2, r1
         else:
-            stage_name, roles, horizon = CURRICULUM_STAGES[3][0], CURRICULUM_STAGES[3][1], r2
+            active_idx, horizon = 3, r2
+
+        # Anti-forgetting replay: every 5th epoch on stages 2-4, revisit an earlier stage.
+        if active_idx > 0 and epoch % 5 == 0:
+            replay_idx = (epoch // 5 - 1) % active_idx
+            stage_name, roles = CURRICULUM_STAGES[replay_idx]
+        else:
+            stage_name, roles = CURRICULUM_STAGES[active_idx]
         return stage_name, roles[(epoch - 1) % len(roles)], horizon
 
     def all_stages_mastered(self) -> bool:
@@ -74,7 +81,7 @@ class ShooterRLGovernor:
             self.stage_bests.get("stage1_campaign", float("-inf")) >= 0.50 * self.sota_target
             and self.stage_bests.get("stage2_defensive", float("-inf")) >= 0.65 * self.sota_target
             and self.stage_bests.get("stage3_endless", float("-inf")) >= 0.85 * self.sota_target
-            and self.stage_bests.get("stage4_skynet", float("-inf")) >= 0.85 * self.sota_target
+            and self.stage_bests.get("stage4_skynet", float("-inf")) >= 0.50 * self.sota_target
         )
 
     def step(
