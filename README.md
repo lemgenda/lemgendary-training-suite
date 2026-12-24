@@ -25,6 +25,15 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.311] - 2026-12-24
+
+- **[FEAT] Autonomous YOLO Governor `mAP50` Boost (`cos_lr` + `multi_scale`)**
+  (`training/governance/yolo_run.py`)
+  - Updated `_train_kwargs()` to detect when the top-resolution 100% rung is
+    within 15% of target `mAP50` (or in a SOTA extension cycle) and
+    automatically enable `cos_lr=True`, `multi_scale=True`, `close_mosaic>=10`,
+    and a low-LR fine-tune (`lr0=0.002`) on extension cycles.
+
 ### [v16.9.310] - 2026-12-24
 
 - **[FEAT] Bake `RunningMeanStd` Into Shooter ONNX Export & Resume Persistence**

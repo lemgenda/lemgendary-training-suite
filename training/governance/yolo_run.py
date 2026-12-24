@@ -568,6 +568,20 @@ class YoloRunMixin:
 
         multi_scale_flag = bool(opt.get("multi_scale", False))
         label_smoothing_val = float(opt.get("label_smoothing", 0.0))
+        cos_lr_flag = bool(opt.get("cos_lr", False))
+
+        boost_active, is_extension = self._needs_map50_boost(stage, plan)
+        if boost_active:
+            cos_lr_flag = True
+            multi_scale_flag = True
+            close_mosaic_val = max(close_mosaic_val, 10)
+            print(
+                f"[GOVERNOR] [MAP50 BOOST] Enabling cos_lr=True, multi_scale=True, "
+                f"close_mosaic={close_mosaic_val} "
+                f"(mAP50={float(self.best_overall_metrics.get('map50', 0.0)):.4f}/"
+                f"{float(self.sota_targets.get('map50', 0.54)):.4f})",
+                flush=True,
+            )
 
         train_kwargs: dict[str, Any] = {
             "data": plan.yolo_yaml,
@@ -584,13 +598,27 @@ class YoloRunMixin:
             "save": True,
             "plots": True,
             "verbose": True,
+            "cos_lr": cos_lr_flag,
             "close_mosaic": close_mosaic_val,
             "multi_scale": multi_scale_flag,
             "label_smoothing": label_smoothing_val,
         }
         if getattr(self.args, "lr", None) is not None:
             train_kwargs["lr0"] = float(self.args.lr)
+        elif boost_active and is_extension:
+            train_kwargs["lr0"] = float(opt.get("boost_lr0", 0.002))
         return train_kwargs
+
+    def _needs_map50_boost(
+        self, stage: YOLOLadderStage, plan: _RunPlan
+    ) -> tuple[bool, bool]:
+        """Return ``(boost_active, is_extension)`` when top rung needs an extra mAP50 push."""
+        target_map50 = float(self.sota_targets.get("map50", 0.54))
+        best_map50 = float(self.best_overall_metrics.get("map50", 0.0))
+        is_top_full = stage.resolution >= plan.max_ladder_res and stage.fraction >= 0.99
+        is_extension = stage.stage_index > len(plan.stages)
+        near_sota = (0.85 * target_map50) <= best_map50 < target_map50
+        return is_top_full and (is_extension or near_sota), is_extension
 
     def _train(
         self, model: Any, train_kwargs: dict[str, Any], interrupted_msg: str, cancelled_msg: str
