@@ -58,7 +58,7 @@ governor:
 # GUI job push a new kernel version after such a stop (at most max_resumes times).
 kaggle_session:
   limit_hours: 12
-  margin_minutes: 30
+  margin_minutes: 10
   auto_resume: false
   max_resumes: 3
 

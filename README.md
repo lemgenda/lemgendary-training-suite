@@ -25,6 +25,14 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.303] - 2026-12-24
+
+- **[CHORE] Set Kaggle Session Deadline Margin to 10 Minutes**
+  (`config.yaml`, `training/cloud/session_deadline.py`)
+  - Updated `kaggle_session.margin_minutes` in `config.yaml` and the
+    `SessionDeadlineConfig.margin_minutes` fallback default from `30` to `10`
+    minutes.
+
 ### [v16.9.302] - 2026-12-23
 
 - **[CHORE] Sync Upgraded Dependency Pins** (`requirements.txt`)

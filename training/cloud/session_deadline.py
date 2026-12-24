@@ -55,7 +55,7 @@ class SessionDeadlineConfig:
     """The ``kaggle_session`` section of ``config.yaml``."""
 
     limit_hours: float = 12.0
-    margin_minutes: float = 30.0
+    margin_minutes: float = 10.0
     auto_resume: bool = False
     max_resumes: int = 3
 
