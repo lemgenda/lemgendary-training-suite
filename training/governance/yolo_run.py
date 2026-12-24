@@ -589,10 +589,12 @@ class YoloRunMixin:
             "cos_lr": cos_lr_flag,
             "close_mosaic": close_mosaic_val,
             "multi_scale": multi_scale_flag,
-            "label_smoothing": label_smoothing_val,
         }
+        if label_smoothing_val > 0.0:
+            train_kwargs["label_smoothing"] = label_smoothing_val
         if getattr(self.args, "lr", None) is not None:
             train_kwargs["lr0"] = float(self.args.lr)
+            train_kwargs["optimizer"] = str(opt.get("boost_optimizer", "SGD"))
         self._apply_map50_boost(train_kwargs, stage, plan, opt)
         return train_kwargs
 
@@ -608,7 +610,8 @@ class YoloRunMixin:
         if not boost_active:
             return
         train_kwargs["cos_lr"] = True
-        train_kwargs["multi_scale"] = True
+        safe_multi_scale = bool(plan.hardware.is_amp_safe) or plan.hardware.vram_gb >= 24.0
+        train_kwargs["multi_scale"] = safe_multi_scale
         train_kwargs["close_mosaic"] = max(int(train_kwargs.get("close_mosaic", 0)), 10)
         train_kwargs["mixup"] = float(opt.get("boost_mixup", 0.1))
         train_kwargs["copy_paste"] = float(opt.get("boost_copy_paste", 0.1))
@@ -616,6 +619,7 @@ class YoloRunMixin:
         train_kwargs["warmup_epochs"] = float(opt.get("boost_warmup_epochs", 1.0))
         if getattr(self.args, "lr", None) is None:
             train_kwargs["lr0"] = float(opt.get("boost_lr0", 0.0015))
+            train_kwargs["optimizer"] = str(opt.get("boost_optimizer", "SGD"))
 
         best = self.best_overall_metrics
         targets = self.sota_targets
@@ -628,7 +632,8 @@ class YoloRunMixin:
             train_kwargs["close_mosaic"] = max(int(train_kwargs["close_mosaic"]), 12)
 
         print(
-            f"[GOVERNOR] [MAP50 BOOST] cos_lr=True, multi_scale=True, "
+            f"[GOVERNOR] [MAP50 BOOST] cos_lr=True, multi_scale={safe_multi_scale}, "
+            f"optimizer={train_kwargs.get('optimizer', 'auto')}, "
             f"close_mosaic={train_kwargs['close_mosaic']}, "
             f"lr0={train_kwargs.get('lr0', 'default')}, "
             f"warmup_epochs={train_kwargs['warmup_epochs']}, "

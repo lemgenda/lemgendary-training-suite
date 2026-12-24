@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.316] - 2026-12-24
+
+- **[FIX] Guard YOLO `multi_scale` OOM & Enforce `optimizer=SGD` on Boost LR**
+  - **What:** In `training/governance/yolo_run.py`, guarded `multi_scale=True`
+    behind `amp=True` or `vram_gb >= 24.0`, set `optimizer="SGD"` whenever
+    `[MAP50 BOOST]` or `--lr` sets `lr0`, and omitted `label_smoothing` when
+    `0.0`.
+  - **Why:** Prevents FP32 T4x2 OOMs when `multi_scale` jitters `640px` up to
+    `1120px`, stops Ultralytics `optimizer=auto` from ignoring `lr0=0.0015`,
+    and removes the deprecated `label_smoothing` warning.
+
 ### [v16.9.315] - 2026-12-24
 
 - **[FEAT] Universal `LEM_RESUME_FROM_BEST=1` & `LEM_FRESH_START=1` Flags**
