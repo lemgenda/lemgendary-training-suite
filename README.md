@@ -25,6 +25,12 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.302] - 2026-12-23
+
+- **[CHORE] Sync Upgraded Dependency Pins** (`requirements.txt`)
+  - Updated `requirements.txt` from the upgraded virtual environment (47 safe
+    package upgrades), synced with `lemgendary-env-manager` SSOT.
+
 ### [v16.9.301] - 2026-12-23
 
 - **[FIX] Lower `forex_predictor` Validation `min_confidence` Gate**
