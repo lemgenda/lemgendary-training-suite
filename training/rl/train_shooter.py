@@ -199,6 +199,7 @@ def train_shooter(
     governor.stage_bests.update(stage_bests)
     active_lr = args.lr
     active_ent = ppo_cfg.entropy_coef
+    active_aim_std = ppo_cfg.aim_std
     last_epoch = start_epoch - 1
     vault_bests: dict[str, float] = {
         "win_rate": 0.0,
@@ -265,10 +266,17 @@ def train_shooter(
                         role=role_name,
                         obs_rms=obs_rms,
                         opponent=active_opp,
+                        aim_std=active_aim_std,
                     )
                 else:
                     buf = collect_rollout(
-                        env, model, active_steps, device, seed=args.seed + epoch, role=role_name
+                        env,
+                        model,
+                        active_steps,
+                        device,
+                        seed=args.seed + epoch,
+                        role=role_name,
+                        aim_std=active_aim_std,
                     )
                 if epoch % 10 == 0:
                     opponent_pool.add_snapshot(model)
@@ -276,6 +284,7 @@ def train_shooter(
                     rollout_steps=active_steps,
                     ppo_epochs=args.ppo_epochs,
                     entropy_coef=active_ent,
+                    aim_std=active_aim_std,
                 )
                 stats = ppo_update(model, optimizer, buf, step_ppo_cfg)
                 # Normalize reward to per-512-step rate across horizon rungs
@@ -314,6 +323,7 @@ def train_shooter(
                 except OSError as exc:
                     print(f"[WARN] Could not persist stage_bests/obs_rms: {exc}")
                 active_lr, active_ent = decision.lr, decision.entropy_coef
+                active_aim_std = decision.aim_std
                 for group in optimizer.param_groups:
                     group["lr"] = active_lr
                 row = [

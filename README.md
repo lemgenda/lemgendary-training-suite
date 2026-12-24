@@ -25,6 +25,16 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.312] - 2026-12-24
+
+- **[FEAT] Governor-Driven `aim_std` Annealing (`0.25 -> 0.08`) for Shooter RL**
+  (`training/rl/shooter_governor.py`, `training/rl/shooter_ppo.py`,
+  `training/rl/train_shooter.py`)
+  - Added `aim_std` to `GovernorDecision` (annealing from `0.25` to `0.08` as
+    active stage mastery progresses) and wired it into `collect_rollout()`,
+    `collect_batched_rollout()`, and `ShooterPPOConfig` to sharpen late-stage
+    aim precision for combat roles (`hunter`, `assassin`, `campaign`).
+
 ### [v16.9.311] - 2026-12-24
 
 - **[FEAT] Autonomous YOLO Governor `mAP50` Boost (`cos_lr` + `multi_scale`)**

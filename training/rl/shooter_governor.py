@@ -22,6 +22,7 @@ class GovernorDecision:
     stage_name: str
     role_name: str
     nudge_note: str
+    aim_std: float = 0.25
 
 
 class ShooterRLGovernor:
@@ -105,6 +106,7 @@ class ShooterRLGovernor:
         progress = min(1.0, max(0.0, stage_best / self.sota_target))
         lr = self.base_lr - (self.base_lr - self.min_lr) * progress
         ent = self.base_entropy - (self.base_entropy - self.min_entropy) * progress
+        aim_std = 0.25 - (0.25 - 0.08) * progress
         note = ""
 
         if policy_entropy < 0.35:
@@ -130,4 +132,5 @@ class ShooterRLGovernor:
             stage_name=stage_name,
             role_name=role_name,
             nudge_note=note,
+            aim_std=aim_std,
         )

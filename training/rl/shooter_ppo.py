@@ -97,6 +97,7 @@ def collect_rollout(
     device: torch.device,
     seed: int | None = None,
     role: str = "campaign",
+    aim_std: float = 0.25,
 ) -> dict[str, torch.Tensor]:
     """Collect a role-conditioned rollout storing per-step GRU hidden states."""
     obs, _ = env.reset(seed=seed, role=role)
@@ -120,7 +121,7 @@ def collect_rollout(
             move_dist = Categorical(logits=out["move_logits"].squeeze(1))
             fire_dist = Bernoulli(logits=out["fire_logit"].squeeze(1))
             dash_dist = Bernoulli(logits=out["dash_logit"].squeeze(1))
-            aim_dist = Normal(out["aim_xy"].squeeze(1), 0.25)
+            aim_dist = Normal(out["aim_xy"].squeeze(1), aim_std)
             move_a = move_dist.sample()
             fire_a = fire_dist.sample()
             dash_a = dash_dist.sample()
@@ -195,6 +196,7 @@ def collect_batched_rollout(
     role: str = "campaign",
     obs_rms: RunningMeanStd | None = None,
     opponent: ShooterAgentGRU | None = None,
+    aim_std: float = 0.25,
 ) -> dict[str, torch.Tensor]:
     """Collect a vectorized batched rollout across ``len(envs)`` parallel environments."""
     n_envs = len(envs)
@@ -248,7 +250,7 @@ def collect_batched_rollout(
             move_dist = Categorical(logits=out["move_logits"].squeeze(1))
             fire_dist = Bernoulli(logits=out["fire_logit"].squeeze(1))
             dash_dist = Bernoulli(logits=out["dash_logit"].squeeze(1))
-            aim_dist = Normal(out["aim_xy"].squeeze(1), 0.25)
+            aim_dist = Normal(out["aim_xy"].squeeze(1), aim_std)
             move_a = move_dist.sample()
             fire_a = fire_dist.sample()
             dash_a = dash_dist.sample()
