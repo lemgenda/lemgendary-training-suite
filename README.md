@@ -25,6 +25,16 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.320] - 2026-12-25
+
+- **[FIX] Preserve Expanded Schema Columns in `csv_merge._resolve_headers()`**
+  - **What:** Updated `_resolve_headers()` in `training/telemetry/csv_merge.py`
+    to adopt superset donor headers (or union new columns) instead of freezing
+    the older local target header when merging `metrics.csv` and `history.csv`.
+  - **Why:** Fixes `kaggle_pull` dropping newly added columns (`Precision`,
+    `Recall`, `F1`, `Tightness`) when merging a 19-column Kaggle `metrics.csv`
+    or expanded `history.csv` into an older 15-column local file.
+
 ### [v16.9.319] - 2026-12-25
 
 - **[FIX] Support Ultralytics `ema` Key in `model_payload_of()`**

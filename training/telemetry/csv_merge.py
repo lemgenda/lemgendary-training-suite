@@ -35,17 +35,25 @@ def _resolve_headers(
     donor_paths: tuple[Path, ...],
     target_headers: list[str] | None,
 ) -> list[str]:
-    """Choose the canonical header list from explicit headers, target, or last donor."""
+    """Choose the canonical header list, preserving superset/new columns from donors."""
     if target_headers:
         return [col.strip() for col in target_headers if col.strip()]
-    target_header = _read_header(target_path)
-    if target_header:
-        return target_header
-    for donor in reversed(donor_paths):
+    base = _read_header(target_path)
+    seen = {col.lower() for col in base}
+    for donor in donor_paths:
         donor_header = _read_header(donor)
-        if donor_header:
-            return donor_header
-    return []
+        if not donor_header:
+            continue
+        donor_lower = {col.lower() for col in donor_header}
+        if not base or (seen.issubset(donor_lower) and len(donor_header) > len(base)):
+            base = list(donor_header)
+            seen = donor_lower
+            continue
+        for col in donor_header:
+            if col.lower() not in seen:
+                base.append(col)
+                seen.add(col.lower())
+    return base
 
 
 def _extract_epoch(row: dict[str | None, str | None]) -> int | None:
