@@ -25,6 +25,16 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.319] - 2026-12-25
+
+- **[FIX] Support Ultralytics `ema` Key in `model_payload_of()`**
+  - **What:** Updated `model_payload_of()` in `training/utils/model_payload.py`
+    to inspect both `"model"` and `"ema"` keys and preserve `raw=obj` when
+    unwrapping `nn.Module` checkpoints.
+  - **Why:** Fixes `Cannot read the epoch of best.pth` warnings during
+    `kaggle_pull` on Ultralytics YOLO checkpoints where `model` is stripped to
+    `None` and weights live under `ema`.
+
 ### [v16.9.318] - 2026-12-25
 
 - **[FEAT] Dynamic PSNR Metric-Focus Window in Restoration Governor**

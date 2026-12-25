@@ -83,14 +83,22 @@ def model_payload_of(obj: Any) -> ModelPayload:
                 metadata=dict(metadata) if isinstance(metadata, dict) else {},
                 raw=obj,
             )
-    module = obj.get("model")
-    if isinstance(module, nn.Module):
-        return model_payload_of(module)
-    if _is_state_dict(module):
-        return ModelPayload(state_dict=dict(module), kind="checkpoint", raw=obj)
+    for mod_key in ("model", "ema"):
+        module = obj.get(mod_key)
+        if isinstance(module, nn.Module):
+            return ModelPayload(
+                state_dict=dict(module.state_dict()),
+                kind="checkpoint",
+                module=module,
+                raw=obj,
+            )
+        if _is_state_dict(module):
+            return ModelPayload(state_dict=dict(module), kind="checkpoint", raw=obj)
     if _is_state_dict(obj):
         return ModelPayload(state_dict=dict(obj), kind="state_dict")
-    raise ModelPayloadError("no model weights under " + ", ".join(STATE_KEYS) + " or 'model'")
+    raise ModelPayloadError(
+        "no model weights under " + ", ".join(STATE_KEYS) + ", 'model' or 'ema'"
+    )
 
 
 def load_model_payload(
