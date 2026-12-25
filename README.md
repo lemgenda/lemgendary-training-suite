@@ -25,6 +25,30 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.318] - 2026-12-25
+
+- **[FEAT] Dynamic PSNR Metric-Focus Window in Restoration Governor**
+  - **What:** Added `"psnr": {"current_lpips_weight": 0.005,
+    "current_ssim_weight": 0.05}` to `METRIC_FOCUS_WEIGHTS` in
+    `training/governance/epoch_signals.py`.
+  - **Why:** Complements the existing `ssim`, `lpips`, and `fid` focus windows
+    so when `PSNR` lags SOTA (as on `mirnet_exposure`), the governor
+    dynamically relaxes perceptual loss weight to let pixel fidelity climb.
+
+### [v16.9.317] - 2026-12-25
+
+- **[FEAT] MIRNet-v2 Multi-Scale Residual Block Upgrade (`mirnet_exposure`)**
+  - **What:** Added `_SKFF`, `_ResidualContextualBlock`, and
+    `_MultiScaleResidualBlock` (`1x / 0.5x / 0.25x` parallel streams) to
+    `MIRNetProxy` in `models/core_restoration.py` gated by `num_mrb > 0`
+    (preserving `num_mrb=0` backward compatibility for `mirnet_lowlight`).
+    Updated `mirnet_exposure` in `unified_models_v2.yaml` to `width=64`,
+    `num_mrb=3` (`0.6848M` params), `learning_rate: 2e-4`, `batch_min: 16`,
+    and SOTA targets (`PSNR >= 25.5`, `SSIM >= 0.95`, `LPIPS <= 0.05`,
+    `FID <= 4.0`).
+  - **Why:** Resolves the `22.8 dB` PSNR capacity ceiling of the legacy 38K
+    proxy and prevents `batch=2` validation collapse.
+
 ### [v16.9.316] - 2026-12-24
 
 - **[FIX] Guard YOLO `multi_scale` OOM & Enforce `optimizer=SGD` on Boost LR**

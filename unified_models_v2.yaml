@@ -1400,10 +1400,10 @@ mirnet_lowlight:
       - -0.2
       - 1.2
   sota_targets:
-    psnr: 24.3
-    ssim: 0.84
-    lpips: 0.08
-    fid: 12
+    psnr: 25.5
+    ssim: 0.95
+    lpips: 0.05
+    fid: 4.0
   target_effective_batch: 32
   accumulation_steps: 2
   optimization:
@@ -1413,6 +1413,7 @@ mirnet_lowlight:
     fraction_increment: 0.2
     plateau_patience: 8
     cooling_factor: 0.85
+    batch_min: 16
     res_ladder:
       - 256
       - 384
@@ -1486,7 +1487,7 @@ mirnet_exposure:
   status: VALIDATED
   name: LemGendary MIRNet v2 Exposure Correction
   class_name: MIRNet
-  parameters_m: 0.0387
+  parameters_m: 0.6848
   category: restoration
   filename: MIRNet(v2)-Exposure
   checkpoint: MIRNet(v2)-ExposureWeights_FP32.pth
@@ -1494,7 +1495,7 @@ mirnet_exposure:
     - 3
     - 256
     - 256
-  learning_rate: 5.0e-05
+  learning_rate: 2.0e-04
   loss_fn: l1_lpips
   dataset_type: restoration
   preferred_parallel: ddp
@@ -1513,10 +1514,10 @@ mirnet_exposure:
       - -0.2
       - 1.2
   sota_targets:
-    psnr: 24.3
-    ssim: 0.84
-    lpips: 0.08
-    fid: 12
+    psnr: 25.5
+    ssim: 0.95
+    lpips: 0.05
+    fid: 4.0
   target_effective_batch: 32
   accumulation_steps: 2
   optimization:
@@ -1526,6 +1527,7 @@ mirnet_exposure:
     fraction_increment: 0.2
     plateau_patience: 8
     cooling_factor: 0.85
+    batch_min: 16
     res_ladder:
       - 256
       - 384
@@ -1537,6 +1539,8 @@ mirnet_exposure:
   architecture_type: MIRNet_v2 (Multi-Scale Residual Network)
   kwargs:
     backbone: multi_scale_residual
+    width: 64
+    num_mrb: 3
   canonical_format: webdataset
   kaggle_metadata:
     slug: mirnet-exposure

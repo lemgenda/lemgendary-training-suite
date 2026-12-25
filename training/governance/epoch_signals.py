@@ -23,6 +23,7 @@ METRIC_FOCUS_WEIGHTS: dict[str, dict[str, float]] = {
         "current_rank_weight": 0.3,
         "current_spearman_weight": 0.2,
     },
+    "psnr": {"current_lpips_weight": 0.005, "current_ssim_weight": 0.05},
     "ssim": {"current_ssim_weight": 0.15},
     "lpips": {"current_lpips_weight": 0.08},
     "fid": {"current_stress": 5.0},

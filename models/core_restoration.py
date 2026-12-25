@@ -542,26 +542,111 @@ class MPRNetProxy(nn.Module):
         return out2
 
 
+class _SKFF(nn.Module):
+    """Selective Kernel Feature Fusion across parallel multi-scale streams."""
+
+    def __init__(self, channels: int, num_streams: int = 3, reduction: int = 8) -> None:
+        super().__init__()
+        mid = max(8, channels // reduction)
+        self.squeeze = nn.Sequential(nn.Conv2d(channels, mid, 1), nn.SiLU(inplace=True))
+        self.fcs = nn.ModuleList([nn.Conv2d(mid, channels, 1) for _ in range(num_streams)])
+
+    def forward(self, streams: list[torch.Tensor]) -> torch.Tensor:
+        """Fuse ``streams`` using global-average-pooled channel attention weights."""
+        fused = streams[0]
+        for s in streams[1:]:
+            fused = fused + s
+        gap = fused.mean(dim=(-2, -1), keepdim=True)
+        z = self.squeeze(gap)
+        attn = torch.softmax(torch.stack([fc(z) for fc in self.fcs], dim=0), dim=0)
+        out = streams[0] * attn[0]
+        for idx in range(1, len(streams)):
+            out = out + streams[idx] * attn[idx]
+        return out
+
+
+class _ResidualContextualBlock(nn.Module):
+    """Residual block with channel-attention context gating (MIRNet-v2 RCB)."""
+
+    def __init__(self, channels: int, reduction: int = 8) -> None:
+        super().__init__()
+        mid = max(8, channels // reduction)
+        self.body = nn.Sequential(
+            nn.Conv2d(channels, channels, 3, 1, 1),
+            nn.LeakyReLU(0.2, inplace=True),
+            nn.Conv2d(channels, channels, 3, 1, 1),
+        )
+        self.ca = nn.Sequential(
+            nn.Conv2d(channels, mid, 1),
+            nn.SiLU(inplace=True),
+            nn.Conv2d(mid, channels, 1),
+            nn.Sigmoid(),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply contextual residual convolution with channel attention."""
+        feat = self.body(x)
+        return x + feat * self.ca(feat.mean(dim=(-2, -1), keepdim=True))
+
+
+class _MultiScaleResidualBlock(nn.Module):
+    """Three-scale parallel residual block (1x, 0.5x, 0.25x) fused via SKFF."""
+
+    def __init__(self, channels: int) -> None:
+        super().__init__()
+        self.s1 = _ResidualContextualBlock(channels)
+        self.s2 = _ResidualContextualBlock(channels)
+        self.s3 = _ResidualContextualBlock(channels)
+        self.skff = _SKFF(channels, num_streams=3)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Process 1x, 0.5x, and 0.25x streams and fuse with residual skip."""
+        h, w = x.shape[-2], x.shape[-1]
+        y1 = self.s1(x)
+        x2 = F.interpolate(x, scale_factor=0.5, mode="bilinear", align_corners=False)
+        y2 = F.interpolate(self.s2(x2), size=(h, w), mode="bilinear", align_corners=False)
+        x3 = F.interpolate(x, scale_factor=0.25, mode="bilinear", align_corners=False)
+        y3 = F.interpolate(self.s3(x3), size=(h, w), mode="bilinear", align_corners=False)
+        return x + self.skff([y1, y2, y3])
+
+
 class MIRNetProxy(nn.Module):
-    """Multi-Scale Residual Network Proxy for Low-Light/Exposure"""
+    """Multi-Scale Residual Network for Low-Light / Exposure Correction.
+
+    Defaults to ``num_mrb=0, width=32`` (legacy 38K-param proxy) for backward
+    compatibility with existing checkpoints. Setting ``num_mrb > 0`` enables
+    stacked MIRNet-v2 Multi-Scale Residual Blocks (1x / 0.5x / 0.25x + SKFF).
+    """
 
     head_param_prefixes: tuple[str, ...] = ("outro.",)
     """Output projection after selective kernel feature fusion."""
 
-    def __init__(self, in_c=3, out_c=3, width=32, **kwargs):
+    def __init__(self, in_c=3, out_c=3, width=32, num_mrb=0, **kwargs):
         super().__init__()
+        self.num_mrb = int(num_mrb)
         self.intro = nn.Conv2d(in_c, width, 3, 1, 1)
-        self.branch1 = nn.Sequential(nn.Conv2d(width, width, 3, 1, 1), nn.ReLU())
-        self.branch2 = nn.Sequential(
-            nn.Conv2d(width, width, 5, 1, 2), nn.ReLU()
-        )  # Spatial scale capture
-        self.skff = nn.Conv2d(width * 2, width, 1)
+        if self.num_mrb > 0:
+            self.mrb_stack = nn.Sequential(
+                *[_MultiScaleResidualBlock(width) for _ in range(self.num_mrb)]
+            )
+            self.branch1 = None
+            self.branch2 = None
+            self.skff = None
+        else:
+            self.mrb_stack = None
+            self.branch1 = nn.Sequential(nn.Conv2d(width, width, 3, 1, 1), nn.ReLU())
+            self.branch2 = nn.Sequential(
+                nn.Conv2d(width, width, 5, 1, 2), nn.ReLU()
+            )  # Spatial scale capture
+            self.skff = nn.Conv2d(width * 2, width, 1)
         self.outro = nn.Conv2d(width, out_c, 3, 1, 1)
 
     def forward(self, x):
-        """Fuse two receptive-field branches and add a global residual."""
+        """Fuse multi-scale branches and add a global residual."""
         x = x.contiguous()
         feat = self.intro(x)
+        if self.mrb_stack is not None:
+            return self.outro(self.mrb_stack(feat)) + x
         b1 = self.branch1(feat)
         b2 = self.branch2(feat)
         fused = self.skff(torch.cat([b1, b2], dim=1)) + feat
