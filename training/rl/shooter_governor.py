@@ -54,6 +54,7 @@ class ShooterRLGovernor:
         self.stage_bests: dict[str, float] = {}
         self.stagnant_epochs = 0
         self.nudge_remaining = 0
+        self.move_deficit = 0.0
 
     def select_stage(self, epoch: int) -> tuple[str, str, int]:
         """Return ``(stage_name, role_name, rollout_steps)`` via per-stage mastery."""
@@ -73,9 +74,10 @@ class ShooterRLGovernor:
         else:
             active_idx, horizon = 3, r2
 
-        # Anti-forgetting replay: every 5th epoch on stages 2-4, revisit an earlier stage.
-        if active_idx > 0 and epoch % 5 == 0:
-            replay_idx = (epoch // 5 - 1) % active_idx
+        # Adaptive anti-forgetting replay: scale pilot cadence from move_head deficit.
+        replay_every = 2 if self.move_deficit >= 0.60 else 3 if self.move_deficit >= 0.25 else 5
+        if active_idx > 0 and epoch % replay_every == 0:
+            replay_idx = (epoch // replay_every - 1) % active_idx
             stage_name, roles = CURRICULUM_STAGES[replay_idx]
         else:
             stage_name, roles = CURRICULUM_STAGES[active_idx]
@@ -130,6 +132,13 @@ class ShooterRLGovernor:
             if not note:
                 note = f"nudge_active({self.nudge_remaining})"
 
+        if head_stats:
+            m_ent = float(head_stats.get("move_entropy", 0.0))
+            m_top1 = float(head_stats.get("move_top1", 1.0))
+            ent_def = max(0.0, (m_ent - 1.1) / 0.8) if m_ent > 0.0 else 0.0
+            top1_def = max(0.0, (0.60 - m_top1) / 0.35) if m_top1 > 0.0 else 0.0
+            self.move_deficit = min(1.0, max(ent_def, top1_def))
+
         stage_name, role_name, rollout_steps = self.select_stage(epoch + 1)
         if stage_name == "stage4_skynet":
             lr = min(lr, 5e-5)
@@ -137,10 +146,9 @@ class ShooterRLGovernor:
         move_ent_scale, fire_ent_scale, dash_ent_scale = 1.0, 1.0, 1.0
         aim_norm_reg, move_lr_mult = 0.0, 1.0
         if head_stats and stage_name != "stage4_skynet":
-            if float(head_stats.get("move_entropy", 0.0)) > 1.4 or (
-                0.0 < float(head_stats.get("move_top1", 1.0)) < 0.55
-            ):
-                move_ent_scale, move_lr_mult = 0.5, 1.5
+            if self.move_deficit > 0.0:
+                move_ent_scale = round(max(0.20, 1.0 - 0.80 * self.move_deficit), 3)
+                move_lr_mult = round(1.0 + 0.80 * self.move_deficit, 3)
             f_rate = float(head_stats.get("fire_rate", 0.5))
             if f_rate < 0.10 or f_rate > 0.85:
                 fire_ent_scale = 1.5

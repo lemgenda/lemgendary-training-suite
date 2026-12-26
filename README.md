@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.327] - 2026-12-26
+
+- **[FEAT] Proportional `move_head` Prioritization in ShooterRLGovernor**
+  - **What:** Added continuous `move_deficit` (`[0, 1]`) tracking from
+    `MoveEntropy` (`> 1.1`) and `MoveTop1` (`< 0.60`) in
+    `training/rl/shooter_governor.py` to proportionally scale pilot replay
+    cadence (`20% -> 33% -> 50%`), `move_ent_scale` (`1.0 -> 0.20`), and
+    `move_lr_mult` (`1.0x -> 1.8x`).
+  - **Why:** Automatically prioritizes `move_head` when navigation lags during
+    `stage4_skynet` and relaxes smoothly back to baseline once converged.
+
 ### [v16.9.326] - 2026-12-26
 
 - **[FEAT] Dynamic MoE Router Load-Balancing Governor for MultiTaskRestorer**
