@@ -6,12 +6,14 @@ SOTA tracking, atomic checkpointing, rollback recovery, and cloud sync triggers.
 
 from __future__ import annotations
 
+import csv
 import logging
 import math
 import os
 import time
 from collections.abc import Callable, Sized
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, NamedTuple
 
 import torch
@@ -498,6 +500,26 @@ def _record_epoch_telemetry(
             forex=ForexRowTag(num_pairs=num_pairs, phase=phase, fold=fold),
         )
     )
+    _write_head_metrics_row(ctx, lifecycle_manager.model_hub_dir, epoch)
+
+
+def _write_head_metrics_row(ctx: TrainingContext, hub_dir: Path, epoch: int) -> None:
+    """Append per-head MoE routing diagnostics to ``head_metrics.csv`` if supported."""
+    raw_model = getattr(ctx.models.model, "module", ctx.models.model)
+    pop_fn = getattr(raw_model, "pop_head_metrics", None)
+    if not callable(pop_fn):
+        return
+    head_stats = pop_fn()
+    if not head_stats:
+        return
+    csv_path = Path(hub_dir) / "head_metrics.csv"
+    write_hdr = not csv_path.is_file() or csv_path.stat().st_size == 0
+    cols = list(head_stats.keys())
+    with csv_path.open("a", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        if write_hdr:
+            writer.writerow(["Epoch", *cols])
+        writer.writerow([epoch, *[head_stats[c] for c in cols]])
 
 
 def _audit_governor(

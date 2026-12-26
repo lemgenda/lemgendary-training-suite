@@ -25,6 +25,29 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.324] - 2026-12-26
+
+- **[FEAT] Per-Head MoE Diagnostics (`head_metrics.csv`) for MultiTaskRestorer**
+  - **What:** Added validation-time MoE router accumulator and
+    `pop_head_metrics()` to `MultiTaskRestorer` in
+    `models/multitask_restorer.py` and wired `_write_head_metrics_row()` in
+    `RouterEntropy`, `ActiveHeads`, and all 11 per-head routing weights into
+    `LemGendaryModels/professional_multitask_restoration/head_metrics.csv`.
+  - **Why:** Detects Mixture-of-Experts router collapse or starved restoration
+    heads each epoch without altering `metrics.csv`.
+
+### [v16.9.323] - 2026-12-26
+
+- **[FEAT] Per-Head Epoch Diagnostics (`head_metrics.csv`) for Shooter RL**
+  - **What:** Added `move_entropy`, `move_top1`, `aim_norm`, `fire_rate`,
+    `dash_rate`, and `value_loss` telemetry to `ppo_update()` in
+    `training/rl/shooter_ppo.py` and logged them per epoch into
+    `LemGendaryModels/shooter_agent_gru/head_metrics.csv` in
+    `training/rl/train_shooter.py`.
+  - **Why:** Enables per-head health analysis (detecting movement collapse,
+    aim saturation, fire/dash spam, or critic drift) without altering the
+    existing `metrics.csv` schema.
+
 ### [v16.9.322] - 2026-12-26
 
 - **[FIX] Register `Precision`, `Recall`, `F1`, `Tightness` in GUI Metric API**

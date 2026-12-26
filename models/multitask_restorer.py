@@ -61,6 +61,38 @@ class MultiTaskRestorer(nn.Module):
         )
 
         self.task_names = list(MULTITASK_HEAD_NAMES)
+        self._head_weight_sum: torch.Tensor | None = None
+        self._head_ent_sum: float = 0.0
+        self._head_batches: int = 0
+
+    def pop_head_metrics(self) -> dict[str, float]:
+        """Return accumulated validation MoE head routing weights and reset."""
+        if self._head_batches <= 0 or self._head_weight_sum is None:
+            return {}
+        mean_w = (self._head_weight_sum / float(self._head_batches)).tolist()
+        router_ent = self._head_ent_sum / float(self._head_batches)
+        active = sum(1 for w in mean_w if w >= 0.02)
+        self._head_weight_sum = None
+        self._head_ent_sum = 0.0
+        self._head_batches = 0
+        metrics: dict[str, float] = {
+            "RouterEntropy": round(router_ent, 4),
+            "ActiveHeads": float(active),
+        }
+        for name, val in zip(self.task_names, mean_w):
+            metrics[name] = round(float(val), 4)
+        return metrics
+
+    def _record_router_weights(self, w32: torch.Tensor) -> None:
+        """Accumulate validation MoE routing weights and entropy."""
+        with torch.no_grad():
+            batch_w = w32.detach().mean(dim=0).cpu()
+            self._head_weight_sum = (
+                batch_w if self._head_weight_sum is None else self._head_weight_sum + batch_w
+            )
+            ent = -(w32 * w32.clamp_min(1e-8).log()).sum(dim=1).mean().item()
+            self._head_ent_sum += float(ent)
+            self._head_batches += 1
 
     def forward(self, x, task=None):
         """Return (restored image, task logits); ``task`` forces a single head."""
@@ -69,7 +101,10 @@ class MultiTaskRestorer(nn.Module):
         # Soft Routing (Mixture of Experts)
         # Compute softmax in FP32 to prevent numeric overflow under FP16/half-precision
         logits = self.classifier(feat)  # [B, num_tasks]
-        weights = F.softmax(logits.float(), dim=1).to(logits.dtype)
+        w32 = F.softmax(logits.float(), dim=1)
+        weights = w32.to(logits.dtype)
+        if not self.training and not torch.jit.is_tracing():
+            self._record_router_weights(w32)
 
         # If a specific task is requested (inference override), we can still support it
         # But by default, we use the learned weights

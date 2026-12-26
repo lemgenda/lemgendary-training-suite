@@ -364,6 +364,33 @@ def train_shooter(
                 hist_writer.writerow([*row, active_steps, int(time.time())])
                 handle.flush()
                 hist_handle.flush()
+                head_csv_path = out_dir / "head_metrics.csv"
+                write_head_hdr = not head_csv_path.is_file() or head_csv_path.stat().st_size == 0
+                with head_csv_path.open("a", newline="", encoding="utf-8") as h_f:
+                    hw = csv.writer(h_f)
+                    if write_head_hdr:
+                        hw.writerow([
+                            "Epoch",
+                            "Stage",
+                            "Role",
+                            "MoveEntropy",
+                            "MoveTop1",
+                            "AimNorm",
+                            "FireRate",
+                            "DashRate",
+                            "ValueLoss",
+                        ])
+                    hw.writerow([
+                        epoch,
+                        stage_name,
+                        role_name,
+                        round(float(stats.get("move_entropy", 0.0)), 4),
+                        round(float(stats.get("move_top1", 0.0)), 4),
+                        round(float(stats.get("aim_norm", 0.0)), 4),
+                        round(float(stats.get("fire_rate", 0.0)), 4),
+                        round(float(stats.get("dash_rate", 0.0)), 4),
+                        round(float(stats.get("value_loss", 0.0)), 4),
+                    ])
                 last_epoch = epoch
                 nudge_tag = f" | Gov: {decision.nudge_note}" if decision.nudge_note else ""
                 print(

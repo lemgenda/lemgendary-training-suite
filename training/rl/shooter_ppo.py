@@ -352,6 +352,14 @@ def ppo_update(
     agent.train()
     last_loss = 0.0
     last_ent = 0.0
+    head_diag = {
+        "move_entropy": 0.0,
+        "move_top1": 0.0,
+        "aim_norm": 0.0,
+        "fire_rate": 0.0,
+        "dash_rate": 0.0,
+        "value_loss": 0.0,
+    }
     steps = batch["reward"].shape[0]
     chunk = max(1, min(cfg.tbptt_len, steps))
     starts = list(range(0, steps, chunk))
@@ -414,6 +422,14 @@ def ppo_update(
             optimizer.step()
             last_loss = float(loss.item())
             last_ent = float(entropy.item())
+            head_diag["move_entropy"] = float(move_dist.entropy().mean().item())
+            head_diag["move_top1"] = float(move_dist.probs.max(dim=-1).values.mean().item())
+            head_diag["aim_norm"] = float(out["aim_xy"].squeeze(0).norm(dim=-1).mean().item())
+            head_diag["fire_rate"] = float(fire_dist.probs.mean().item())
+            head_diag["dash_rate"] = float(
+                torch.sigmoid(out["dash_logit"].squeeze(0)).mean().item()
+            )
+            head_diag["value_loss"] = float(value_loss.item())
         if kl_sum / max(1, len(starts)) > cfg.target_kl:
             break
 
@@ -421,6 +437,7 @@ def ppo_update(
         "ppo_loss": last_loss,
         "policy_entropy": last_ent,
         "mean_reward": float(batch["reward"].sum().item()),
+        **head_diag,
     }
 
 
