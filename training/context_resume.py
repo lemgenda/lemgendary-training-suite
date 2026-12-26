@@ -504,7 +504,25 @@ def _clamp_resumed_batch(
             curr_batch,
             rec_res,
         )
-    return curr_batch
+    return _broadcast_resume_batch(curr_batch, curriculum)
+
+
+def _broadcast_resume_batch(curr_batch: int, curriculum: Any) -> int:
+    """Broadcast rank-0 clamped batch size across DDP ranks so DataLoaders stay in lockstep."""
+    if not (
+        torch.distributed.is_available()
+        and torch.distributed.is_initialized()
+        and torch.distributed.get_world_size() > 1
+    ):
+        return curr_batch
+    backend = torch.distributed.get_backend()
+    b_dev = torch.device("cuda" if backend == "nccl" and torch.cuda.is_available() else "cpu")
+    b_tensor = torch.tensor([curr_batch], dtype=torch.int64, device=b_dev)
+    torch.distributed.broadcast(b_tensor, src=0)
+    synced = int(b_tensor.item())
+    if curriculum is not None and int(curriculum.current_batch) != synced:
+        curriculum.current_batch = synced
+    return synced
 
 
 def _reset_governor_for_new_fold(

@@ -132,6 +132,16 @@ class _TrainingPass:
             ctx.state.guards.train_step_handled,
             current_loader_len=num_batches,
         )
+        if (
+            torch.distributed.is_available()
+            and torch.distributed.is_initialized()
+            and torch.distributed.get_world_size() > 1
+        ):
+            r_tensor = torch.tensor(
+                [resume_step], dtype=torch.int64, device=ctx.hardware.device_info.device
+            )
+            torch.distributed.broadcast(r_tensor, src=0)
+            resume_step = int(r_tensor.item())
         if resume_step <= 0:
             return
         self.clock.resume_step = resume_step

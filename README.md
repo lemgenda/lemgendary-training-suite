@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.336] - 2026-12-26
+
+- **[FIX] DDP Rank Sync for Clamped Resume Batch & Intra-Epoch Fast-Forward**
+  - **What:** Broadcast `curr_batch` from rank 0 in
+    `training/context_resume.py` after `[RESUME CLAMP]` and broadcast
+    `resume_step` from rank 0 in `training/training/epoch.py` before
+    intra-epoch fast-forward.
+  - **Why:** Prevents DDP ranks from fast-forwarding different batch counts
+    (e.g. `34801` vs `17400`) after a resume batch clamp and deadlocking in
+    NCCL `AllReduce` until the 30-minute watchdog timeout.
+
 ### [v16.9.335] - 2026-12-26
 
 - **[FEAT] Next-Role Head Targeting & Movement Collapse Guard**
