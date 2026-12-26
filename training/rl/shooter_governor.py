@@ -125,6 +125,9 @@ class ShooterRLGovernor:
                 note = f"nudge_active({self.nudge_remaining})"
 
         stage_name, role_name, rollout_steps = self.select_stage(epoch + 1)
+        if stage_name == "stage4_skynet":
+            lr = min(lr, 5e-5)
+
         return GovernorDecision(
             lr=lr,
             entropy_coef=ent,

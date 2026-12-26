@@ -25,6 +25,18 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.321] - 2026-12-26
+
+- **[FIX] Prevent `stage4_skynet` Catastrophic Forgetting in Shooter RL**
+  - **What:** Capped `stage4_skynet` (`admiral`) LR at `5e-5` in
+    `training/rl/shooter_governor.py`, froze ship-pilot policy heads
+    (`move_head`, `aim_head`, `fire_head`, `dash_head`) during `admiral` PPO
+    updates in `training/rl/train_shooter.py`, and tuned the wall penalty in
+    `StarEaterRetro/scripts/headless_bridge.mjs` to `-0.08/tick`.
+  - **Why:** Prevents adversarial `admiral` epochs from overwriting mastered
+    ship-pilot weights (`stage1`-`stage3`) while keeping wall-avoidance
+    shaping balanced over 1024-step rollouts.
+
 ### [v16.9.320] - 2026-12-25
 
 - **[FIX] Preserve Expanded Schema Columns in `csv_merge._resolve_headers()`**

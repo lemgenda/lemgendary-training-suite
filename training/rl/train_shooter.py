@@ -297,6 +297,16 @@ def train_shooter(
                     entropy_coef=active_ent,
                     aim_std=active_aim_std,
                 )
+                pilot_heads = (
+                    model.move_head,
+                    model.aim_head,
+                    model.fire_head,
+                    model.dash_head,
+                )
+                freeze_pilot = role_name == "admiral"
+                for head in pilot_heads:
+                    for p in head.parameters():
+                        p.requires_grad = not freeze_pilot
                 stats = ppo_update(model, optimizer, buf, step_ppo_cfg)
                 # Normalize reward to per-512-step rate across horizon rungs
                 mean_r = float(stats["mean_reward"]) * (512.0 / max(1, active_steps))
