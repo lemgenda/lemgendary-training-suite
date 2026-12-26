@@ -25,6 +25,43 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.335] - 2026-12-26
+
+- **[FEAT] Next-Role Head Targeting & Movement Collapse Guard**
+  - **What:** Computed `move_ent_scale`, `move_lr_mult`, `fire_ent_scale`,
+    `dash_ent_scale`, and `aim_norm_reg` from `self.role_heads[next_role]`
+    instead of the previous epoch's role, and added a movement-collapse lower
+    bound (`0.25 <= MoveEntropy <= 1.20` in `_heads_pass()`, with
+    `move_ent_scale = 1.5` when `MoveEntropy < 0.35`) in
+    `training/rl/shooter_governor.py`.
+  - **Why:** Prevents a passing role (e.g. `admiral` at `MoveTop1 0.71`) from
+    clearing the movement boost right before a lagging role (`campaign` /
+    `autopilot`) runs, and prevents over-sharpening collapse.
+
+### [v16.9.334] - 2026-12-26
+
+- **[FEAT] DoD-Driven Weakest-Role Scheduling & Smarter `admiral` LR Cap**
+  - **What:** Added `_weakest_role()` priority scheduling in
+    `ShooterRLGovernor.select_stage()` (60% weakest-DoD-role focus, 40%
+    anti-forgetting rotation across all 5 roles), gated stagnation entropy
+    nudges on `move_deficit < 0.25`, and raised the `stage4_skynet` LR cap to
+    `1.5e-4` while `admiral`'s rolling reward is negative (tightening to
+    `5e-5` once positive) in `training/rl/shooter_governor.py`.
+  - **Why:** Prevents pilot roles (`campaign`, `autopilot`) from being starved
+    of epochs and lets `admiral` climb out of negative reward faster without
+    undoing movement sharpening.
+
+### [v16.9.333] - 2026-12-26
+
+- **[FEAT] Per-Role & Admiral Definition of Done in `ShooterRLGovernor`**
+  - **What:** Added `record_role_outcome()`, `roles_ready()`, and 5-role
+    `heads_ready()` in `training/rl/shooter_governor.py`, and wired them into
+    `all_sota_met` in `training/rl/train_shooter.py`.
+  - **Why:** Prevents single-epoch or single-role flukes from declaring SOTA
+    complete; requires all 5 roles (`campaign`, `shepherd`, `autopilot`,
+    `assassin`, `admiral`) to pass 6/6 head gates plus rolling reward/win-rate
+    targets (pilots `>= 18.0` / `>= 0.75`, `admiral >= 10.0` / `>= 0.55`).
+
 ### [v16.9.332] - 2026-12-26
 
 - **[FEAT] Cross-Stage Movement Sharpening in `ShooterRLGovernor`**

@@ -350,6 +350,7 @@ def train_shooter(
                     if v_val > vault_bests.get(v_key, float("-inf")):
                         vault_bests[v_key] = v_val
                         torch.save(model.state_dict(), ckpt_dir / f"vault_{v_key}.pth")
+                governor.record_role_outcome(role_name, mean_r, win_rate, stats)
                 decision = governor.step(
                     epoch, mean_r, cur_ent, stage_name=stage_name, head_stats=stats
                 )
@@ -436,6 +437,12 @@ def train_shooter(
                     and last_entropy >= sota_entropy
                     and stages_ok
                     and heads_ok
+                    and (
+                        not getattr(args, "curriculum", False)
+                        or governor.roles_ready(
+                            pilot_reward=sota_target, pilot_win_rate=sota_win_rate
+                        )
+                    )
                 )
                 if epoch == target_epochs and not all_sota_met and can_extend:
                     target_epochs = (
