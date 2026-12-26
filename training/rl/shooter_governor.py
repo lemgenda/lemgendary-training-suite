@@ -23,6 +23,11 @@ class GovernorDecision:
     role_name: str
     nudge_note: str
     aim_std: float = 0.25
+    move_ent_scale: float = 1.0
+    fire_ent_scale: float = 1.0
+    dash_ent_scale: float = 1.0
+    aim_norm_reg: float = 0.0
+    move_lr_mult: float = 1.0
 
 
 class ShooterRLGovernor:
@@ -91,6 +96,7 @@ class ShooterRLGovernor:
         mean_reward: float,
         policy_entropy: float,
         stage_name: str = "stage1_campaign",
+        head_stats: dict[str, float] | None = None,
     ) -> GovernorDecision:
         """Update governor state after an epoch and return next-epoch nudges."""
         prev_stage_best = self.stage_bests.get(stage_name, float("-inf"))
@@ -128,6 +134,22 @@ class ShooterRLGovernor:
         if stage_name == "stage4_skynet":
             lr = min(lr, 5e-5)
 
+        move_ent_scale, fire_ent_scale, dash_ent_scale = 1.0, 1.0, 1.0
+        aim_norm_reg, move_lr_mult = 0.0, 1.0
+        if head_stats and stage_name != "stage4_skynet":
+            if float(head_stats.get("move_entropy", 0.0)) > 1.4 or (
+                0.0 < float(head_stats.get("move_top1", 1.0)) < 0.55
+            ):
+                move_ent_scale, move_lr_mult = 0.5, 1.5
+            f_rate = float(head_stats.get("fire_rate", 0.5))
+            if f_rate < 0.10 or f_rate > 0.85:
+                fire_ent_scale = 1.5
+            d_rate = float(head_stats.get("dash_rate", 0.25))
+            if d_rate < 0.08 or d_rate > 0.80:
+                dash_ent_scale = 1.5
+            if float(head_stats.get("aim_norm", 0.0)) > 1.35:
+                aim_norm_reg = 0.01
+
         return GovernorDecision(
             lr=lr,
             entropy_coef=ent,
@@ -136,4 +158,9 @@ class ShooterRLGovernor:
             role_name=role_name,
             nudge_note=note,
             aim_std=aim_std,
+            move_ent_scale=move_ent_scale,
+            fire_ent_scale=fire_ent_scale,
+            dash_ent_scale=dash_ent_scale,
+            aim_norm_reg=aim_norm_reg,
+            move_lr_mult=move_lr_mult,
         )

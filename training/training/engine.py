@@ -520,6 +520,19 @@ def _write_head_metrics_row(ctx: TrainingContext, hub_dir: Path, epoch: int) -> 
         if write_hdr:
             writer.writerow(["Epoch", *cols])
         writer.writerow([epoch, *[head_stats[c] for c in cols]])
+    if hasattr(raw_model, "router_balance_temp"):
+        active = float(head_stats.get("ActiveHeads", 11.0))
+        ent = float(head_stats.get("RouterEntropy", 2.0))
+        if active < 6.0 or ent < 1.2:
+            raw_model.router_balance_temp = 2.0
+            logger.info(
+                "[GOVERNOR] [MOE-BALANCE] Router starvation (ActiveHeads=%.0f, "
+                "RouterEntropy=%.3f); raising router_balance_temp=2.0",
+                active,
+                ent,
+            )
+        else:
+            raw_model.router_balance_temp = 1.0
 
 
 def _audit_governor(

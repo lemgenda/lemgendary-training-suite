@@ -25,6 +25,29 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.326] - 2026-12-26
+
+- **[FEAT] Dynamic MoE Router Load-Balancing Governor for MultiTaskRestorer**
+  - **What:** Added `router_balance_temp` to `MultiTaskRestorer` in
+    `models/multitask_restorer.py` and wired `_write_head_metrics_row()` in
+    `training/training/engine.py` to raise `router_balance_temp = 2.0` whenever
+    `ActiveHeads < 6` or `RouterEntropy < 1.2` (relaxing to `1.0` once
+    balanced).
+  - **Why:** Automatically prevents Mixture-of-Experts router collapse and
+    keeps gradients flowing into lagging restoration heads during training.
+
+### [v16.9.325] - 2026-12-26
+
+- **[FEAT] Per-Head Governor Nudging in `ShooterRLGovernor` & `shooter_ppo.py`**
+  - **What:** Wired per-head telemetry (`move_entropy`, `move_top1`,
+    `fire_rate`, `dash_rate`, `aim_norm`) into `ShooterRLGovernor.step()` and
+    `ShooterPPOConfig` (`move_ent_scale`, `fire_ent_scale`, `dash_ent_scale`,
+    `aim_norm_reg`, `move_lr_mult`) with a dedicated `move_head` AdamW param
+    group in `train_shooter.py`.
+  - **Why:** Dynamically sharpens lagging `move_head` navigation (`0.5x`
+    entropy, `1.5x` LR), prevents `fire`/`dash` saturation, and regularizes
+    corner-saturated `aim_head` vectors toward the unit circle.
+
 ### [v16.9.324] - 2026-12-26
 
 - **[FEAT] Per-Head MoE Diagnostics (`head_metrics.csv`) for MultiTaskRestorer**

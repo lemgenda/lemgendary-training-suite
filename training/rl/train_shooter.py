@@ -133,7 +133,16 @@ def train_shooter(
         if resume_src.is_file():
             model.load_state_dict(torch.load(resume_src, map_location=device, weights_only=True))
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, eps=1e-5)
+    move_params = list(model.move_head.parameters())
+    move_ids = {id(p) for p in move_params}
+    base_params = [p for p in model.parameters() if id(p) not in move_ids]
+    optimizer = torch.optim.AdamW(
+        [
+            {"params": base_params, "lr": args.lr, "name": "base"},
+            {"params": move_params, "lr": args.lr, "name": "move_head"},
+        ],
+        eps=1e-5,
+    )
 
     if args.bc_jsonl:
         bc_loss = run_bc_warmstart(
@@ -211,6 +220,12 @@ def train_shooter(
     active_lr = args.lr
     active_ent = ppo_cfg.entropy_coef
     active_aim_std = ppo_cfg.aim_std
+    head_ctrl = {
+        "move_ent_scale": 1.0,
+        "fire_ent_scale": 1.0,
+        "dash_ent_scale": 1.0,
+        "aim_norm_reg": 0.0,
+    }
     last_epoch = start_epoch - 1
     vault_bests: dict[str, float] = {
         "win_rate": 0.0,
@@ -296,6 +311,10 @@ def train_shooter(
                     ppo_epochs=args.ppo_epochs,
                     entropy_coef=active_ent,
                     aim_std=active_aim_std,
+                    move_ent_scale=head_ctrl["move_ent_scale"],
+                    fire_ent_scale=head_ctrl["fire_ent_scale"],
+                    dash_ent_scale=head_ctrl["dash_ent_scale"],
+                    aim_norm_reg=head_ctrl["aim_norm_reg"],
                 )
                 pilot_heads = (
                     model.move_head,
@@ -331,7 +350,13 @@ def train_shooter(
                     if v_val > vault_bests.get(v_key, float("-inf")):
                         vault_bests[v_key] = v_val
                         torch.save(model.state_dict(), ckpt_dir / f"vault_{v_key}.pth")
-                decision = governor.step(epoch, mean_r, cur_ent, stage_name=stage_name)
+                decision = governor.step(
+                    epoch, mean_r, cur_ent, stage_name=stage_name, head_stats=stats
+                )
+                head_ctrl["move_ent_scale"] = decision.move_ent_scale
+                head_ctrl["fire_ent_scale"] = decision.fire_ent_scale
+                head_ctrl["dash_ent_scale"] = decision.dash_ent_scale
+                head_ctrl["aim_norm_reg"] = decision.aim_norm_reg
                 try:
                     stage_bests_path.write_text(
                         json.dumps(governor.stage_bests, indent=2) + "\n",
@@ -346,7 +371,8 @@ def train_shooter(
                 active_lr, active_ent = decision.lr, decision.entropy_coef
                 active_aim_std = decision.aim_std
                 for group in optimizer.param_groups:
-                    group["lr"] = active_lr
+                    mult = decision.move_lr_mult if group.get("name") == "move_head" else 1.0
+                    group["lr"] = active_lr * mult
                 row = [
                     epoch,
                     round(float(stats["ppo_loss"]), 6),

@@ -66,6 +66,10 @@ class ShooterPPOConfig:
     max_grad_norm: float = 0.5
     lr: float = 3e-4
     aim_std: float = 0.25
+    move_ent_scale: float = 1.0
+    fire_ent_scale: float = 1.0
+    dash_ent_scale: float = 1.0
+    aim_norm_reg: float = 0.0
 
 
 def compute_gae(
@@ -139,8 +143,8 @@ def collect_rollout(
                     "move_dir": int(move_a.item()),
                     "aim_x": float(aim_a[0, 0].item()),
                     "aim_y": float(aim_a[0, 1].item()),
-                    "fire": bool(fire_a.item() > 0.5),
-                    "dash": bool(dash_a.item() > 0.5),
+                    "fire": fire_a.item() > 0.5,
+                    "dash": dash_a.item() > 0.5,
                 }
             )
             done = term or trunc
@@ -271,8 +275,8 @@ def collect_batched_rollout(
                     "move_dir": int(move_a[idx].item()),
                     "aim_x": float(aim_a[idx, 0].item()),
                     "aim_y": float(aim_a[idx, 1].item()),
-                    "fire": bool(fire_a[idx].item() > 0.5),
-                    "dash": bool(dash_a[idx].item() > 0.5),
+                    "fire": fire_a[idx].item() > 0.5,
+                    "dash": dash_a[idx].item() > 0.5,
                 }
                 if opp_moves[idx] is not None:
                     act["opponent_move"] = opp_moves[idx]
@@ -387,15 +391,22 @@ def ppo_update(
             new_logp = move_dist.log_prob(batch["move"][s:e]) + fire_dist.log_prob(
                 batch["fire"][s:e]
             )
-            ent_sum = move_dist.entropy() + fire_dist.entropy()
+            ent_sum = (
+                cfg.move_ent_scale * move_dist.entropy()
+                + cfg.fire_ent_scale * fire_dist.entropy()
+            )
             if "dash" in batch:
                 dash_dist = Bernoulli(logits=out["dash_logit"].squeeze(0))
                 new_logp = new_logp + dash_dist.log_prob(batch["dash"][s:e])
-                ent_sum = ent_sum + dash_dist.entropy()
+                ent_sum = ent_sum + cfg.dash_ent_scale * dash_dist.entropy()
+            aim_reg = torch.tensor(0.0, device=batch["ego"].device)
             if "aim" in batch:
-                aim_dist = Normal(out["aim_xy"].squeeze(0), cfg.aim_std)
+                aim_xy = out["aim_xy"].squeeze(0)
+                aim_dist = Normal(aim_xy, cfg.aim_std)
                 new_logp = new_logp + aim_dist.log_prob(batch["aim"][s:e]).sum(dim=-1)
                 ent_sum = ent_sum + aim_dist.entropy().sum(dim=-1)
+                if cfg.aim_norm_reg > 0.0:
+                    aim_reg = cfg.aim_norm_reg * ((aim_xy.norm(dim=-1) - 1.0) ** 2).mean()
             entropy = ent_sum.mean()
 
             log_ratio = new_logp - batch["old_logp"][s:e]
@@ -414,7 +425,12 @@ def ppo_update(
             )
 
             ent_mult = 2.0 if float(entropy.item()) < cfg.min_entropy_floor else 1.0
-            loss = policy_loss + cfg.value_coef * value_loss - cfg.entropy_coef * ent_mult * entropy
+            loss = (
+                policy_loss
+                + cfg.value_coef * value_loss
+                - cfg.entropy_coef * ent_mult * entropy
+                + aim_reg
+            )
 
             optimizer.zero_grad()
             loss.backward()

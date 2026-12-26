@@ -61,6 +61,7 @@ class MultiTaskRestorer(nn.Module):
         )
 
         self.task_names = list(MULTITASK_HEAD_NAMES)
+        self.router_balance_temp: float = 1.0
         self._head_weight_sum: torch.Tensor | None = None
         self._head_ent_sum: float = 0.0
         self._head_batches: int = 0
@@ -101,7 +102,8 @@ class MultiTaskRestorer(nn.Module):
         # Soft Routing (Mixture of Experts)
         # Compute softmax in FP32 to prevent numeric overflow under FP16/half-precision
         logits = self.classifier(feat)  # [B, num_tasks]
-        w32 = F.softmax(logits.float(), dim=1)
+        temp = self.router_balance_temp if self.training else 1.0
+        w32 = F.softmax(logits.float() / max(1.0, temp), dim=1)
         weights = w32.to(logits.dtype)
         if not self.training and not torch.jit.is_tracing():
             self._record_router_weights(w32)
