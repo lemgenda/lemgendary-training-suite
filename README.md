@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.332] - 2026-12-26
+
+- **[FEAT] Cross-Stage Movement Sharpening in `ShooterRLGovernor`**
+  - **What:** Applied `move_ent_scale` (`floor 0.0`, `1.0 - 1.25 * deficit`)
+    and `move_lr_mult` (`up to 2.5x`, `1.0 + 1.50 * deficit`) across all
+    stages including `stage4_skynet` (`admiral`) in
+    `training/rl/shooter_governor.py`.
+  - **Why:** Prevents `admiral` epochs from resetting `move_ent_scale` to
+    `1.0` and pushing `MoveEntropy` back toward uniform, accelerating
+    convergence toward `MoveEntropy <= 1.20` and `MoveTop1 >= 0.55`.
+
 ### [v16.9.331] - 2026-12-26
 
 - **[FIX] YOLO `history.csv` Logging & Pull `max_cap` Off-By-One Fix**

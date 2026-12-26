@@ -168,10 +168,10 @@ class ShooterRLGovernor:
 
         move_ent_scale, fire_ent_scale, dash_ent_scale = 1.0, 1.0, 1.0
         aim_norm_reg, move_lr_mult = 0.0, 1.0
+        if self.move_deficit > 0.0:
+            move_ent_scale = round(max(0.0, 1.0 - 1.25 * self.move_deficit), 3)
+            move_lr_mult = round(1.0 + 1.50 * self.move_deficit, 3)
         if head_stats and stage_name != "stage4_skynet":
-            if self.move_deficit > 0.0:
-                move_ent_scale = round(max(0.20, 1.0 - 0.80 * self.move_deficit), 3)
-                move_lr_mult = round(1.0 + 0.80 * self.move_deficit, 3)
             f_rate = float(head_stats.get("fire_rate", 0.5))
             if f_rate < 0.10 or f_rate > 0.85:
                 fire_ent_scale = 1.5
