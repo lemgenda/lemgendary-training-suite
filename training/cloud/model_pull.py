@@ -140,6 +140,12 @@ def _merge_single_file(src: Path, dst: Path, policy: _MergePolicy) -> bool:
     return True
 
 
+def _csv_max_epoch(remote: int | None, local: int | None, force: bool) -> int | None:
+    """Upper epoch cap for CSV merges (+1 for 0-indexed Ultralytics checkpoints)."""
+    cap = remote if force else _newest([remote, local])
+    return (cap + 1) if cap is not None else None
+
+
 def merge_downloaded_payload(
     download_dir: Path,
     dest_dir: Path,
@@ -159,7 +165,7 @@ def merge_downloaded_payload(
     policy = _MergePolicy(
         force=force,
         payload_newer=_is_newer(remote_newest, local_newest),
-        max_cap=remote_newest if force else _newest([remote_newest, local_newest]),
+        max_cap=_csv_max_epoch(remote_newest, local_newest, force),
         epochs=epochs,
     )
 

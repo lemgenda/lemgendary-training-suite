@@ -8,6 +8,7 @@ quality plateau or on overfitting, never on an epoch count, and only ever forwar
 
 from __future__ import annotations
 
+import csv
 import logging
 import os
 import shutil
@@ -432,6 +433,88 @@ class EpochHookSpec:
     cancel_first: bool = False
 
 
+_HISTORY_HEADERS = (
+    "epoch",
+    "timestamp",
+    "is_best",
+    "checkpoint_path",
+    "epoch_time",
+    "grad_norm",
+    "lr",
+    "map50",
+    "map50-95",
+    "precision",
+    "recall",
+    "f1",
+    "tightness",
+    "data",
+    "temp",
+    "clamp",
+    "cooldown",
+    "batch",
+    "accumulation",
+    "stress",
+    "quality_score",
+    "train_loss",
+    "val_loss",
+    "val_time",
+)
+
+
+def _append_yolo_history_row(
+    hub_dir: Path,
+    global_epoch: int,
+    m: EpochMetrics,
+    stage: YOLOLadderStage,
+    is_best: bool,
+) -> None:
+    """Append one epoch row to ``hub_dir / 'history.csv'`` for YOLO runs."""
+    history_path = hub_dir / "history.csv"
+    quality_score = (m.map50 * 50.0) + (m.map50_95 * 50.0)
+    row = {
+        "epoch": str(global_epoch),
+        "timestamp": str(int(time.time())),
+        "is_best": "1" if is_best else "0",
+        "checkpoint_path": "checkpoints/best.pth" if is_best else "checkpoints/latest.pth",
+        "epoch_time": "",
+        "grad_norm": "",
+        "lr": f"{m.lr:.8f}",
+        "map50": f"{m.map50:.4f}",
+        "map50-95": f"{m.map50_95:.4f}",
+        "precision": f"{m.precision:.4f}",
+        "recall": f"{m.recall:.4f}",
+        "f1": f"{m.f1:.4f}",
+        "tightness": f"{m.tightness:.4f}",
+        "data": f"{stage.fraction:.2f}",
+        "temp": "1.5000",
+        "clamp": "15.0",
+        "cooldown": "0",
+        "batch": str(stage.batch_size),
+        "accumulation": "1",
+        "stress": "0.000000",
+        "quality_score": f"{quality_score:.4f}",
+        "train_loss": f"{m.train_loss:.8f}",
+        "val_loss": f"{m.val_loss:.8f}",
+        "val_time": "",
+    }
+    try:
+        hub_dir.mkdir(parents=True, exist_ok=True)
+        write_header = not history_path.is_file() or history_path.stat().st_size == 0
+        if not write_header:
+            with history_path.open("r", encoding="utf-8", newline="") as rf:
+                existing_header = next(csv.reader(rf), [])
+            headers = existing_header if existing_header else list(_HISTORY_HEADERS)
+        else:
+            headers = list(_HISTORY_HEADERS)
+        with history_path.open("a", encoding="utf-8", newline="") as wf:
+            writer = csv.DictWriter(wf, fieldnames=headers, extrasaction="ignore")
+            if write_header:
+                writer.writeheader()
+            writer.writerow(row)
+    except OSError as exc:
+        logger.debug("Non-fatal YOLO history.csv write error: %s", exc)
+
+
 @dataclass(eq=False)
 class GovernedEpochHook:
     """``on_fit_epoch_end`` hook: telemetry, checkpoint sync, SOTA and rung advancement."""
@@ -476,6 +559,7 @@ class GovernedEpochHook:
         """Update best metrics, write the telemetry row, print the summary and sync."""
         gov, stage = self.governor, self.stage
         best = gov.best_overall_metrics
+        is_best = m.map50_95 > best.get("map50_95", 0.0)
         for key, val in (
             ("map50", m.map50),
             ("map50_95", m.map50_95),
@@ -518,9 +602,10 @@ class GovernedEpochHook:
                 stress=0.0,
             )
         )
-        max_epochs_disp = int(getattr(trainer, "epochs", self.spec.default_total))
+        _append_yolo_history_row(gov.models_hub_dir, global_epoch, m, stage, is_best)
         summary_msg = (
-            f"\n[GOVERNOR] [{self.spec.summary_label} {global_epoch}/{max_epochs_disp} "
+            f"\n[GOVERNOR] [{self.spec.summary_label} "
+            f"{global_epoch}/{int(getattr(trainer, 'epochs', self.spec.default_total))} "
             "SUMMARY] "
             f"Train Loss: {m.train_loss:.4f} | Val Loss: {m.val_loss:.4f} "
             f"(Box: {m.box_loss:.4f}, Cls: {m.cls_loss:.4f}, Dfl: {m.dfl_loss:.4f}) | "

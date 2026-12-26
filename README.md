@@ -25,6 +25,18 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.331] - 2026-12-26
+
+- **[FIX] YOLO `history.csv` Logging & Pull `max_cap` Off-By-One Fix**
+  - **What:** Added `_append_yolo_history_row()` in
+    `training/governance/yolo_callbacks.py` so every YOLO epoch appends to
+    `history.csv` alongside `metrics.csv`, and bumped `max_cap` by `+1` in
+    `training/cloud/model_pull.py` to account for 0-indexed Ultralytics
+    checkpoints paired with 1-indexed CSV epochs.
+  - **Why:** Ensures YOLO records both `metrics.csv` and `history.csv` on
+    Kaggle and prevents `merge_epoch_csv_files` from dropping the final epoch
+    row on pull.
+
 ### [v16.9.330] - 2026-12-26
 
 - **[FEAT] Per-Head Readiness Telemetry in GUI Model Stats API**
