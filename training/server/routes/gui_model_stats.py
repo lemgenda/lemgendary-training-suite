@@ -48,6 +48,10 @@ METRIC_REGISTRY: dict[str, tuple[str, bool, str, bool]] = {
     "miou": ("mIoU", False, "mIoU", False),
     "map50": ("mAP50", False, "mAP50", False),
     "map50_95": ("mAP50-95", False, "mAP50-95", False),
+    "precision": ("Precision", False, "Precision", False),
+    "recall": ("Recall", False, "Recall", False),
+    "f1": ("F1", False, "F1", False),
+    "tightness": ("Tightness", False, "Tightness", False),
     # Single-box face detection (RetinaFace)
     "box_iou": ("Box_IoU", False, "Box IoU", False),
     "ap50": ("AP50", False, "AP50", False),

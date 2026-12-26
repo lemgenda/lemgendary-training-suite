@@ -25,6 +25,14 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.322] - 2026-12-26
+
+- **[FIX] Register `Precision`, `Recall`, `F1`, `Tightness` in GUI Metric API**
+  - **What:** Added `precision`, `recall`, `f1`, and `tightness` to
+    `METRIC_REGISTRY` in `training/server/routes/gui_model_stats.py`.
+  - **Why:** Allows the AI Studio GUI model card to display live values and
+    SOTA status for all 6 YOLOv8n detection metrics from `metrics.csv`.
+
 ### [v16.9.321] - 2026-12-26
 
 - **[FIX] Prevent `stage4_skynet` Catastrophic Forgetting in Shooter RL**
