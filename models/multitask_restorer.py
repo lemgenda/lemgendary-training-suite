@@ -62,6 +62,7 @@ class MultiTaskRestorer(nn.Module):
 
         self.task_names = list(MULTITASK_HEAD_NAMES)
         self.router_balance_temp: float = 1.0
+        self.last_head_metrics: dict[str, float] = {}
         self._head_weight_sum: torch.Tensor | None = None
         self._head_ent_sum: float = 0.0
         self._head_batches: int = 0
@@ -82,7 +83,18 @@ class MultiTaskRestorer(nn.Module):
         }
         for name, val in zip(self.task_names, mean_w):
             metrics[name] = round(float(val), 4)
+        self.last_head_metrics = dict(metrics)
         return metrics
+
+    def heads_ready(self) -> bool:
+        """Return True when MoE router activates >= 8/11 heads with healthy entropy."""
+        h = self.last_head_metrics
+        if not h:
+            return False
+        return (
+            float(h.get("ActiveHeads", 0.0)) >= 8.0
+            and float(h.get("RouterEntropy", 0.0)) >= 1.4
+        )
 
     def _record_router_weights(self, w32: torch.Tensor) -> None:
         """Accumulate validation MoE routing weights and entropy."""

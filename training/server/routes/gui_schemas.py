@@ -47,6 +47,16 @@ class BestMetricDetail(BaseModel):
     passed: bool
 
 
+class HeadReadinessDetail(BaseModel):
+    """One per-head readiness gate of a multi-headed model."""
+
+    key: str
+    label: str
+    target: str
+    achieved: float | None
+    passed: bool
+
+
 class ModelWithStats(BaseModel):
     """One model of ``GET /api/gui/models/with-stats``.
 
@@ -120,6 +130,10 @@ class ModelWithStats(BaseModel):
         ),
     )
     best_metrics_details: list[BestMetricDetail] = Field(default_factory=list)
+    head_readiness_total: int = 0
+    head_readiness_met: int = 0
+    head_readiness_passed: bool = False
+    head_readiness_details: list[HeadReadinessDetail] = Field(default_factory=list)
     sota_reached: bool = False
     status: str = "VALIDATED"
     authoritative_status: str = "VALIDATED"

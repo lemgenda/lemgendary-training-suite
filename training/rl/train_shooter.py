@@ -429,11 +429,13 @@ def train_shooter(
                 stages_ok = (
                     not getattr(args, "curriculum", False) or governor.all_stages_mastered()
                 )
+                heads_ok = governor.heads_ready()
                 all_sota_met = (
                     best_reward >= sota_target
                     and best_win_rate >= sota_win_rate
                     and last_entropy >= sota_entropy
                     and stages_ok
+                    and heads_ok
                 )
                 if epoch == target_epochs and not all_sota_met and can_extend:
                     target_epochs = (

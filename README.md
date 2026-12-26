@@ -25,6 +25,38 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.330] - 2026-12-26
+
+- **[FEAT] Per-Head Readiness Telemetry in GUI Model Stats API**
+  - **What:** Added `HeadReadinessDetail` and `head_readiness_*` fields to
+    `ModelWithStats` in `training/server/routes/gui_schemas.py` and
+    `_head_readiness_fields()` in `training/server/routes/gui_model_stats.py`
+    to evaluate `head_metrics.csv` gates for multi-headed models
+    (`ShooterAgentGRU` and `MultiTaskRestorer`).
+  - **Why:** Exposes live per-head readiness status to the Desktop GUI model
+    cards alongside Target Metrics (SOTA).
+
+### [v16.9.329] - 2026-12-26
+
+- **[FEAT] MoE Head-Readiness Gate (`heads_ready()`) for MultiTaskRestorer**
+  - **What:** Added `last_head_metrics` tracking and `heads_ready()`
+    (`ActiveHeads >= 8` and `RouterEntropy >= 1.4`) to `MultiTaskRestorer` in
+    `models/multitask_restorer.py`.
+  - **Why:** Provides an explicit MoE readiness check so SOTA completion is
+    never declared while the router is collapsed onto a subset of heads.
+
+### [v16.9.328] - 2026-12-26
+
+- **[FEAT] Per-Head Gameplay-Readiness SOTA Gate for ShooterAgentGRU**
+  - **What:** Added `ShooterRLGovernor.heads_ready()` in
+    `training/rl/shooter_governor.py` (`MoveEntropy <= 1.20`,
+    `MoveTop1 >= 0.55`, `FireRate 0.15-0.80`, `DashRate 0.08-0.70`,
+    `AimNorm 0.75-1.38`, `ValueLoss <= 0.35`) and gated `all_sota_met` on
+    `heads_ok` in `training/rl/train_shooter.py`.
+  - **Why:** Prevents training from declaring SOTA complete while any
+    individual policy/critic head (such as `move_head`) is not yet
+    gameplay-ready.
+
 ### [v16.9.327] - 2026-12-26
 
 - **[FEAT] Proportional `move_head` Prioritization in ShooterRLGovernor**

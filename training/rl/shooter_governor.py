@@ -55,6 +55,7 @@ class ShooterRLGovernor:
         self.stagnant_epochs = 0
         self.nudge_remaining = 0
         self.move_deficit = 0.0
+        self.last_pilot_heads: dict[str, float] = {}
 
     def select_stage(self, epoch: int) -> tuple[str, str, int]:
         """Return ``(stage_name, role_name, rollout_steps)`` via per-stage mastery."""
@@ -90,6 +91,26 @@ class ShooterRLGovernor:
             and self.stage_bests.get("stage2_defensive", float("-inf")) >= 0.65 * self.sota_target
             and self.stage_bests.get("stage3_endless", float("-inf")) >= 0.85 * self.sota_target
             and self.stage_bests.get("stage4_skynet", float("-inf")) >= 0.50 * self.sota_target
+        )
+
+    def heads_ready(self) -> bool:
+        """Return True when all policy/critic heads meet gameplay readiness gates."""
+        h = self.last_pilot_heads
+        if not h:
+            return False
+        m_ent = float(h.get("move_entropy", 9.9))
+        m_top1 = float(h.get("move_top1", 0.0))
+        f_rate = float(h.get("fire_rate", 0.0))
+        d_rate = float(h.get("dash_rate", 0.0))
+        aim_n = float(h.get("aim_norm", 0.0))
+        v_loss = float(h.get("value_loss", 9.9))
+        return (
+            m_ent <= 1.20
+            and m_top1 >= 0.55
+            and 0.15 <= f_rate <= 0.80
+            and 0.08 <= d_rate <= 0.70
+            and 0.75 <= aim_n <= 1.38
+            and v_loss <= 0.35
         )
 
     def step(
@@ -133,6 +154,8 @@ class ShooterRLGovernor:
                 note = f"nudge_active({self.nudge_remaining})"
 
         if head_stats:
+            if stage_name != "stage4_skynet":
+                self.last_pilot_heads = dict(head_stats)
             m_ent = float(head_stats.get("move_entropy", 0.0))
             m_top1 = float(head_stats.get("move_top1", 1.0))
             ent_def = max(0.0, (m_ent - 1.1) / 0.8) if m_ent > 0.0 else 0.0

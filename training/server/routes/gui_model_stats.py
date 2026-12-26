@@ -703,6 +703,115 @@ def _identity_fields(model_key: str, info: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _parse_head_float(row: dict[str, str], col: str) -> float | None:
+    """Parse one float cell from a head_metrics.csv row, returning None if invalid."""
+    raw = (row.get(col) or "").strip()
+    if not raw:
+        return None
+    try:
+        return round(float(raw), 4)
+    except ValueError:
+        return None
+
+
+def _build_head_gate(
+    key: str,
+    label: str,
+    target: str,
+    value: float | None,
+    bounds: tuple[float | None, float | None],
+) -> dict[str, Any]:
+    """Evaluate one per-head readiness gate against inclusive (low, high) bounds."""
+    low, high = bounds
+    passed = value is not None
+    if passed and low is not None and value is not None:
+        passed = value >= low
+    if passed and high is not None and value is not None:
+        passed = value <= high
+    return {
+        "key": key,
+        "label": label,
+        "target": target,
+        "achieved": value,
+        "passed": passed,
+    }
+
+
+def _head_readiness_fields(hub_dir: Path) -> dict[str, Any]:
+    """Read per-head readiness gates from head_metrics.csv for multi-headed models."""
+    empty: dict[str, Any] = {
+        "head_readiness_total": 0,
+        "head_readiness_met": 0,
+        "head_readiness_passed": False,
+        "head_readiness_details": [],
+    }
+    csv_path = hub_dir / "head_metrics.csv"
+    if not csv_path.is_file():
+        return empty
+    try:
+        with csv_path.open("r", encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+    except OSError as exc:
+        logger.warning("Failed to read %s: %s", csv_path, exc)
+        return empty
+    if not rows:
+        return empty
+
+    cols = set(rows[-1].keys())
+    details: list[dict[str, Any]] = []
+    if {"MoveEntropy", "MoveTop1"}.issubset(cols):
+        pilot_rows = [r for r in rows if (r.get("Role") or "").strip().lower() != "admiral"]
+        row = pilot_rows[-1] if pilot_rows else rows[-1]
+        details = [
+            _build_head_gate(
+                "move_entropy", "Move Entropy", "<= 1.20",
+                _parse_head_float(row, "MoveEntropy"), (None, 1.20),
+            ),
+            _build_head_gate(
+                "move_top1", "Move Top-1", ">= 0.55",
+                _parse_head_float(row, "MoveTop1"), (0.55, None),
+            ),
+            _build_head_gate(
+                "aim_norm", "Aim Norm", "0.75-1.38",
+                _parse_head_float(row, "AimNorm"), (0.75, 1.38),
+            ),
+            _build_head_gate(
+                "fire_rate", "Fire Rate", "0.15-0.80",
+                _parse_head_float(row, "FireRate"), (0.15, 0.80),
+            ),
+            _build_head_gate(
+                "dash_rate", "Dash Rate", "0.08-0.70",
+                _parse_head_float(row, "DashRate"), (0.08, 0.70),
+            ),
+            _build_head_gate(
+                "value_loss", "Value Loss", "<= 0.35",
+                _parse_head_float(row, "ValueLoss"), (None, 0.35),
+            ),
+        ]
+    elif {"ActiveHeads", "RouterEntropy"}.issubset(cols):
+        row = rows[-1]
+        details = [
+            _build_head_gate(
+                "active_heads", "Active Heads", ">= 8",
+                _parse_head_float(row, "ActiveHeads"), (8.0, None),
+            ),
+            _build_head_gate(
+                "router_entropy", "Router Entropy", ">= 1.40",
+                _parse_head_float(row, "RouterEntropy"), (1.40, None),
+            ),
+        ]
+
+    if not details:
+        return empty
+    met = sum(1 for item in details if item["passed"])
+    return {
+        "head_readiness_total": len(details),
+        "head_readiness_met": met,
+        "head_readiness_passed": met == len(details),
+        "head_readiness_details": details,
+    }
+
+
 def model_with_stats(
     model_key: str,
     info: dict[str, Any],
@@ -738,6 +847,7 @@ def model_with_stats(
             **_readiness_fields(model_key, hub_dir),
             **_ladder_fields(kind, ladder, stats, progress),
             **sota,
+            **_head_readiness_fields(hub_dir),
             **_training_defaults(model_key, info, kind.is_forex),
             **_settings_ledger_fields(hub_dir),
             "epochs_completed": completed_epochs,
