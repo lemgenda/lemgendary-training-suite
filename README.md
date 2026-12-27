@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.337] - 2026-12-27
+
+- **[FEAT] `AimNorm` Regularization Tuning & 5% `admiral` Check-In**
+  - **What:** Raised `aim_norm_reg` from `0.01` to `0.03` when
+    `aim_norm > 1.35` and added a 1-in-20 epoch `stage4_skynet` (`admiral`)
+    anti-forgetting check-in during pilot curriculum stages in
+    `training/rl/shooter_governor.py`.
+  - **Why:** Gently pulls `AimNorm` (`~1.40`) cleanly inside the `0.75-1.38`
+    readiness band and keeps `admiral` synchronized with the improved pilot
+    backbone without starving pilot roles.
+
 ### [v16.9.336] - 2026-12-26
 
 - **[FIX] DDP Rank Sync for Clamped Resume Batch & Intra-Epoch Fast-Forward**

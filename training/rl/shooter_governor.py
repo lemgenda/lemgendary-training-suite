@@ -115,6 +115,8 @@ class ShooterRLGovernor:
                     return weak[0], weak[1], horizon
             rot_role = ALL_ROLES[(epoch // 2) % len(ALL_ROLES)]
             return _ROLE_STAGE[rot_role], rot_role, horizon
+        if active_idx < 3 and self.role_history and epoch % 20 == 0:
+            return "stage4_skynet", "admiral", horizon
 
         # Adaptive anti-forgetting replay: scale pilot cadence from move_head deficit.
         replay_every = 2 if self.move_deficit >= 0.60 else 3 if self.move_deficit >= 0.25 else 5
@@ -285,7 +287,7 @@ class ShooterRLGovernor:
             if d_rate < 0.08 or d_rate > 0.80:
                 dash_ent_scale = 1.5
             if float(next_heads.get("aim_norm", 0.0)) > 1.35:
-                aim_norm_reg = 0.01
+                aim_norm_reg = 0.03
 
         return GovernorDecision(
             lr=lr,
