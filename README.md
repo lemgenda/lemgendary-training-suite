@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.340] - 2026-12-27
+
+- **[FEAT] Per-Role Readiness Telemetry in GUI Model Stats API**
+  - **What:** Added `RoleReadinessDetail` and `role_readiness_*` fields to
+    `ModelWithStats` in `training/server/routes/gui_schemas.py` and
+    `_role_readiness_fields()` in `training/server/routes/gui_model_stats.py`
+    to evaluate rolling 3-epoch reward/win-rate gates per role from
+    `metrics.csv`.
+  - **Why:** Surfaces the 5-role Definition of Done (`autopilot`, `shepherd`,
+    `campaign`, `assassin`, `admiral`) directly on multi-role RL model cards.
+
 ### [v16.9.339] - 2026-12-27
 
 - **[FIX] Pre-Push CSV Truncation Off-By-One for YOLO (`kaggle_model_sync.py`)**

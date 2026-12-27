@@ -812,6 +812,62 @@ def _head_readiness_fields(hub_dir: Path) -> dict[str, Any]:
     }
 
 
+def _read_role_series(csv_path: Path) -> dict[str, list[tuple[float, float]]]:
+    """Read per-role (MeanEpisodeReward, WinRate) series from metrics.csv."""
+    by_role: dict[str, list[tuple[float, float]]] = {}
+    if not csv_path.is_file():
+        return by_role
+    try:
+        with csv_path.open("r", encoding="utf-8", newline="") as fh:
+            reader = csv.DictReader(fh)
+            if not reader.fieldnames or "Role" not in reader.fieldnames:
+                return by_role
+            for row in reader:
+                role = (row.get("Role") or "").strip().lower()
+                rew = _parse_head_float(row, "MeanEpisodeReward")
+                wr = _parse_head_float(row, "WinRate")
+                if role and rew is not None and wr is not None:
+                    by_role.setdefault(role, []).append((rew, wr))
+    except OSError as exc:
+        logger.warning("Failed to read %s for role readiness: %s", csv_path, exc)
+    return by_role
+
+
+def _role_readiness_fields(hub_dir: Path) -> dict[str, Any]:
+    """Read rolling 3-epoch per-role readiness from metrics.csv for multi-role RL models."""
+    by_role = _read_role_series(hub_dir / "metrics.csv")
+    if len(by_role) < 2:
+        return {
+            "role_readiness_total": 0,
+            "role_readiness_met": 0,
+            "role_readiness_passed": False,
+            "role_readiness_details": [],
+        }
+
+    details: list[dict[str, Any]] = []
+    for role in sorted(by_role):
+        recent = by_role[role][-3:]
+        avg_r = sum(r for r, _ in recent) / len(recent)
+        avg_w = sum(w for _, w in recent) / len(recent)
+        r_goal, w_goal = (10.0, 0.55) if role == "admiral" else (18.0, 0.75)
+        details.append(
+            {
+                "key": role,
+                "label": role.capitalize(),
+                "target": f">={int(r_goal)} / {int(w_goal * 100)}%",
+                "achieved": f"{avg_r:+.1f} / {avg_w * 100:.0f}%",
+                "passed": avg_r >= r_goal and avg_w >= w_goal,
+            }
+        )
+    met = sum(1 for item in details if item["passed"])
+    return {
+        "role_readiness_total": len(details),
+        "role_readiness_met": met,
+        "role_readiness_passed": met == len(details),
+        "role_readiness_details": details,
+    }
+
+
 def model_with_stats(
     model_key: str,
     info: dict[str, Any],
@@ -848,6 +904,7 @@ def model_with_stats(
             **_ladder_fields(kind, ladder, stats, progress),
             **sota,
             **_head_readiness_fields(hub_dir),
+            **_role_readiness_fields(hub_dir),
             **_training_defaults(model_key, info, kind.is_forex),
             **_settings_ledger_fields(hub_dir),
             "epochs_completed": completed_epochs,

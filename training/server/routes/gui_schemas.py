@@ -57,6 +57,16 @@ class HeadReadinessDetail(BaseModel):
     passed: bool
 
 
+class RoleReadinessDetail(BaseModel):
+    """One per-role readiness gate of a multi-role RL model."""
+
+    key: str
+    label: str
+    target: str
+    achieved: str
+    passed: bool
+
+
 class ModelWithStats(BaseModel):
     """One model of ``GET /api/gui/models/with-stats``.
 
@@ -134,6 +144,10 @@ class ModelWithStats(BaseModel):
     head_readiness_met: int = 0
     head_readiness_passed: bool = False
     head_readiness_details: list[HeadReadinessDetail] = Field(default_factory=list)
+    role_readiness_total: int = 0
+    role_readiness_met: int = 0
+    role_readiness_passed: bool = False
+    role_readiness_details: list[RoleReadinessDetail] = Field(default_factory=list)
     sota_reached: bool = False
     status: str = "VALIDATED"
     authoritative_status: str = "VALIDATED"
