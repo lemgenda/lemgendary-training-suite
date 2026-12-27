@@ -25,6 +25,16 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.339] - 2026-12-27
+
+- **[FIX] Pre-Push CSV Truncation Off-By-One for YOLO (`kaggle_model_sync.py`)**
+  - **What:** Added `+1` headroom to `max_ep` in `_merge_hub_csv_history()` in
+    `training/cloud/kaggle_model_sync.py` (matching `model_pull.py`).
+  - **Why:** Ultralytics checkpoints store 0-indexed `epoch = N - 1` while
+    `metrics.csv` and `history.csv` store 1-indexed `Epoch = N`, causing
+    pre-push CSV merge (`max_epoch = N - 1`) to silently delete every newly
+    trained YOLO epoch row right before uploading to Kaggle Hub.
+
 ### [v16.9.338] - 2026-12-27
 
 - **[FEAT] Two-Phase Delayed Perceptual (LPIPS) Training Gate**

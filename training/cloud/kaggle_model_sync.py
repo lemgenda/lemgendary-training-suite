@@ -125,7 +125,9 @@ def _merge_hub_csv_history(handle: str, model_dir: Path, hub_root: Path) -> None
     csv_names = [name for name in ("metrics.csv", "history.csv") if (model_dir / name).is_file()]
     if not csv_names:
         return
-    max_ep = _max_checkpoint_epoch(model_dir)
+    raw_max_ep = _max_checkpoint_epoch(model_dir)
+    # Allow +1 for 0-indexed Ultralytics checkpoints paired with 1-indexed CSV epochs.
+    max_ep = (raw_max_ep + 1) if raw_max_ep is not None else None
     prev_disable = os.environ.get("KAGGLE_DISABLE_CACHE")
     os.environ["KAGGLE_DISABLE_CACHE"] = "true"
     try:
