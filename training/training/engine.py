@@ -50,6 +50,7 @@ from training.governance.epoch_audit import EpochSignals
 from training.governance.logit_cap_sync import sync_criterion_actuators, sync_logit_cap
 from training.governance.measurement import unmeasured_reason
 from training.governance.metrics import DEFAULT_METRIC_DIRECTIONS
+from training.losses import update_perceptual_gate
 from training.ratchet import (
     FULL_FRACTION_THRESHOLD,
     executed_rung,
@@ -802,6 +803,7 @@ def _run_epoch(
     ctx: TrainingContext, loop: _LoopState, epoch: int, hooks: _Hooks
 ) -> TrainingSummary | None:
     """Run one full epoch; return a summary only when the user cancelled mid-epoch."""
+    update_perceptual_gate(ctx, epoch, is_main=is_main_process())
     train_metrics = _train_phase(ctx, epoch, loop.start_epoch, hooks)
 
     # Cache last train metrics on context for validation-phase progress saves

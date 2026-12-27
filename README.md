@@ -25,6 +25,18 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.338] - 2026-12-27
+
+- **[FEAT] Two-Phase Delayed Perceptual (LPIPS) Training Gate**
+  - **What:** Added `CombinedLoss.perceptual_active` in `training/losses.py`
+    and `_update_perceptual_gate()` in `training/training/engine.py` for all
+    models with LPIPS & FID targets.
+  - **Why:** Skips the heavy `138M`-param VGG16/LPIPS backward pass during
+    early/mid curriculum rungs (~2.0x-2.5x faster epochs; validation still
+    measures LPIPS/FID) and automatically enables training LPIPS once the
+    model reaches the top resolution rung (`>= 75%` data) or `>= 90%` of its
+    PSNR SOTA target.
+
 ### [v16.9.337] - 2026-12-27
 
 - **[FEAT] `AimNorm` Regularization Tuning & 5% `admiral` Check-In**

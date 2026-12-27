@@ -590,6 +590,35 @@ class _BaseCriteria:
     )
 
 
+def update_perceptual_gate(ctx, epoch: int, is_main: bool = True) -> None:
+    """Two-phase delayed LPIPS training gate for all perceptual (LPIPS/FID) models."""
+    criterion = ctx.models.criterion
+    if getattr(criterion, "perc", None) is None or not hasattr(criterion, "perceptual_active"):
+        return
+    gov = ctx.governance.governor
+    ladder = list(getattr(gov, "spatial_ladder", []) or [])
+    top_res = max(ladder) if ladder else 0
+    curr_res = int(getattr(gov, "input_size", 0) or 0)
+    curr_frac = float(getattr(gov, "sample_fraction", 1.0) or 1.0)
+    at_top = (top_res == 0 or curr_res >= top_res) and curr_frac >= 0.75
+    sota_psnr = float((ctx.run.model_info.get("sota_targets") or {}).get("psnr", 0.0) or 0.0)
+    best_psnr = float(getattr(ctx.governance.vault, "best_metrics", {}).get("psnr", 0.0) or 0.0)
+    enable = at_top or (sota_psnr > 0.0 and best_psnr >= 0.90 * sota_psnr)
+    prev = getattr(criterion, "perceptual_active", True)
+    criterion.perceptual_active = enable
+    if is_main and (epoch == 1 or enable != prev):
+        mode = (
+            "ACTIVE (Phase 2 perceptual fine-tuning)"
+            if enable
+            else "DEFERRED (Phase 1 L1/fidelity warmup)"
+        )
+        print(
+            f"[PERCEPTUAL-GATE] Epoch {epoch}: Training LPIPS {mode} "
+            f"(res={curr_res}/{top_res}, data={curr_frac:.0%}, best_psnr={best_psnr:.2f})",
+            flush=True,
+        )
+
+
 class CombinedLoss(nn.Module):
     """
     LemGendary 2026 Unified Loss Engine
@@ -604,6 +633,7 @@ class CombinedLoss(nn.Module):
     def __init__(self, task_type="restoration", stabilizers=None, use_perc=False):
         super().__init__()
         self.task_type = task_type
+        self.perceptual_active: bool = True
         # 2026 Resilience: Dynamic injection from config hierarchy (copied per run)
         self.stab = (
             dict(stabilizers)
@@ -714,7 +744,7 @@ class CombinedLoss(nn.Module):
 
     def _perceptual_loss(self, p_img: torch.Tensor, t_img: torch.Tensor, t_idx) -> torch.Tensor:
         """Compute LPIPS perceptual loss scaled by task weights or default coefficient."""
-        if self.perc is None:
+        if self.perc is None or not self.perceptual_active:
             return torch.tensor(0.0, device=p_img.device)
         if not torch.isfinite(p_img).all() or not torch.isfinite(t_img).all():
             return torch.tensor(0.0, device=p_img.device, dtype=p_img.dtype)
