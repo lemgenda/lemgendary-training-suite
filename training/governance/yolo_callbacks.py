@@ -341,7 +341,7 @@ class RungHistory:
 
 @dataclass
 class RungAdvanceMonitor:
-    """Plateau and overfitting detector that ends a ladder rung.
+    """Plateau, overfitting, and per-class forgetting monitor for a ladder rung.
 
     Fraction and resolution progression is never tied to an epoch count. A rung advances
     only when combined mAP quality stops improving (plateau) or when train/val divergence
@@ -354,13 +354,16 @@ class RungAdvanceMonitor:
     best: float = -1.0
     stall: int = 0
     rescued_overfitting: bool = False
+    forgetting_cooldown: int = 0
+    best_class_ap50: dict[str, float] = field(default_factory=dict)
     history: RungHistory = field(default_factory=RungHistory)
 
     def observe(
         self, trainer: Any, stage: YOLOLadderStage, metrics: EpochMetrics, rung_epochs: int
     ) -> None:
-        """Record one epoch and set ``trainer.stop`` when the rung should advance."""
+        """Record one epoch and apply plateau, overfitting, or forgetting interventions."""
         self.history.record(metrics)
+        self._check_forgetting(trainer, metrics)
 
         if metrics.quality > self.best + self.min_delta:
             self.best = metrics.quality
@@ -387,6 +390,41 @@ class RungAdvanceMonitor:
         ):
             self._check_overfitting(trainer, stage)
 
+    @staticmethod
+    def _scale_optimizer_lr(trainer: Any, factor: float) -> float | None:
+        """Scale all optimizer param-group LRs by ``factor``; return new primary LR."""
+        opt = getattr(trainer, "optimizer", None)
+        if opt is None or not getattr(opt, "param_groups", None):
+            return None
+        for pg in opt.param_groups:
+            pg["lr"] = max(1e-6, float(pg.get("lr", 1e-4)) * factor)
+        return float(opt.param_groups[0]["lr"])
+
+    def _check_forgetting(self, trainer: Any, metrics: EpochMetrics) -> None:
+        """Detect per-class AP50 regressions and dampen LR to prevent catastrophic forgetting."""
+        if not metrics.class_ap50:
+            return
+        if self.forgetting_cooldown > 0:
+            self.forgetting_cooldown -= 1
+        drops: list[tuple[str, float, float]] = []
+        for cls_name, ap in metrics.class_ap50.items():
+            prev_best = self.best_class_ap50.get(cls_name, 0.0)
+            if prev_best >= 0.50 and (prev_best - ap) >= 0.06:
+                drops.append((cls_name, prev_best, ap))
+            if ap > prev_best:
+                self.best_class_ap50[cls_name] = ap
+        if drops and self.forgetting_cooldown == 0:
+            drops.sort(key=lambda item: item[1] - item[2], reverse=True)
+            top = ", ".join(f"{c}: {b:.3f}->{a:.3f}" for c, b, a in drops[:3])
+            new_lr = self._scale_optimizer_lr(trainer, 0.7)
+            self.forgetting_cooldown = 3
+            lr_msg = f" | Dampened LR -> {new_lr:.6f}" if new_lr is not None else ""
+            print(
+                f"\n[GOVERNOR] [FORGETTING GUARD] Per-class AP50 regression detected "
+                f"({len(drops)} classes: {top}){lr_msg}",
+                flush=True,
+            )
+
     def _check_overfitting(self, trainer: Any, stage: YOLOLadderStage) -> None:
         history = self.history
         losses, val_losses, maps = history.train_loss, history.val_loss, history.map50
@@ -399,6 +437,16 @@ class RungAdvanceMonitor:
         if not ((train_trend < -0.05 and val_trend > 0.05) or val_consecutive_rise or map_stagnant):
             return
         self.rescued_overfitting = True
+        if stage.fraction >= 0.99:
+            new_lr = self._scale_optimizer_lr(trainer, 0.5)
+            lr_msg = f" Dampened LR -> {new_lr:.6f}." if new_lr is not None else ""
+            print(
+                "\n[GOVERNOR] [OVERFITTING DAMPEN] Final-stage overfitting detected "
+                f"({stage.resolution}px @ 100%). Train Trend: {train_trend:+.4f} | "
+                f"Val Trend: {val_trend:+.4f}.{lr_msg}",
+                flush=True,
+            )
+            return
         print(
             "\n[GOVERNOR] [OVERFITTING RESCUE] Overfitting attractor "
             "detected on "

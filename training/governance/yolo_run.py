@@ -625,8 +625,12 @@ class YoloRunMixin:
         targets = self.sota_targets
         if 0.0 < float(best.get("recall", 0.0)) < float(targets.get("recall", 0.0)):
             train_kwargs["copy_paste"] = max(float(train_kwargs["copy_paste"]), 0.15)
-        if 0.0 < float(best.get("precision", 0.0)) < float(targets.get("precision", 0.0)):
-            train_kwargs["cls"] = float(opt.get("boost_cls_gain", 0.75))
+        prec_gap = float(targets.get("precision", 0.0)) - float(best.get("precision", 0.0))
+        if 0.0 < float(best.get("precision", 0.0)) and prec_gap > 0.0:
+            cls_gain = 0.85 if prec_gap >= 0.04 else 0.75
+            train_kwargs["cls"] = float(opt.get("boost_cls_gain", cls_gain))
+            if prec_gap >= 0.04:
+                train_kwargs["weight_decay"] = float(opt.get("boost_weight_decay", 0.00075))
         if 0.0 < float(best.get("tightness", 0.0)) < float(targets.get("tightness", 0.0)):
             train_kwargs["box"] = float(opt.get("boost_box_gain", 8.5))
             train_kwargs["close_mosaic"] = max(int(train_kwargs["close_mosaic"]), 12)
@@ -636,7 +640,8 @@ class YoloRunMixin:
             f"optimizer={train_kwargs.get('optimizer', 'auto')}, "
             f"close_mosaic={train_kwargs['close_mosaic']}, "
             f"lr0={train_kwargs.get('lr0', 'default')}, "
-            f"warmup_epochs={train_kwargs['warmup_epochs']}, "
+            f"cls={train_kwargs.get('cls', 0.5)}, "
+            f"wd={train_kwargs.get('weight_decay', 0.0005)}, "
             f"mixup={train_kwargs['mixup']}, copy_paste={train_kwargs['copy_paste']} "
             f"(mAP50={float(best.get('map50', 0.0)):.4f}/"
             f"{float(targets.get('map50', 0.54)):.4f}, "

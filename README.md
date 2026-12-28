@@ -25,6 +25,20 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.343] - 2026-12-28
+
+- **[ENHANCE] YOLO Governor Forgetting Guard, Final-Stage Overfit Dampening,
+  and Precision-Gap Boost (`yolo_callbacks.py`, `yolo_run.py`)**
+  - **What:** Added per-class AP50 catastrophic-forgetting detection in
+    `RungAdvanceMonitor._check_forgetting()` (0.7x LR dampening on >=0.06
+    class AP drops with 3-epoch cooldown), final-stage (100% data) 0.5x LR
+    overfitting dampening in `_check_overfitting()`, and stronger Precision-gap
+    boost (`cls=0.85`, `weight_decay=0.00075`) in `_apply_map50_boost()`.
+  - **Why:** Previously Stage-15 overfitting halted the run instead of
+    dampening LR, per-class regressions were only logged without intervention,
+    and large Precision gaps needed stronger classification/regularization
+    pressure.
+
 ### [v16.9.342] - 2026-12-28
 
 - **[FIX] Lazy LPIPS/VGG Loading & `res_ladder` Resolution Gate (`losses.py`)**
