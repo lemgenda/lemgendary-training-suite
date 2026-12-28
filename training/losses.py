@@ -593,11 +593,15 @@ class _BaseCriteria:
 def update_perceptual_gate(ctx, epoch: int, is_main: bool = True) -> None:
     """Two-phase delayed LPIPS training gate for all perceptual (LPIPS/FID) models."""
     criterion = ctx.models.criterion
-    if getattr(criterion, "perc", None) is None or not hasattr(criterion, "perceptual_active"):
+    if not (getattr(criterion, "use_perc", False) or getattr(criterion, "perc", None) is not None):
+        return
+    if not hasattr(criterion, "perceptual_active"):
         return
     gov = ctx.governance.governor
     ladder = (
-        getattr(getattr(gov, "curriculum", None), "spatial_ladder", None)
+        getattr(getattr(gov, "curriculum", None), "res_ladder", None)
+        or getattr(getattr(gov, "curriculum", None), "spatial_ladder", None)
+        or ctx.run.model_info.get("res_ladder")
         or ctx.run.model_info.get("spatial_ladder")
         or ()
     )
@@ -611,6 +615,8 @@ def update_perceptual_gate(ctx, epoch: int, is_main: bool = True) -> None:
     )
     prev = getattr(criterion, "perceptual_active", True)
     criterion.perceptual_active = enable
+    if enable and hasattr(criterion, "ensure_perceptual_engine"):
+        criterion.ensure_perceptual_engine(device=ctx.hardware.device_info.device)
     if is_main and (not getattr(criterion, "perceptual_gate_logged", False) or enable != prev):
         criterion.perceptual_gate_logged = True
         mode = (
@@ -639,6 +645,8 @@ class CombinedLoss(nn.Module):
     def __init__(self, task_type="restoration", stabilizers=None, use_perc=False):
         super().__init__()
         self.task_type = task_type
+        self.use_perc: bool = bool(self.task_type in PERCEPTUAL_TASKS and use_perc)
+        self._perc_attempted: bool = False
         self.perceptual_active: bool = True
         self.perceptual_gate_logged: bool = False
         # 2026 Resilience: Dynamic injection from config hierarchy (copied per run)
@@ -683,75 +691,74 @@ class CombinedLoss(nn.Module):
             ),
         )
 
-        if self.task_type in PERCEPTUAL_TASKS and use_perc:
-            try:
-                # Reclaim memory before loading the heavy perceptual engine
-                gc.collect()
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
+    def ensure_perceptual_engine(self, device: torch.device | None = None) -> None:
+        """Lazily initialize TorchMetrics LPIPS/VGG when Phase 2 perceptual loss activates."""
+        if not self.use_perc or self.perc is not None or self._perc_attempted:
+            return
+        self._perc_attempted = True
+        try:
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
 
-                is_ddp = (
-                    torch.distributed.is_available() and torch.distributed.is_initialized()
-                )
-                is_rank0 = not is_ddp or torch.distributed.get_rank() == 0
-                if is_rank0:
-                    print(
-                        " [MISSION] Initializing Neural Perceptual Engine "
-                        "(TorchMetrics LPIPS/VGG)..."
-                    )
-
-                class AutocastLPIPS(torch.nn.Module):
-                    """Wrap an LPIPS module so its forward pass runs under CUDA autocast."""
-
-                    def __init__(self, perc_module):
-                        super().__init__()
-                        self.perc = perc_module
-
-                    def forward(self, x, y):
-                        """Return the LPIPS distance between ``x`` and ``y`` under autocast.
-
-                        Calls the underlying ``.net`` backbone directly when present to avoid
-                        ``torchmetrics.Metric.forward()`` state accumulation and per-batch DDP
-                        synchronization overhead during training.
-                        """
-                        with torch.autocast(
-                            device_type=autocast_device_type(x.device), enabled=x.is_cuda
-                        ):
-                            backbone = getattr(self.perc, "net", None)
-                            if callable(backbone):
-                                return backbone(x, y)
-                            return self.perc(x, y)
-
-                if LearnedPerceptualImagePatchSimilarity is None:
-                    raise ImportError("TorchMetrics LPIPS is not installed")
-
-                # Rank 0 downloads VGG16 weights first; other ranks wait to avoid cache races.
-                if is_ddp and not is_rank0:
-                    torch.distributed.barrier()
-                perc_net = LearnedPerceptualImagePatchSimilarity(
-                    net_type="vgg", normalize=False, sync_on_compute=False
-                )
-                if is_ddp and is_rank0:
-                    torch.distributed.barrier()
-
-                self.perc = AutocastLPIPS(perc_net)
-
-                self.perc.eval()
-                for param in self.perc.parameters():
-                    param.requires_grad = False
-            except ImportError:
+            is_ddp = torch.distributed.is_available() and torch.distributed.is_initialized()
+            is_rank0 = not is_ddp or torch.distributed.get_rank() == 0
+            if is_rank0:
                 print(
-                    "[WARNING] [RESILIENCE] TorchMetrics not found. "
-                    "Run: pip install torchmetrics[image]"
+                    " [MISSION] Initializing Neural Perceptual Engine "
+                    "(TorchMetrics LPIPS/VGG)..."
                 )
-                print("[WARNING] [RESILIENCE] Defaulting to pure L1.")
-            except (OSError, RuntimeError, ValueError) as e:
-                # Weight download/cache failures (OSError incl. URLError) or CUDA/state-dict errors.
-                logger.warning("LPIPS failed to bind (%s). Defaulting to pure L1.", e)
+
+            class AutocastLPIPS(torch.nn.Module):
+                """Wrap an LPIPS module so its forward pass runs under CUDA autocast."""
+
+                def __init__(self, perc_module):
+                    super().__init__()
+                    self.perc = perc_module
+
+                def forward(self, x, y):
+                    """Return the LPIPS distance between ``x`` and ``y`` under autocast."""
+                    with torch.autocast(
+                        device_type=autocast_device_type(x.device), enabled=x.is_cuda
+                    ):
+                        backbone = getattr(self.perc, "net", None)
+                        if callable(backbone):
+                            return backbone(x, y)
+                        return self.perc(x, y)
+
+            if LearnedPerceptualImagePatchSimilarity is None:
+                raise ImportError("TorchMetrics LPIPS is not installed")
+
+            if is_ddp and not is_rank0:
+                torch.distributed.barrier()
+            perc_net = LearnedPerceptualImagePatchSimilarity(
+                net_type="vgg", normalize=False, sync_on_compute=False
+            )
+            if is_ddp and is_rank0:
+                torch.distributed.barrier()
+
+            self.perc = AutocastLPIPS(perc_net)
+            self.perc.eval()
+            for param in self.perc.parameters():
+                param.requires_grad = False
+            target_dev = device if device is not None else self.rank_weights.device
+            self.perc.to(target_dev)
+        except ImportError:
+            print(
+                "[WARNING] [RESILIENCE] TorchMetrics not found. "
+                "Run: pip install torchmetrics[image]"
+            )
+            print("[WARNING] [RESILIENCE] Defaulting to pure L1.")
+        except (OSError, RuntimeError, ValueError) as e:
+            logger.warning("LPIPS failed to bind (%s). Defaulting to pure L1.", e)
 
     def _perceptual_loss(self, p_img: torch.Tensor, t_img: torch.Tensor, t_idx) -> torch.Tensor:
         """Compute LPIPS perceptual loss scaled by task weights or default coefficient."""
-        if self.perc is None or not self.perceptual_active:
+        if not self.perceptual_active:
+            return torch.tensor(0.0, device=p_img.device)
+        if self.perc is None and self.use_perc and not self._perc_attempted:
+            self.ensure_perceptual_engine(device=p_img.device)
+        if self.perc is None:
             return torch.tensor(0.0, device=p_img.device)
         if not torch.isfinite(p_img).all() or not torch.isfinite(t_img).all():
             return torch.tensor(0.0, device=p_img.device, dtype=p_img.dtype)

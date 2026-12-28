@@ -25,6 +25,19 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.342] - 2026-12-28
+
+- **[FIX] Lazy LPIPS/VGG Loading & `res_ladder` Resolution Gate (`losses.py`)**
+  - **What:** Extracted `CombinedLoss.ensure_perceptual_engine()` so
+    TorchMetrics `LPIPS(vgg)` is loaded lazily only when Phase 2 activates
+    (saving boot download time and VRAM in Phase 1), and updated
+    `update_perceptual_gate()` to read `gov.curriculum.res_ladder` before
+    falling back to `spatial_ladder`.
+  - **Why:** `CurriculumState` stores the resolution ladder as `res_ladder`,
+    causing `top_res` to default to `0` (`res=256/0`), and eager VGG16 init
+    in `CombinedLoss.__init__` still downloaded 528 MB and allocated VRAM
+    during Phase 1.
+
 ### [v16.9.341] - 2026-12-28
 
 - **[FIX] `update_perceptual_gate()` Governor Attribute Names (`losses.py`)**
