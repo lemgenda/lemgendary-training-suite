@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.341] - 2026-12-28
+
+- **[FIX] `update_perceptual_gate()` Governor Attribute Names (`losses.py`)**
+  - **What:** Read `gov.current_res`, `gov.current_fraction`, and
+    `gov.curriculum.spatial_ladder` (with `model_info.spatial_ladder`
+    fallback) in `update_perceptual_gate()` (`training/losses.py`) and log
+    `[PERCEPTUAL-GATE]` on the first epoch of resumed runs too.
+  - **Why:** Previously read `input_size`/`sample_fraction`/`spatial_ladder`
+    directly on `SmartTrainingGovernor`, causing `top_res = 0` and
+    `at_top = True` so Phase 1 LPIPS deferral never triggered.
+
 ### [v16.9.340] - 2026-12-27
 
 - **[FEAT] Per-Role Readiness Telemetry in GUI Model Stats API**

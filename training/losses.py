@@ -596,17 +596,23 @@ def update_perceptual_gate(ctx, epoch: int, is_main: bool = True) -> None:
     if getattr(criterion, "perc", None) is None or not hasattr(criterion, "perceptual_active"):
         return
     gov = ctx.governance.governor
-    ladder = list(getattr(gov, "spatial_ladder", []) or [])
+    ladder = (
+        getattr(getattr(gov, "curriculum", None), "spatial_ladder", None)
+        or ctx.run.model_info.get("spatial_ladder")
+        or ()
+    )
     top_res = max(ladder) if ladder else 0
-    curr_res = int(getattr(gov, "input_size", 0) or 0)
-    curr_frac = float(getattr(gov, "sample_fraction", 1.0) or 1.0)
-    at_top = (top_res == 0 or curr_res >= top_res) and curr_frac >= 0.75
+    curr_res = int(getattr(gov, "current_res", 0) or 0)
+    curr_frac = float(getattr(gov, "current_fraction", 1.0) or 1.0)
     sota_psnr = float((ctx.run.model_info.get("sota_targets") or {}).get("psnr", 0.0) or 0.0)
     best_psnr = float(getattr(ctx.governance.vault, "best_metrics", {}).get("psnr", 0.0) or 0.0)
-    enable = at_top or (sota_psnr > 0.0 and best_psnr >= 0.90 * sota_psnr)
+    enable = ((top_res == 0 or curr_res >= top_res) and curr_frac >= 0.75) or (
+        sota_psnr > 0.0 and best_psnr >= 0.90 * sota_psnr
+    )
     prev = getattr(criterion, "perceptual_active", True)
     criterion.perceptual_active = enable
-    if is_main and (epoch == 1 or enable != prev):
+    if is_main and (not getattr(criterion, "perceptual_gate_logged", False) or enable != prev):
+        criterion.perceptual_gate_logged = True
         mode = (
             "ACTIVE (Phase 2 perceptual fine-tuning)"
             if enable
@@ -634,6 +640,7 @@ class CombinedLoss(nn.Module):
         super().__init__()
         self.task_type = task_type
         self.perceptual_active: bool = True
+        self.perceptual_gate_logged: bool = False
         # 2026 Resilience: Dynamic injection from config hierarchy (copied per run)
         self.stab = (
             dict(stabilizers)
