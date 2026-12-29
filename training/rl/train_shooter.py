@@ -577,6 +577,9 @@ def train_shooter(
         "aim_norm_reg": 0.0,
     }
     best_val_key: tuple[float, float] = (-1.0, -1.0)
+    start_val_cleared = 0.0
+    val_collapse_streak = 0
+    collapsed = False
     next_val_step = val_every
     val_csv_path = out_dir / "val_history.csv"
     val_lmin = getattr(args, "level_min", None)
@@ -600,6 +603,7 @@ def train_shooter(
             device,
         )
         best_val_key = (v0["mean_cleared"], v0["mean_items"])
+        start_val_cleared = float(v0["mean_cleared"])
         torch.save(model.state_dict(), best_path)
         with val_csv_path.open("w", newline="", encoding="utf-8") as vf:
             vw = csv.writer(vf)
@@ -837,6 +841,19 @@ def train_shooter(
                         f"Wall={vr['wall_pct']:.1f}%",
                         flush=True,
                     )
+                    if start_val_cleared > 0.0 and vr["mean_cleared"] < 0.5 * start_val_cleared:
+                        val_collapse_streak += 1
+                        if val_collapse_streak >= 3:
+                            collapsed = True
+                            print(
+                                f"[COLLAPSED] Validation levels_cleared "
+                                f"({vr['mean_cleared']:.4f}) stayed below half of START "
+                                f"({0.5 * start_val_cleared:.4f}) for 3 checkpoints in a row.",
+                                flush=True,
+                            )
+                            break
+                    else:
+                        val_collapse_streak = 0
                     next_val_step += val_every
 
                 if fixed_hparams:
@@ -1006,6 +1023,12 @@ def train_shooter(
     finally:
         for e_inst in envs:
             e_inst.close()
+        run_meta["collapsed"] = collapsed
+        run_meta["total_steps_done"] = total_steps_done
+        run_meta["finished_at"] = int(time.time())
+        (out_dir / "run_meta.json").write_text(
+            json.dumps(run_meta, indent=2) + "\n", encoding="utf-8"
+        )
 
     onnx_path: Path | None = None
     if not getattr(args, "skip_onnx_export", False):

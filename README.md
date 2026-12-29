@@ -25,6 +25,19 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.345] - 2026-12-29
+
+- **[ENHANCE] Part 2 Campaign L1-L15 Resumable Orchestrator & Collapse Guard
+  (`run_part2_campaign_l15.py`, `train_shooter.py`)**
+  - **What:** Added resumable Part 2 orchestrator
+    `training/rl/run_part2_campaign_l15.py` with S2 fixed profile (`n_envs=12`,
+    `lr=1e-4` linear decay, `--fixed-hparams`), 3-group reporting
+    (`star_levels`, `mini_bosses` L7/L11, `big_boss` L15), boss health-removed
+    tracking, and paired 95% bootstrap CIs. Added 3-checkpoint validation
+    collapse early-stop guard (`< 0.5 * START`) in `train_shooter.py`.
+  - **Why:** Enables reproducible, interrupt-safe multi-seed campaign L1-L15
+    evaluation and automatic collapse detection without touching held-out seeds.
+
 ### [v16.9.344] - 2026-12-29
 
 - **[ENHANCE] Star Eater Retro Real-Bridge RL Pipeline (`shooter_agent.py`,
