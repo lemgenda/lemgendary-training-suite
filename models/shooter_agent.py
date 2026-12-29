@@ -8,15 +8,15 @@ from dataclasses import dataclass
 import torch
 from torch import nn
 
-SHOOTER_ROLES: tuple[str, ...] = (
+PILOT_ROLES: tuple[str, ...] = (
     "campaign",
     "autopilot",
     "shepherd",
     "ant",
     "hunter",
     "assassin",
-    "admiral",
 )
+SHOOTER_ROLES: tuple[str, ...] = (*PILOT_ROLES, "admiral")
 ROLE_TO_ID: dict[str, int] = {name: idx for idx, name in enumerate(SHOOTER_ROLES)}
 
 
@@ -27,21 +27,49 @@ class ShooterAgentConfig:
     ego_dim: int = 16
     entity_dim: int = 8
     max_entities: int = 32
+    status_dim: int = 21
     embed_dim: int = 128
     hidden_dim: int = 256
     num_move_actions: int = 9
     num_roles: int = len(SHOOTER_ROLES)
     role_emb_dim: int = 16
-    num_admiral_orders: int = 6
+
+
+def compute_action_masks(
+    ego: torch.Tensor,
+    status: torch.Tensor,
+) -> dict[str, torch.Tensor]:
+    """Return boolean availability masks for fire, dash (shield), ion, and beam.
+
+    Indices match ``js/modules/ai/world-view.ts``:
+      - ``ego[..., 8]``: gun cooldown (0 when ready)
+      - ``ego[..., 11]``: ammo share (0..1)
+      - ``status[..., 0]``: shieldReady
+      - ``status[..., 2]``: ionReady
+      - ``status[..., 6]``: gun owned
+      - ``status[..., 7]``: beamReady
+      - ``status[..., 8]``: beamFiring
+    """
+    fire_avail = (status[..., 6] > 0.5) & (ego[..., 11] > 1e-6) & (ego[..., 8] <= 1e-6)
+    dash_avail = status[..., 0] > 0.5
+    ion_avail = status[..., 2] > 0.5
+    beam_avail = (status[..., 7] > 0.5) | (status[..., 8] > 0.5)
+    return {
+        "fire": fire_avail,
+        "dash": dash_avail,
+        "ion": ion_avail,
+        "beam": beam_avail,
+    }
 
 
 class ShooterAgentGRU(nn.Module):
     """Entity-set encoder + 1-layer GRU temporal memory + multi-head Actor-Critic.
 
-    Accepts player-relative ego features ``ego [B, T, ego_dim]`` and entity sets
-    ``entities [B, T, K, entity_dim]`` with optional ``entity_mask [B, T, K]``
-    and episode boundary ``done [B, T]``. Returns multi-head policy outputs,
-    state value, and next GRU hidden state ``h_out [1, B, hidden_dim]``.
+    Accepts player-relative ego features ``ego [B, T, 16]``, entity sets
+    ``entities [B, T, 32, 8]``, optional ``status [B, T, 21]``, optional
+    ``entity_mask [B, T, 32]``, optional ``role_id [B, T]``, and episode boundary
+    ``done [B, T]``. Returns multi-head policy outputs, state value, and next
+    GRU hidden state ``h_out [1, B, hidden_dim]``.
     """
 
     def __init__(self, cfg: ShooterAgentConfig | None = None) -> None:
@@ -51,7 +79,7 @@ class ShooterAgentGRU(nn.Module):
 
         self.role_emb = nn.Embedding(c.num_roles, c.role_emb_dim)
         self.ego_encoder = nn.Sequential(
-            nn.Linear(c.ego_dim + c.role_emb_dim, c.embed_dim),
+            nn.Linear(c.ego_dim + c.status_dim + c.role_emb_dim, c.embed_dim),
             nn.LayerNorm(c.embed_dim),
             nn.SiLU(),
         )
@@ -78,7 +106,8 @@ class ShooterAgentGRU(nn.Module):
         self.aim_head = nn.Linear(c.hidden_dim, 2)
         self.fire_head = nn.Linear(c.hidden_dim, 1)
         self.dash_head = nn.Linear(c.hidden_dim, 1)
-        self.admiral_head = nn.Linear(c.hidden_dim, c.num_admiral_orders)
+        self.ion_head = nn.Linear(c.hidden_dim, 1)
+        self.beam_head = nn.Linear(c.hidden_dim, 1)
         self.value_head = nn.Linear(c.hidden_dim, 1)
         self._init_orthogonal()
 
@@ -94,34 +123,53 @@ class ShooterAgentGRU(nn.Module):
             self.aim_head,
             self.fire_head,
             self.dash_head,
-            self.admiral_head,
+            self.ion_head,
+            self.beam_head,
         ):
             nn.init.orthogonal_(head.weight, gain=0.01)
             nn.init.constant_(head.bias, 0.0)
         nn.init.orthogonal_(self.value_head.weight, gain=1.0)
         nn.init.constant_(self.value_head.bias, 0.0)
 
+    def _scale_ego(self, ego: torch.Tensor) -> torch.Tensor:
+        """Apply stateless bounded scaling to unbounded ego columns (level/10, counts)."""
+        # ego[..., 12] = level / 10 (can reach 7.5+ in late campaign/Survival).
+        # ego[..., 14:16] = enemy/collectable counts (can exceed 1.0 in crowded waves).
+        prefix = ego[..., :12]
+        level_scaled = torch.tanh(ego[..., 12:13] * 0.1)
+        clock = ego[..., 13:14]
+        counts = torch.tanh(ego[..., 14:16])
+        return torch.cat([prefix, level_scaled, clock, counts], dim=-1)
+
     def _encode_step(
         self,
         ego: torch.Tensor,
         entities: torch.Tensor,
+        status: torch.Tensor | None = None,
         entity_mask: torch.Tensor | None = None,
         role_id: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        """Encode role-conditioned ego + attention-pooled entity set into ``[B, T, H]``."""
+        """Encode role-conditioned ego + status + attention-pooled entity set into ``[B, T, H]``."""
+        if status is None:
+            status = torch.zeros(
+                (*ego.shape[:2], self.cfg.status_dim),
+                dtype=ego.dtype,
+                device=ego.device,
+            )
         if role_id is None:
             role_id = torch.zeros(ego.shape[:2], dtype=torch.long, device=ego.device)
         r_emb = self.role_emb(role_id.clamp(0, self.cfg.num_roles - 1))
-        ego_feat = self.ego_encoder(torch.cat([ego, r_emb], dim=-1))  # [B, T, E]
+        ego_scaled = self._scale_ego(ego)
+        ego_feat = self.ego_encoder(torch.cat([ego_scaled, status, r_emb], dim=-1))
         ent_feat = self.entity_encoder(entities)  # [B, T, K, E]
         attn_logits = self.entity_attn(ent_feat).squeeze(-1)  # [B, T, K]
         if entity_mask is not None:
             valid = entity_mask > 0.5
-            attn_logits = attn_logits.masked_fill(~valid, -1e9)
-            weights = torch.softmax(attn_logits, dim=-1) * valid.to(dtype=ent_feat.dtype)
-            weights = weights / weights.sum(dim=-1, keepdim=True).clamp(min=1e-6)
         else:
-            weights = torch.softmax(attn_logits, dim=-1)
+            valid = entities.abs().sum(dim=-1) > 0.0
+        attn_logits = attn_logits.masked_fill(~valid, -1e9)
+        weights = torch.softmax(attn_logits, dim=-1) * valid.to(dtype=ent_feat.dtype)
+        weights = weights / weights.sum(dim=-1, keepdim=True).clamp(min=1e-6)
         pooled = (ent_feat * weights.unsqueeze(-1)).sum(dim=2)
         return self.fusion(torch.cat([ego_feat, pooled], dim=-1))
 
@@ -149,6 +197,7 @@ class ShooterAgentGRU(nn.Module):
         **opts: torch.Tensor | None,
     ) -> dict[str, torch.Tensor]:
         """Run encoder + GRU temporal memory + multi-role Actor-Critic heads."""
+        status = opts.get("status")
         entity_mask = opts.get("entity_mask")
         done = opts.get("done")
         role_id = opts.get("role_id")
@@ -156,7 +205,7 @@ class ShooterAgentGRU(nn.Module):
             h_in = torch.zeros(
                 1, ego.shape[0], self.cfg.hidden_dim, device=ego.device, dtype=ego.dtype
             )
-        fused = self._encode_step(ego, entities, entity_mask, role_id)
+        fused = self._encode_step(ego, entities, status, entity_mask, role_id)
         if done is None:
             gru_out, h_out = self.gru(fused, h_in)
         else:
@@ -167,14 +216,32 @@ class ShooterAgentGRU(nn.Module):
             "aim_xy": torch.tanh(self.aim_head(gru_out)),
             "fire_logit": self.fire_head(gru_out).squeeze(-1),
             "dash_logit": self.dash_head(gru_out).squeeze(-1),
-            "admiral_logits": self.admiral_head(gru_out),
+            "ion_logit": self.ion_head(gru_out).squeeze(-1),
+            "beam_logit": self.beam_head(gru_out).squeeze(-1),
             "value": self.value_head(gru_out).squeeze(-1),
             "h_out": h_out,
         }
 
 
 class ShooterAgentOnnxWrapper(nn.Module):
-    """Single-step stateless ONNX wrapper: ``(ego, entities, h_in) -> tuple``."""
+    """Single-step stateless ONNX wrapper (v2 contract).
+
+    Inputs:
+      - ``ego``: ``float32 [1, 16]``
+      - ``entities``: ``float32 [1, 32, 8]``
+      - ``status``: ``float32 [1, 21]``
+      - ``role_id``: ``int64 [1]``
+      - ``h_in``: ``float32 [1, 1, 256]``
+    Outputs:
+      - ``move_logits``: ``float32 [1, 9]``
+      - ``aim_xy``: ``float32 [1, 2]``
+      - ``fire_logit``: ``float32 [1, 1]``
+      - ``dash_logit``: ``float32 [1, 1]``
+      - ``ion_logit``: ``float32 [1, 1]``
+      - ``beam_logit``: ``float32 [1, 1]``
+      - ``value``: ``float32 [1, 1]``
+      - ``h_out``: ``float32 [1, 1, 256]``
+    """
 
     def __init__(self, agent: ShooterAgentGRU) -> None:
         super().__init__()
@@ -184,15 +251,34 @@ class ShooterAgentOnnxWrapper(nn.Module):
         self,
         ego: torch.Tensor,
         entities: torch.Tensor,
+        status: torch.Tensor,
+        role_id: torch.Tensor,
         h_in: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    ) -> tuple[
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+    ]:
         """Single-tick inference for onnxruntime / onnxruntime-web."""
-        out = self.agent(ego.unsqueeze(1), entities.unsqueeze(1), h_in=h_in)
+        out = self.agent(
+            ego.unsqueeze(1),
+            entities.unsqueeze(1),
+            h_in=h_in,
+            status=status.unsqueeze(1),
+            role_id=role_id.unsqueeze(1),
+        )
         return (
             out["move_logits"].squeeze(1),
             out["aim_xy"].squeeze(1),
-            out["fire_logit"].squeeze(1),
-            out["dash_logit"].squeeze(1),
-            out["value"].squeeze(1),
+            out["fire_logit"],
+            out["dash_logit"],
+            out["ion_logit"],
+            out["beam_logit"],
+            out["value"],
             out["h_out"],
         )

@@ -25,6 +25,22 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.344] - 2026-12-29
+
+- **[ENHANCE] Star Eater Retro Real-Bridge RL Pipeline (`shooter_agent.py`,
+  `shooter_gym_env.py`, `shooter_ppo.py`, `shooter_governor.py`,
+  `train_shooter.py`, `eval_shooter.py`)**
+  - **What:** Adapted `ShooterGymEnv`, `ShooterAgentGRU`, `shooter_ppo.py`,
+    `train_shooter.py`, and `eval_shooter.py` to `StarEaterRetro`
+    `scripts/training-bridge.ts` (keeping `scripts/headless_bridge.mjs`
+    selectable via `--bridge-mode legacy`). Added `status[21]`, `ion`/`beam`
+    heads with availability masking, pipelined multi-worker I/O, persistent
+    `RolloutState` with deterministic per-episode seeding, per-minibatch KL
+    early-stopping, `--fixed-hparams`, and batched parallel validation.
+  - **Why:** Aligns training with the real 60 Hz game simulation, fixes
+    cross-env GAE/TBPTT interleaving and truncation bootstrapping, eliminates
+    repeated default-seed resets, and ensures reproducible checkpoint selection.
+
 ### [v16.9.343] - 2026-12-28
 
 - **[ENHANCE] YOLO Governor Forgetting Guard, Final-Stage Overfit Dampening,
