@@ -17,6 +17,7 @@ from models.shooter_agent import (
     ShooterAgentGRU,
     ShooterAgentOnnxWrapper,
     compute_action_masks,
+    compute_aim_active_mask,
 )
 from training.envs.shooter_gym_env import ShooterGymEnv
 
@@ -330,7 +331,9 @@ def collect_batched_rollout(
             beam_a = beam_dist.sample()
             aim_a = aim_dist.sample().clamp(-1.0, 1.0)
 
-            avail = compute_action_masks(ego_t.squeeze(1), sta_t.squeeze(1))
+            avail = compute_action_masks(
+                ego_t.squeeze(1), sta_t.squeeze(1), role_id=role_t.squeeze(1)
+            )
             unavail_counts["fire"] += float(((fire_logits > 0) & ~avail["fire"]).sum().item())
             unavail_counts["dash"] += float(((dash_logits > 0) & ~avail["dash"]).sum().item())
             unavail_counts["ion"] += float(((ion_logits > 0) & ~avail["ion"]).sum().item())
@@ -351,7 +354,7 @@ def collect_batched_rollout(
                 ion_lp = ion_dist.log_prob(ion_a)
                 beam_lp = beam_dist.log_prob(beam_a)
 
-            aim_active = ((move_a == 0) & (fire_a > 0.5)).float()
+            aim_active = compute_aim_active_mask(move_a, fire_a, role_id=role_t.squeeze(1))
             aim_lp = aim_dist.log_prob(aim_a).sum(dim=-1) * aim_active
             logp = move_dist.log_prob(move_a) + fire_lp + dash_lp + ion_lp + beam_lp + aim_lp
             inference_sec += time.perf_counter() - t_inf0
@@ -694,7 +697,7 @@ def ppo_update(
             aim_dist = Normal(aim_xy, cfg.aim_std)
 
             if cfg.use_action_masking:
-                avail = compute_action_masks(ego_c, sta_c)
+                avail = compute_action_masks(ego_c, sta_c, role_id=role_c)
                 f_m = avail["fire"].float()
                 d_m = avail["dash"].float()
                 i_m = avail["ion"].float()
@@ -703,7 +706,7 @@ def ppo_update(
                 ones = torch.ones_like(fire_t)
                 f_m = d_m = i_m = b_m = ones
 
-            aim_active = ((move_t == 0) & (fire_t > 0.5)).float()
+            aim_active = compute_aim_active_mask(move_t, fire_t, role_id=role_c)
 
             new_logp = (
                 move_dist.log_prob(move_t)

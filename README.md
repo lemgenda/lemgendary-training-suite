@@ -25,6 +25,20 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.345] - 2026-12-29
+
+- **[ENHANCE] Survival Wingmen Roles & Rules BC/Eval Pipeline
+  (`shooter_agent.py`, `shooter_gym_env.py`, `shooter_ppo.py`,
+  `wingmen_pipeline.py`, `test_wingmen_roles.py`)**
+  - **What:** Extended `SHOOTER_ROLES` to 10 roles adding `berserker` (7),
+    `sentinel` (8), and `pirate` (9), with strict 7-to-10 checkpoint loading
+    (`load_shooter_checkpoint`) that preserves roles 0..6 verbatim. Added
+    role-aware wingmen action/aim masking, `pilot`/`ship` reset forwarding in
+    `ShooterGymEnv`, and `wingmen_pipeline.py` for `pilot="rules"` BC
+    collection, behavioural cloning, and 100-call held-out evaluation.
+  - **Why:** Prepares the training suite on an isolated branch for friendly
+    Survival wingmen without modifying Part 2 campaign code or settings.
+
 ### [v16.9.344] - 2026-12-29
 
 - **[ENHANCE] Star Eater Retro Real-Bridge RL Pipeline (`shooter_agent.py`,

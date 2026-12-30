@@ -16,8 +16,14 @@ PILOT_ROLES: tuple[str, ...] = (
     "hunter",
     "assassin",
 )
-SHOOTER_ROLES: tuple[str, ...] = (*PILOT_ROLES, "admiral")
+WINGMAN_ROLES: tuple[str, ...] = (
+    "berserker",
+    "sentinel",
+    "pirate",
+)
+SHOOTER_ROLES: tuple[str, ...] = (*PILOT_ROLES, "admiral", *WINGMAN_ROLES)
 ROLE_TO_ID: dict[str, int] = {name: idx for idx, name in enumerate(SHOOTER_ROLES)}
+WINGMAN_ROLE_IDS: frozenset[int] = frozenset(ROLE_TO_ID[r] for r in WINGMAN_ROLES)
 
 
 @dataclass(frozen=True)
@@ -38,28 +44,66 @@ class ShooterAgentConfig:
 def compute_action_masks(
     ego: torch.Tensor,
     status: torch.Tensor,
+    role_id: torch.Tensor | None = None,
 ) -> dict[str, torch.Tensor]:
     """Return boolean availability masks for fire, dash (shield), ion, and beam.
 
-    Indices match ``js/modules/ai/world-view.ts``:
-      - ``ego[..., 8]``: gun cooldown (0 when ready)
-      - ``ego[..., 11]``: ammo share (0..1)
-      - ``status[..., 0]``: shieldReady
-      - ``status[..., 2]``: ionReady
-      - ``status[..., 6]``: gun owned
-      - ``status[..., 7]``: beamReady
-      - ``status[..., 8]``: beamFiring
+    Wingman roles (7=berserker, 8=sentinel, 9=pirate) have no Shield (dash=False).
+    Sentinel and pirate also have no Ion Pulse or Nose Beam (ion=False, beam=False).
     """
     fire_avail = (status[..., 6] > 0.5) & (ego[..., 11] > 1e-6) & (ego[..., 8] <= 1e-6)
     dash_avail = status[..., 0] > 0.5
     ion_avail = status[..., 2] > 0.5
     beam_avail = (status[..., 7] > 0.5) | (status[..., 8] > 0.5)
+    if role_id is not None:
+        is_wingman = role_id >= 7
+        is_sent_or_pirate = (role_id == 8) | (role_id == 9)
+        is_berserker_recharging = (role_id == 7) & (ego[..., 9] > 0.5)
+        fire_avail = fire_avail & ~is_berserker_recharging
+        dash_avail = dash_avail & ~is_wingman
+        ion_avail = ion_avail & ~is_sent_or_pirate & ~is_berserker_recharging
+        beam_avail = beam_avail & ~is_sent_or_pirate & ~is_berserker_recharging
     return {
         "fire": fire_avail,
         "dash": dash_avail,
         "ion": ion_avail,
         "beam": beam_avail,
     }
+
+
+def compute_aim_active_mask(
+    move_a: torch.Tensor,
+    fire_a: torch.Tensor,
+    role_id: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Return float mask (0/1) for steps where ``aim_xy`` affects the ship.
+
+    Player roles (0..6): only when ``move_dir == 0`` and ``fire == 1``.
+    Wingman roles (7..9): every step, including in flight and without ``fire``.
+    """
+    player_active = (move_a == 0) & (fire_a > 0.5)
+    if role_id is not None:
+        return (player_active | (role_id >= 7)).float()
+    return player_active.float()
+
+
+def load_shooter_checkpoint(
+    model: ShooterAgentGRU,
+    state_dict: dict[str, torch.Tensor],
+) -> None:
+    """Load a 7-role or 10-role checkpoint strictly into ``model``.
+
+    When loading an older 7-role checkpoint into a 10-role model, rows 0..6 of
+    ``role_emb.weight`` are copied verbatim, rows 7..9 are initialized to the
+    mean of rows 0..6, and every other parameter is loaded strictly.
+    """
+    sd = dict(state_dict)
+    emb_key = "role_emb.weight"
+    if emb_key in sd and sd[emb_key].shape[0] == 7 and model.role_emb.weight.shape[0] == 10:
+        old_emb = sd[emb_key]
+        new_rows = old_emb.mean(dim=0, keepdim=True).repeat(3, 1)
+        sd[emb_key] = torch.cat([old_emb, new_rows], dim=0)
+    model.load_state_dict(sd, strict=True)
 
 
 class ShooterAgentGRU(nn.Module):

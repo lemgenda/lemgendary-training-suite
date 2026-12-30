@@ -248,26 +248,43 @@ class ShooterGymEnv:
         mode: str | None = None,
         level: int | None = None,
         max_steps: int | None = None,
+        pilot: str | None = None,
+        ship: int | None = None,
     ) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
         """Reset episode state deterministically and return ``(obs, info)``."""
+        is_wingman = role in ("berserker", "sentinel", "pirate")
+        eff_mode = mode
+        eff_level = level
+        if is_wingman:
+            if eff_mode == "campaign":
+                raise ValueError(f"Wingman role {role!r} is only valid in Survival (endless) mode")
+            eff_mode = "endless"
+            if eff_level is not None and eff_level < 76:
+                raise ValueError(f"Wingman role {role!r} requires level >= 76, got {eff_level}")
         self._last_reset_kwargs = {
             "seed": seed,
             "role": role,
-            "mode": mode,
-            "level": level,
+            "mode": eff_mode,
+            "level": eff_level,
             "max_steps": max_steps,
+            "pilot": pilot,
+            "ship": ship,
         }
         if self._bridge_cmd:
             payload: dict[str, Any] = {"cmd": "reset", "role": role}
             if seed is not None:
                 payload["seed"] = seed
             if self.cfg.bridge_mode == "real":
-                if mode is not None:
-                    payload["mode"] = mode
-                if level is not None:
-                    payload["level"] = level
+                if eff_mode is not None:
+                    payload["mode"] = eff_mode
+                if eff_level is not None:
+                    payload["level"] = eff_level
                 if max_steps is not None:
                     payload["max_steps"] = max_steps
+                if pilot is not None:
+                    payload["pilot"] = str(pilot)
+                if ship is not None:
+                    payload["ship"] = int(ship)
             resp = self._bridge_rpc(payload, allow_retry=True)
             info = dict(resp.get("info", {}))
             self._prev_bridge_lives = int(info["lives"]) if "lives" in info else None

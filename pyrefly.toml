@@ -2,5 +2,6 @@ python-interpreter = ".venv/Scripts/python.exe"
 search-path = [
   ".",
   ".venv/Lib/site-packages",
-  "../.venv/Lib/site-packages"
+  "../.venv/Lib/site-packages",
+  "../../lemgendary-training-suite/.venv/Lib/site-packages"
 ]
