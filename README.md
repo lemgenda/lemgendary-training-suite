@@ -25,6 +25,19 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.346] - 2026-12-29
+
+- **[FIX] Epoch-Preserving CSV Merge in Kaggle Pull & YOLOv8n Sync
+  (`kaggle_hub.py`, `yolo_checkpoint_sync.py`)**
+  - **What:** Replaced raw `shutil.copy2` overwrites of `metrics.csv` and
+    `history.csv` in `KaggleHubManager.pull()` and
+    `YoloCheckpointSyncer.sync_milestone()` with
+    `training.telemetry.csv_merge.merge_epoch_csv_files(..., prefer_last=True)`
+    whenever a local CSV already exists.
+  - **Why:** Prevents resumed Kaggle sessions and hub pulls from truncating
+    earlier epoch rows in `LemGendaryModels/<model>/metrics.csv` and
+    `history.csv`.
+
 ### [v16.9.345] - 2026-12-29
 
 - **[ENHANCE] Part 2 Campaign L1-L15 Resumable Orchestrator & Collapse Guard

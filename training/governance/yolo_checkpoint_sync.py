@@ -19,6 +19,7 @@ from typing import Any
 from training.cloud.sync_policy import KaggleSyncPolicy
 from training.cloud_sync import trigger_cloud_sync
 from training.telemetry import TelemetryEngine
+from training.telemetry.csv_merge import merge_epoch_csv_files
 from training.utils.error_types import CLOUD_SYNC_START_ERRORS
 
 logger = logging.getLogger("lemtrain.governance.yolo")
@@ -94,12 +95,15 @@ class YoloHubSync:
         self._sync_best_weights(stage_weights_dir / "best.pt", hub_ckpt_dir)
         self._sync_latest_weights(stage_weights_dir / "last.pt", hub_ckpt_dir)
 
-        # Synchronize metrics CSV to LemGendaryModels/yolov8n/
+        # Synchronize metrics CSV to LemGendaryModels/yolov8n/ without dropping prior epochs
         csv_source = Path(self.telemetry.metrics_csv_path)
         csv_dest = self.models_hub_dir / "metrics.csv"
         if csv_source.exists() and csv_source.resolve() != csv_dest.resolve():
             try:
-                shutil.copy2(csv_source, csv_dest)
+                if csv_dest.exists():
+                    merge_epoch_csv_files(csv_dest, csv_source, prefer_last=True)
+                else:
+                    shutil.copy2(csv_source, csv_dest)
             except OSError as csv_err:
                 logger.debug("Non-fatal metrics CSV sync error: %s", csv_err)
 

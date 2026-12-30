@@ -18,6 +18,9 @@ from training.cloud.manager import CloudSyncError
 from training.cloud.sync_manifest import SyncManifest
 from training.cloud.variations import ALL_VARIATIONS, PYTORCH_DEFAULT
 from training.cloud.version_notes import build_version_notes, release_facts
+from training.telemetry.csv_merge import merge_epoch_csv_files
+
+_EPOCH_CSV_NAMES = frozenset({"metrics.csv", "history.csv"})
 
 logger = logging.getLogger("lemtrain.cloud.kaggle_hub")
 
@@ -141,12 +144,18 @@ class KaggleHubManager:
             download_path = Path(download_path_str)
             if download_path.exists():
                 if download_path.is_file():
-                    shutil.copy2(download_path, dest_dir / download_path.name)
+                    target = dest_dir / download_path.name
+                    if download_path.name in _EPOCH_CSV_NAMES and target.exists():
+                        merge_epoch_csv_files(target, download_path, prefer_last=True)
+                    else:
+                        shutil.copy2(download_path, target)
                 elif download_path.is_dir():
                     for item in download_path.iterdir():
                         target = dest_dir / item.name
                         if item.is_dir():
                             shutil.copytree(item, target, dirs_exist_ok=True)
+                        elif item.name in _EPOCH_CSV_NAMES and target.exists():
+                            merge_epoch_csv_files(target, item, prefer_last=True)
                         else:
                             shutil.copy2(item, target)
                 logger.info(
