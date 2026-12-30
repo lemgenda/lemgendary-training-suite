@@ -23,6 +23,7 @@ class TestWingmenRoles(unittest.TestCase):
     """Verify 10-role schema, 7->10 checkpoint parity, wingmen masks, and BC stage."""
 
     def test_role_table_and_ids(self) -> None:
+        """Verify 10-role table length and canonical IDs for campaign, admiral, and wingmen."""
         self.assertEqual(len(SHOOTER_ROLES), 10)
         self.assertEqual(ROLE_TO_ID["campaign"], 0)
         self.assertEqual(ROLE_TO_ID["admiral"], 6)
@@ -50,17 +51,8 @@ class TestWingmenRoles(unittest.TestCase):
             with torch.no_grad():
                 o_old = old_model(ego, ent, status=sta, role_id=rid)
                 o_new = new_model(ego, ent, status=sta, role_id=rid)
-            for k in (
-                "move_logits",
-                "aim_xy",
-                "fire_logit",
-                "dash_logit",
-                "ion_logit",
-                "beam_logit",
-                "value",
-                "h_out",
-            ):
-                self.assertTrue(torch.allclose(o_old[k], o_new[k], atol=1e-6))
+            for key in o_old:
+                self.assertTrue(torch.allclose(o_old[key], o_new[key], atol=1e-6))
 
     def test_wingmen_action_and_aim_masks(self) -> None:
         """Dash masked for all wingmen; ion/beam masked for sentinel/pirate; aim always active."""
@@ -93,6 +85,7 @@ class TestWingmenRoles(unittest.TestCase):
         self.assertEqual(m_rech["beam"].tolist(), [True, False, False, False])
 
     def test_env_wingman_mode_and_level_validation(self) -> None:
+        """Verify wingman roles reject campaign mode and levels below 76."""
         env = ShooterGymEnv()
         with self.assertRaises(ValueError):
             env.reset(role="berserker", mode="campaign")
@@ -104,6 +97,7 @@ class TestWingmenRoles(unittest.TestCase):
         self.assertFalse(is_reserved_seed(50001))
 
     def test_wingmen_bc_smoke(self) -> None:
+        """Verify behavioural cloning runs cleanly on synthetic wingman transitions."""
         torch.manual_seed(7)
         model = ShooterAgentGRU(ShooterAgentConfig(num_roles=10))
         rec = {
