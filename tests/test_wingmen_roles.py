@@ -16,7 +16,11 @@ from models.shooter_agent import (
     load_shooter_checkpoint,
 )
 from training.envs.shooter_gym_env import ShooterGymEnv
-from training.rl.wingmen_pipeline import is_reserved_seed, train_wingmen_bc
+from training.rl.wingmen_pipeline import (
+    _compute_bc_fire_mask,
+    is_reserved_seed,
+    train_wingmen_bc,
+)
 
 
 class TestWingmenRoles(unittest.TestCase):
@@ -97,21 +101,82 @@ class TestWingmenRoles(unittest.TestCase):
         self.assertFalse(is_reserved_seed(50001))
 
     def test_wingmen_bc_smoke(self) -> None:
-        """Verify behavioural cloning runs cleanly on synthetic wingman transitions."""
+        """Verify sequence-unrolled BC runs across episode chunks and masks weapon losses."""
         torch.manual_seed(7)
         model = ShooterAgentGRU(ShooterAgentConfig(num_roles=10))
-        rec = {
-            "role": "berserker",
-            "obs": {
-                "ego": [0.0] * 16,
-                "entities": [[0.0] * 8 for _ in range(32)],
-                "entity_mask": [0.0] * 32,
-                "status": [0.0] * 21,
-            },
-            "action": {"move_dir": 2, "aim_x": 0.5, "aim_y": -0.5, "fire": 1, "ion": 0, "beam": 0},
-        }
-        loss = train_wingmen_bc(model, [rec] * 8, epochs=2, batch_size=4)
+        ego_ready = [0.0] * 16
+        ego_ready[11] = 1.0
+        sta_ready = [0.0] * 21
+        sta_ready[2] = 1.0
+        sta_ready[6] = 1.0
+        sta_ready[7] = 1.0
+        ep_a = [
+            {
+                "role": "berserker",
+                "level": 76,
+                "seed": 50001,
+                "done": i == 9,
+                "obs": {
+                    "ego": ego_ready,
+                    "entities": [[0.0] * 8 for _ in range(32)],
+                    "entity_mask": [0.0] * 32,
+                    "status": sta_ready,
+                },
+                "action": {
+                    "move_dir": 2,
+                    "aim_x": 0.5,
+                    "aim_y": -0.5,
+                    "fire": 1 if i == 0 else 0,
+                    "ion": 1 if i == 1 else 0,
+                    "beam": 1 if i == 2 else 0,
+                },
+            }
+            for i in range(10)
+        ]
+        # Unavailable fire step should not crash or contribute NaN
+        ego_no_ammo = [0.0] * 16
+        ep_b = [
+            {
+                "role": "campaign",
+                "level": 1,
+                "seed": 60001,
+                "done": True,
+                "obs": {
+                    "ego": ego_no_ammo,
+                    "entities": [[0.0] * 8 for _ in range(32)],
+                    "entity_mask": [0.0] * 32,
+                    "status": [0.0] * 21,
+                },
+                "action": {
+                    "move_dir": 1,
+                    "aim_x": 0.0,
+                    "aim_y": -1.0,
+                    "fire": 1,
+                    "ion": 0,
+                    "beam": 0,
+                },
+            }
+        ]
+        loss = train_wingmen_bc(model, ep_a + ep_b, epochs=2, batch_size=16, seq_len=4)
         self.assertGreater(loss, 0.0)
+        self.assertTrue(torch.isfinite(torch.tensor(loss)))
+
+    def test_bc_fire_mask_keeps_cooldown_labels(self) -> None:
+        """BC fire mask keeps active-gun ticks during shot cooldown, unlike PPO mask."""
+        ego = torch.zeros(3, 16)
+        ego[:, 11] = 1.0  # ammo available
+        ego[0, 8] = 0.25  # on shot cooldown (must STAY True in BC)
+        ego[1, 8] = 0.25
+        ego[1, 9] = 1.0  # berserker recharging (must be False)
+        sta = torch.zeros(3, 21)
+        sta[:, 6] = 1.0  # gun owned
+        sta[2, 6] = 0.0  # no gun (must be False)
+        rids = torch.tensor([7, 7, 8], dtype=torch.long)
+
+        bc_m = _compute_bc_fire_mask(ego, sta, rids)
+        ppo_m = compute_action_masks(ego, sta, role_id=rids)["fire"]
+        self.assertEqual(bc_m.tolist(), [True, False, False])
+        self.assertEqual(ppo_m.tolist(), [False, False, False])
 
 
 if __name__ == "__main__":

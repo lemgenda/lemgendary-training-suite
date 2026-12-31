@@ -25,6 +25,34 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.349] - 2026-12-31
+
+- **[FIX] Keep Held-Fire Labels During Gun Cooldown in Wingmen BC
+  (`wingmen_pipeline.py`, `test_wingmen_roles.py`)**
+  - **What:** Added `_compute_bc_fire_mask()` in
+    `training/rl/wingmen_pipeline.py` and applied it in both
+    `_compute_role_pos_weights()` and `train_wingmen_bc()` so `loss_fire` masks
+    only on gun owned (`status[6]`), ammo (`ego[11]`), and not Berserker
+    recharging (`role_id == 7 and ego[9] > 0.5`), dropping the `ego[8] <= 1e-6`
+    cooldown exclusion used by PPO. Added
+    `test_bc_fire_mask_keeps_cooldown_labels`.
+  - **Why:** `pilot='rules'` holds `fire=1` continuously across shot-cooldown
+    ticks; excluding `ego[8] > 0` discarded 87-99% of positive `fire=1` teacher
+    labels in Stage 1 BC v2.
+
+### [v16.9.348] - 2026-12-30
+
+- **[FIX] Sequence-Unrolled GRU BC & Masked Weapon Losses for Wingmen
+  (`wingmen_pipeline.py`, `test_wingmen_roles.py`)**
+  - **What:** Replaced shuffled `T=1, h_in=0` training in `train_wingmen_bc()`
+    with contiguous episode-grouped truncated-BPTT (`seq_len=64`, carrying
+    `h_out.detach()` across chunks), masked `loss_fire` by `avail["fire"]` to
+    match `ion`/`beam`, and added bounded per-role BCE `pos_weight` (clamped
+    `[1.0, 4.0]`). Updated `test_wingmen_bc_smoke` to cover multi-chunk episode
+    unrolling and unavailable-weapon masking.
+  - **Why:** Fixes closed-loop GRU hidden-state drift and rare-weapon collapse
+    observed in Stage 1 BC eval where `berserker` latched all weapons off.
+
 ### [v16.9.347] - 2026-12-30
 
 - **[ENHANCE] Survival Wingmen Roles & Rules BC/Eval Pipeline
