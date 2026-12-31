@@ -6,6 +6,7 @@ import os
 
 import yaml
 
+from models.admiral_agent import LemNetAdmiralModel
 from models.core_restoration import (
     BranchedFFANet,
     FFANet,
@@ -25,6 +26,7 @@ from models.master_generative import Flux1Master, StableDiffusionXL
 from models.master_multimodal import BLIP2, LLaVAv15
 from models.multitask_restorer import MultiTaskRestorer
 from models.nima import AuthenticityScorer, NIMAModel, UniversalClassifier
+from models.shooter_agent import ShooterAgentGRU
 from training.utils.lazy_imports import is_installed
 
 # [SENIOR HARDENING v16.0 - SYNC_ID: 1412]
@@ -54,6 +56,8 @@ _CORE_MODELS = {
     "UPN_v2": UPNv2Model,
     "GenericCausalLLM": GenericCausalLLM,
     "AIHelperLemGend": AIHelperLemGend,
+    "ShooterAgentGRU": ShooterAgentGRU,
+    "LemNetAdmiralModel": LemNetAdmiralModel,
 }
 _MODEL_REGISTRY = {}
 

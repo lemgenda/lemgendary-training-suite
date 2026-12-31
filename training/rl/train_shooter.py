@@ -564,6 +564,7 @@ def train_shooter(
         sota_target=sota_target,
         horizon_ladder=horizon_ladder,
         campaign_levels=campaign_levels,
+        include_wingmen=bool(getattr(args, "include_wingmen", False)),
     )
 
     best_reward = float("-inf")
@@ -1058,10 +1059,10 @@ def run_default_shooter_training(
     )
     rl_args = argparse.Namespace(
         epochs=epochs,
-        rollout_steps=512,
-        n_envs=4,
+        rollout_steps=1536,
+        n_envs=12,
         ppo_epochs=4,
-        lr=3e-4,
+        lr=1e-4,
         gamma=0.99,
         extra_life_penalty=0.0,
         init_ckpt=None,
@@ -1087,6 +1088,7 @@ def run_default_shooter_training(
         out_dir=str(DEFAULT_OUT_DIR),
         role="campaign",
         curriculum=True,
+        include_wingmen=True,
         resume=True,
         skip_onnx_export=False,
         cpu=False,
@@ -1166,6 +1168,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--curriculum", action="store_true", help="Run 4-stage progressive pilot curriculum."
+    )
+    parser.add_argument(
+        "--include-wingmen",
+        action="store_true",
+        help="Add stage5_wingmen (berserker, sentinel, pirate) to ShooterRLGovernor.",
     )
     parser.add_argument("--resume", action="store_true", help="Resume from latest.pth if present.")
     parser.add_argument("--skip-onnx-export", action="store_true", help="Skip ONNX export.")

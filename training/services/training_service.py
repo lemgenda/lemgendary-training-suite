@@ -18,6 +18,7 @@ import yaml
 from training.core_loop import build_training_context
 from training.environment.preflight import EnvironmentPreflight
 from training.governance.yolo_governor import run_governed_yolo_training
+from training.rl.train_admiral import run_default_admiral_training
 from training.rl.train_shooter import run_default_shooter_training
 from training.services.notebook_service import NotebookService
 from training.training.engine import TrainingSummary, run_training
@@ -44,6 +45,30 @@ def _train_shooter_summary(
         total_time=0.0,
         status="completed" if sota_met else "halted",
         stop_reason="" if sota_met else "sota_not_reached",
+    )
+
+
+def _train_admiral_summary(
+    project_root: Path,
+    args: argparse.Namespace,
+    on_epoch_end: Callable[[int, dict[str, float]], None] | None,
+    cancel_check: Callable[[], bool] | None,
+) -> TrainingSummary:
+    """Run lemnet_admiral governed PPO and map DoD status to TrainingSummary."""
+    _, last_ep, dod_met = run_default_admiral_training(
+        project_root,
+        epochs=int(getattr(args, "epochs", None) or 200),
+        lr=getattr(args, "lr", None),
+        on_epoch_end=on_epoch_end,
+        cancel_check=cancel_check,
+    )
+    return TrainingSummary(
+        model_name="lemnet_admiral",
+        final_epoch=last_ep,
+        best_metrics={},
+        total_time=0.0,
+        status="completed" if dod_met else "halted",
+        stop_reason="" if dod_met else "dod_not_reached",
     )
 
 
@@ -247,9 +272,11 @@ class TrainingService:
                 cancel_check=cancel_check,
             )
 
-        # 3b. Intercept shooter_agent_gru - uses Recurrent PPO / StarEaterRetro bridge
+        # 3b. Intercept RL models - use Recurrent PPO / StarEaterRetro bridge
         if model_key == "shooter_agent_gru":
             return _train_shooter_summary(self.project_root, args, cancel_check)
+        if model_key == "lemnet_admiral":
+            return _train_admiral_summary(self.project_root, args, on_epoch_end, cancel_check)
 
         # 4. Construct deterministic TrainingContext
         ctx = build_training_context(args)

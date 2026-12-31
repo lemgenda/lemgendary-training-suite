@@ -70,9 +70,11 @@ METRIC_REGISTRY: dict[str, tuple[str, bool, str, bool]] = {
     "eval_loss": ("Eval_Loss", True, "Eval Loss", False),
     "perplexity": ("Perplexity", True, "Perplexity", False),
     "token_accuracy": ("Token_Accuracy", False, "Token Accuracy (%)", False),
-    # Reinforcement Learning (ShooterAgentGRU)
+    # Reinforcement Learning (ShooterAgentGRU & LemNet Admiral)
     "mean_episode_reward": ("MeanEpisodeReward", False, "Mean Episode Reward", False),
     "policy_entropy": ("PolicyEntropy", False, "Policy Entropy", False),
+    "damage_per_round": ("DamagePerRound", False, "Damage / Round", False),
+    "budget_saved_pct": ("BudgetSavedPct", False, "Budget Saved (%)", False),
 }
 
 # Headline metric priority: (yaml_key, label, lower_is_better)
@@ -788,6 +790,34 @@ def _head_readiness_fields(hub_dir: Path) -> dict[str, Any]:
                 _parse_head_float(row, "ValueLoss"), (None, 0.35),
             ),
         ]
+    elif {"BuyerEntropy", "CommanderEntropy"}.issubset(cols):
+        row = rows[-1]
+        details = [
+            _build_head_gate(
+                "buyer_entropy", "Buyer Entropy", ">= 0.25",
+                _parse_head_float(row, "BuyerEntropy"), (0.25, None),
+            ),
+            _build_head_gate(
+                "commander_entropy", "Commander Entropy", ">= 0.25",
+                _parse_head_float(row, "CommanderEntropy"), (0.25, None),
+            ),
+            _build_head_gate(
+                "buyer_kl", "Buyer KL", "<= 0.03",
+                _parse_head_float(row, "BuyerKL"), (None, 0.03),
+            ),
+            _build_head_gate(
+                "commander_kl", "Commander KL", "<= 0.03",
+                _parse_head_float(row, "CommanderKL"), (None, 0.03),
+            ),
+            _build_head_gate(
+                "win_rate", "Win Rate", ">= 0.55",
+                _parse_head_float(row, "WinRate"), (0.55, None),
+            ),
+            _build_head_gate(
+                "damage_per_round", "Damage / Round", ">= 0.50",
+                _parse_head_float(row, "DamagePerRound"), (0.50, None),
+            ),
+        ]
     elif {"ActiveHeads", "RouterEntropy"}.issubset(cols):
         row = rows[-1]
         details = [
@@ -849,7 +879,20 @@ def _role_readiness_fields(hub_dir: Path) -> dict[str, Any]:
         recent = by_role[role][-3:]
         avg_r = sum(r for r, _ in recent) / len(recent)
         avg_w = sum(w for _, w in recent) / len(recent)
-        r_goal, w_goal = (10.0, 0.55) if role == "admiral" else (18.0, 0.75)
+        if role in ("berserker", "sentinel", "pirate"):
+            r_goal, w_goal = (
+                (12.6, 0.90)
+                if role == "berserker"
+                else (9.4, 0.70)
+                if role == "sentinel"
+                else (53.6, 0.85)
+            )
+        elif role in ("buyer", "commander", "joint"):
+            r_goal, w_goal = (4.0, 0.55)
+        elif role == "admiral":
+            r_goal, w_goal = (10.0, 0.55)
+        else:
+            r_goal, w_goal = (18.0, 0.75)
         details.append(
             {
                 "key": role,

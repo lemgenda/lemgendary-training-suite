@@ -25,6 +25,40 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.351] - 2026-12-31
+
+- **[ENHANCE] Wire Shooter & LemNet Admiral Governors into Registry & GUI
+  (`shooter_governor.py`, `admiral_governor.py`, `train_admiral.py`,
+  `train_shooter.py`, `admiral_agent.py`, `factory.py`, `training_service.py`,
+  `gui_model_stats.py`, `unified_models_v2.yaml`, `test_rl_governors.py`)**
+  - **What:** Upgraded `ShooterRLGovernor` with S2 defaults (`lr=1e-4`,
+    `n_envs=12`, `rollout_steps=1536`, `target_kl=0.03`), optional
+    `stage5_wingmen`, and held-out DoD gate tracking. Added typed
+    `AdmiralRLGovernor`, `train_admiral.py` (GUI-compatible `metrics.csv` and
+    `head_metrics.csv`), and `LemNetAdmiralModel`. Registered both models in
+    `models/factory.py` and `unified_models_v2.yaml` with measured parameter
+    counts (`0.4905M` and `0.5575M`) and `kaggle_metadata`, wired
+    `lemnet_admiral` into `TrainingService`, and added Admiral/wingmen readiness
+    gates in `gui_model_stats.py`.
+  - **Why:** Enables running and monitoring both RL models directly through
+    the GUI and governors with exact DoD gating and S2 defaults.
+
+### [v16.9.350] - 2026-12-31
+
+- **[ENHANCE] LemNet Admiral Env, Buyer/Commander Models, PPO & ONNX Export
+  (`admiral_gym_env.py`, `admiral_agent.py`, `admiral_ppo.py`,
+  `test_admiral.py`)**
+  - **What:** Added separate LemNet Admiral (`role="lemnet"`) training stack
+    matching `StarEaterRetro` `docs/training-bridge.md` without modifying
+    `ShooterAgentGRU`: `AdmiralGymEnv` (strict shape/finiteness validation,
+    pipelined RPC), `AdmiralBuyerGRU` (`state[31]`, `basket[38]`, `track[16x12]`
+    -> `strategy_logits[7]`, `buy_logits[39]`), `AdmiralCommanderGRU`
+    (`state[34]`, `units[15x17]`, `unit_mask[15]`, `track[16x12]` -> per-unit
+    `go`/`xy`/`hold`/`attack` + `reserve`), decoupled Recurrent PPO updates,
+    `eval_admiral()` rules evaluator, and `export_admiral_onnx()`.
+  - **Why:** Puts the full LemNet Admiral training, evaluation, and ONNX export
+    stack in place alongside the ship/wingmen model.
+
 ### [v16.9.349] - 2026-12-31
 
 - **[FIX] Keep Held-Fire Labels During Gun Cooldown in Wingmen BC
