@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from typing import Any
 
 import yaml
 from fastapi import APIRouter, HTTPException, Request
 
-from training.services.training_service import TrainingService
 from training.utils.paths import get_project_root
 
 router = APIRouter(tags=["config"])
@@ -31,20 +31,22 @@ def get_config(request: Request) -> dict[str, Any]:
         return yaml.safe_load(f) or {}
 
 
+def _get_training_service(root: Path) -> Any:
+    """Lazily load ``TrainingService`` so startup avoids importing ``torch``."""
+    mod = importlib.import_module("training.services.training_service")
+    return mod.TrainingService(project_root=root)
+
+
 @router.get("/presets")
 def get_presets(request: Request) -> dict[str, Any]:
     """List all canonical training presets."""
-    root = _get_project_root(request)
-    service = TrainingService(project_root=root)
-    return service.load_presets()
+    return _get_training_service(_get_project_root(request)).load_presets()
 
 
 @router.get("/presets/{preset_name}")
 def get_preset(preset_name: str, request: Request) -> dict[str, Any]:
     """Retrieve configuration for a specific preset."""
-    root = _get_project_root(request)
-    service = TrainingService(project_root=root)
-    preset = service.get_preset(preset_name)
+    preset = _get_training_service(_get_project_root(request)).get_preset(preset_name)
     if preset is None:
         raise HTTPException(status_code=404, detail=f"Preset '{preset_name}' not found")
     return preset

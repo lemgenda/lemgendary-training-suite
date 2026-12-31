@@ -25,6 +25,15 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.354] - 2026-12-31
+
+- **[PERF] Lazy-Import `TrainingService` in `routes/config.py`**
+  - **What:** Moved `from training.services.training_service import`
+    `TrainingService` inside `get_presets()` and `get_preset()` in
+    `training/server/routes/config.py`.
+  - **Why:** Eliminates the ~30.0 s eager `torch` / `pytorch_exporter` import
+    during FastAPI sidecar startup (measured via `python -X importtime`).
+
 ### [v16.9.353] - 2026-12-31
 
 - **[ENHANCE] Autonomous YOLO LR-Floor Plateau Warm-Restart**
