@@ -25,6 +25,18 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.353] - 2026-12-31
+
+- **[ENHANCE] Autonomous YOLO LR-Floor Plateau Warm-Restart**
+  - **What:** Added `RungAdvanceMonitor._check_lr_floor_plateau()` in
+    `training/governance/yolo_callbacks.py` (`lr_restart_cooldown=6`). When
+    `LR <= 1e-4`, `Val_Loss` moves `< 0.002` over 4 epochs, and `Precision` or
+    `Recall` lags SOTA (`0.78 / 0.72`), the governor warms LR up to
+    `min(3e-4, max(lr * 3.0, 1.5e-4))` and bumps `args.cls` by `+0.10` (cap
+    `1.20`) when `Precision < 0.75`.
+  - **Why:** Breaks late-stage LR-floor plateaus automatically without manual
+    intervention.
+
 ### [v16.9.352] - 2026-12-31
 
 - **[FEAT] Expand `ShooterAgentGRU` from 10 to 13 Roles (Player Autopilot)**

@@ -355,6 +355,7 @@ class RungAdvanceMonitor:
     stall: int = 0
     rescued_overfitting: bool = False
     forgetting_cooldown: int = 0
+    lr_restart_cooldown: int = 0
     best_class_ap50: dict[str, float] = field(default_factory=dict)
     history: RungHistory = field(default_factory=RungHistory)
 
@@ -364,6 +365,7 @@ class RungAdvanceMonitor:
         """Record one epoch and apply plateau, overfitting, or forgetting interventions."""
         self.history.record(metrics)
         self._check_forgetting(trainer, metrics)
+        self._check_lr_floor_plateau(trainer, metrics)
 
         if metrics.quality > self.best + self.min_delta:
             self.best = metrics.quality
@@ -424,6 +426,39 @@ class RungAdvanceMonitor:
                 f"({len(drops)} classes: {top}){lr_msg}",
                 flush=True,
             )
+
+    def _check_lr_floor_plateau(self, trainer: Any, metrics: EpochMetrics) -> None:
+        """Trigger a bounded LR warm-restart when stalled at LR floor below P/R targets."""
+        if self.lr_restart_cooldown > 0:
+            self.lr_restart_cooldown -= 1
+            return
+        val_losses = self.history.val_loss
+        if len(val_losses) < 4 or metrics.lr > 1e-4:
+            return
+        if metrics.precision >= 0.78 and metrics.recall >= 0.72:
+            return
+        val_delta = abs(val_losses[-1] - val_losses[-4])
+        if val_delta >= 0.002:
+            return
+        target_lr = min(3e-4, max(metrics.lr * 3.0, 1.5e-4))
+        opt = getattr(trainer, "optimizer", None)
+        if opt is None or not getattr(opt, "param_groups", None):
+            return
+        for pg in opt.param_groups:
+            pg["lr"] = target_lr
+        cls_msg = ""
+        args = getattr(trainer, "args", None)
+        if metrics.precision < 0.75 and args is not None and hasattr(args, "cls"):
+            new_cls = min(1.20, float(getattr(args, "cls", 0.5)) + 0.10)
+            args.cls = new_cls
+            cls_msg = f" | cls -> {new_cls:.2f}"
+        self.lr_restart_cooldown = 6
+        print(
+            f"\n[GOVERNOR] [LR-FLOOR WARM RESTART] Val_Loss flat (delta={val_delta:.5f}) "
+            f"at LR={metrics.lr:.6f} with P={metrics.precision:.4f}/R={metrics.recall:.4f} "
+            f"below target -> LR={target_lr:.6f}{cls_msg}",
+            flush=True,
+        )
 
     def _check_overfitting(self, trainer: Any, stage: YOLOLadderStage) -> None:
         history = self.history
