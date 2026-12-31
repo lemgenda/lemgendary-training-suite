@@ -387,8 +387,12 @@ def train_shooter(
     init_ckpt = getattr(args, "init_ckpt", None)
     init_ckpt_sha256: str | None = None
     if init_ckpt and Path(init_ckpt).is_file():
+        from models.shooter_agent import load_shooter_checkpoint
+
         init_ckpt_sha256 = hashlib.sha256(Path(init_ckpt).read_bytes()).hexdigest()
-        model.load_state_dict(torch.load(init_ckpt, map_location=device, weights_only=True))
+        load_shooter_checkpoint(
+            model, torch.load(init_ckpt, map_location=device, weights_only=True)
+        )
         print(
             f"[SHOOTER-RL] Loaded start weights from {init_ckpt} (SHA-256: {init_ckpt_sha256})",
             flush=True,

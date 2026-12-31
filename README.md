@@ -25,6 +25,17 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.355] - 2026-12-31
+
+- **[FIX] Use `load_shooter_checkpoint()` for `--init-ckpt`**
+  - **What:** Replaced raw `model.load_state_dict(...)` with
+    `load_shooter_checkpoint(model, ...)` in
+    `training/rl/train_shooter.py` so `10`-role checkpoints migrate cleanly
+    into the `13`-role `ShooterAgentGRU` model.
+  - **Data:** Archived 4 `StarEaterRetro` gameplay replays (`v0.139.0` and
+    `v1.0.0`) under `LemGendaryDatasets/LemGendizedShooterBC/replays/` for
+    future player-ship BC warm-start compilation.
+
 ### [v16.9.354] - 2026-12-31
 
 - **[PERF] Lazy-Import `TrainingService` in `routes/config.py`**
