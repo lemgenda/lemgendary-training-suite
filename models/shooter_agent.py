@@ -21,9 +21,22 @@ WINGMAN_ROLES: tuple[str, ...] = (
     "sentinel",
     "pirate",
 )
-SHOOTER_ROLES: tuple[str, ...] = (*PILOT_ROLES, "admiral", *WINGMAN_ROLES)
+PLAYER_AUTOPILOT_ROLES: tuple[str, ...] = (
+    "player_berserker",
+    "player_sentinel",
+    "player_pirate",
+)
+SHOOTER_ROLES: tuple[str, ...] = (
+    *PILOT_ROLES,
+    "admiral",
+    *WINGMAN_ROLES,
+    *PLAYER_AUTOPILOT_ROLES,
+)
 ROLE_TO_ID: dict[str, int] = {name: idx for idx, name in enumerate(SHOOTER_ROLES)}
 WINGMAN_ROLE_IDS: frozenset[int] = frozenset(ROLE_TO_ID[r] for r in WINGMAN_ROLES)
+PLAYER_AUTOPILOT_ROLE_IDS: frozenset[int] = frozenset(
+    ROLE_TO_ID[r] for r in PLAYER_AUTOPILOT_ROLES
+)
 
 
 @dataclass(frozen=True)
@@ -56,7 +69,7 @@ def compute_action_masks(
     ion_avail = status[..., 2] > 0.5
     beam_avail = (status[..., 7] > 0.5) | (status[..., 8] > 0.5)
     if role_id is not None:
-        is_wingman = role_id >= 7
+        is_wingman = (role_id >= 7) & (role_id <= 9)
         is_sent_or_pirate = (role_id == 8) | (role_id == 9)
         is_berserker_recharging = (role_id == 7) & (ego[..., 9] > 0.5)
         fire_avail = fire_avail & ~is_berserker_recharging
@@ -83,7 +96,8 @@ def compute_aim_active_mask(
     """
     player_active = (move_a == 0) & (fire_a > 0.5)
     if role_id is not None:
-        return (player_active | (role_id >= 7)).float()
+        is_wingman = (role_id >= 7) & (role_id <= 9)
+        return (player_active | is_wingman).float()
     return player_active.float()
 
 
@@ -91,18 +105,25 @@ def load_shooter_checkpoint(
     model: ShooterAgentGRU,
     state_dict: dict[str, torch.Tensor],
 ) -> None:
-    """Load a 7-role or 10-role checkpoint strictly into ``model``.
+    """Load a 7-role, 10-role, or 13-role checkpoint strictly into ``model``.
 
-    When loading an older 7-role checkpoint into a 10-role model, rows 0..6 of
-    ``role_emb.weight`` are copied verbatim, rows 7..9 are initialized to the
-    mean of rows 0..6, and every other parameter is loaded strictly.
+    When expanding from 7 or 10 rows to 13 rows, existing rows are copied
+    verbatim; wingmen rows 7..9 start from the mean of 0..6, and player
+    autopilot rows 10..12 start from the mean of pilot rows 0..5.
     """
     sd = dict(state_dict)
     emb_key = "role_emb.weight"
-    if emb_key in sd and sd[emb_key].shape[0] == 7 and model.role_emb.weight.shape[0] == 10:
+    if emb_key in sd:
         old_emb = sd[emb_key]
-        new_rows = old_emb.mean(dim=0, keepdim=True).repeat(3, 1)
-        sd[emb_key] = torch.cat([old_emb, new_rows], dim=0)
+        old_n = old_emb.shape[0]
+        target_n = model.role_emb.weight.shape[0]
+        if old_n < target_n and old_n in (7, 10):
+            parts = [old_emb]
+            if old_n == 7 and target_n >= 10:
+                parts.append(old_emb.mean(dim=0, keepdim=True).repeat(3, 1))
+            if target_n == 13:
+                parts.append(old_emb[:6].mean(dim=0, keepdim=True).repeat(3, 1))
+            sd[emb_key] = torch.cat(parts, dim=0)
     model.load_state_dict(sd, strict=True)
 
 

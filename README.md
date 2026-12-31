@@ -25,6 +25,18 @@
   (Local, Kaggle accelerators from `ecosystem.json`, Google Colab)
 
 <!-- markdownlint-disable MD024 -->
+### [v16.9.352] - 2026-12-31
+
+- **[FEAT] Expand `ShooterAgentGRU` from 10 to 13 Roles (Player Autopilot)**
+  - **What:** Added `PLAYER_AUTOPILOT_ROLES` (`player_berserker=10`,
+    `player_sentinel=11`, `player_pirate=12`) and `PLAYER_AUTOPILOT_ROLE_IDS`
+    in `models/shooter_agent.py`; bounded wingman masking and `aim_xy` logic
+    to `(role_id >= 7) & (role_id <= 9)`; expanded `load_shooter_checkpoint()`
+    to migrate `7->13` and `10->13` checkpoints cleanly; updated
+    `tests/test_wingmen_roles.py` (`11/11` tests passing).
+  - **Why:** Prepares player-ship autopilot styles with player-ship action
+    masks (shield/dash, ion, beam enabled) before training starts.
+
 ### [v16.9.351] - 2026-12-31
 
 - **[ENHANCE] Wire Shooter & LemNet Admiral Governors into Registry & GUI

@@ -27,13 +27,16 @@ class TestWingmenRoles(unittest.TestCase):
     """Verify 10-role schema, 7->10 checkpoint parity, wingmen masks, and BC stage."""
 
     def test_role_table_and_ids(self) -> None:
-        """Verify 10-role table length and canonical IDs for campaign, admiral, and wingmen."""
-        self.assertEqual(len(SHOOTER_ROLES), 10)
+        """Verify 13-role table length and canonical IDs."""
+        self.assertEqual(len(SHOOTER_ROLES), 13)
         self.assertEqual(ROLE_TO_ID["campaign"], 0)
         self.assertEqual(ROLE_TO_ID["admiral"], 6)
         self.assertEqual(ROLE_TO_ID["berserker"], 7)
         self.assertEqual(ROLE_TO_ID["sentinel"], 8)
         self.assertEqual(ROLE_TO_ID["pirate"], 9)
+        self.assertEqual(ROLE_TO_ID["player_berserker"], 10)
+        self.assertEqual(ROLE_TO_ID["player_sentinel"], 11)
+        self.assertEqual(ROLE_TO_ID["player_pirate"], 12)
 
     def test_load_7_role_checkpoint_preserves_roles_0_to_6(self) -> None:
         """Loading a 7-role checkpoint into a 10-role model gives identical outputs for 0..6."""
